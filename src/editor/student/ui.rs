@@ -3,6 +3,7 @@
 //! Everything outside this module goes through [`StudentWorkspaceHost`].
 use super::chart::{self, ChartAxis};
 use super::curriculum::{Lang, TrackId};
+use super::flowchart::{self, Segment};
 use super::host::{StudentWorkspaceHost, TutorAccount, TutorAccounts, TutorPoll, TutorTicket};
 use super::pedagogy::{self, Coaching, Directive, Outcome, Phase, TurnContext, Tutor};
 use super::practice::{self, Check};
@@ -1546,7 +1547,18 @@ fn score_row(ui: &mut Ui, label: &str, fraction: f32, value: &str) {
 
 fn message_bubble(ui: &mut Ui, message: &Message) {
     match message.who {
-        Who::Tutor => crate::editor::hub::markdown(ui, &message.text),
+        Who::Tutor => {
+            for (i, segment) in flowchart::split(&message.text).iter().enumerate() {
+                match segment {
+                    Segment::Text(text) => crate::editor::hub::markdown(ui, text),
+                    Segment::Flow(chart) => {
+                        ui.add_space(4.0);
+                        flowchart::show(ui, ("student-flow", i, &message.text), chart);
+                        ui.add_space(4.0);
+                    }
+                }
+            }
+        }
         Who::Student => {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                 egui::Frame::new()
@@ -1940,7 +1952,18 @@ mod tests {
         student
             .progress
             .start_lesson(TrackId::Python, "py-01-basics", 1);
-        host.replies = vec!["Lesson".into()];
+        host.replies = vec![
+            "Lesson
+```covalos-flow
+flowchart TD
+A([Start]) --> B{Even?}
+B -->|Yes| C[Halve]
+B -->|No| D[Skip]
+C --> B
+```
+Done"
+                .into(),
+        ];
         student.start_track(TrackId::Python, &mut host);
         student.show_progress = true;
         student.tip.open = true;
@@ -1950,5 +1973,11 @@ mod tests {
             });
         }
         assert!(student.exercise.is_some());
+        assert!(
+            student
+                .messages
+                .iter()
+                .any(|m| m.text.contains("covalos-flow"))
+        );
     }
 }

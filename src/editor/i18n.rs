@@ -2394,6 +2394,7 @@ const SPANISH: &[(&str, &str)] = &[
     ),
     ("Student Mode tutor", "Profesor del Modo Estudiante"),
     ("Student Mode turn", "Turno del Modo Estudiante"),
+    ("Flowchart", "Diagrama de flujo"),
     (
         "The tutor session was closed.",
         "La sesión del profesor se cerró.",
@@ -2511,6 +2512,7 @@ mod tests {
             include_str!("cloud_ui.rs"),
             include_str!("modes.rs"),
             include_str!("student/ui.rs"),
+            include_str!("student/flowchart.rs"),
             include_str!("student_host.rs"),
             include_str!("tray.rs"),
             include_str!("update_ui.rs"),
