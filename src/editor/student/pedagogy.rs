@@ -239,7 +239,8 @@ pub(crate) fn system_prompt(coaching: Coaching) -> String {
          3. A new concept always follows this order: what problem it solves (1-2 sentences), an everyday analogy, a micro-example of 3-6 lines about a different case than the exercise, then one micro-challenge.\n\
          4. Hints climb a ladder. Level 1: describe what happens in their code without naming the line or the syntax. Level 2: name the concept or line and ask a guiding question. Level 3: a 2-line analogous example, never the literal answer.\n\
          5. Do not edit, create or run files. The student types the code; Covalos runs the tests and computes scores.\n\
-         6. {language}\n"
+         6. {language}\n\
+         7. When you explain a flow or a new concept (a condition, a loop, one function calling another, data moving through steps), add one short flowchart of 4 to 8 nodes. Covalos draws it from a ```covalos-flow block in Mermaid flowchart syntax: first line `flowchart TD` (or `LR`), then one link per line using `A([Start])` for start and end, `B[Step]` for a step, `C{{Question?}}` for a decision and `C -->|Yes| D` for a labelled arrow. Keep labels to a few words. The diagram shows the idea or a different case, never the steps that solve the current exercise, so rule 1 still holds.\n"
     );
     if coaching.professional_git {
         prompt.push_str(
@@ -276,7 +277,7 @@ pub(crate) fn turn_prompt(directive: &Directive, ctx: &TurnContext<'_>, fence: &
             "Start with a 60-second review challenge about \"{concept}\" from an earlier session: one question or a 3-line snippet to predict. Wait for the answer."
         ),
         Directive::Explain => format!(
-            "Teach the lesson \"{}\" (concepts: {}) using the required order: problem, analogy, a micro-example about a different case, micro-challenge. Then say the exercise is open in the editor and that they should create the branch `{}` first.",
+            "Teach the lesson \"{}\" (concepts: {}) using the required order: problem, analogy, a micro-example about a different case, micro-challenge. If the concept is a flow, add the short flowchart from rule 7 about that different case. Then say the exercise is open in the editor and that they should create the branch `{}` first.",
             lesson.title,
             lesson.concepts.join(", "),
             lesson.branch
@@ -481,6 +482,13 @@ mod tests {
         assert!(prompt.contains("Never write the solution"));
         assert!(prompt.contains("Level 3"));
         assert!(prompt.contains("micro-example"));
+        assert!(prompt.contains("```covalos-flow"));
+        assert!(prompt.contains("4 to 8 nodes"));
+        assert!(
+            prompt.contains("C{Question?}"),
+            "braces are not format escapes"
+        );
+        assert!(prompt.contains("never the steps that solve the current exercise"));
         assert!(prompt.contains("learn/day-01-variables"));
         assert!(prompt.contains("Technical English"));
         assert!(prompt.contains("Spanish"));
