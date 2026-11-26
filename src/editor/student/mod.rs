@@ -2,6 +2,7 @@
 //! and the agents runtime so it can later run as its own app.
 pub(super) mod chart;
 pub(super) mod curriculum;
+pub(super) mod flowchart;
 pub(super) mod host;
 pub(super) mod pedagogy;
 pub(super) mod practice;
