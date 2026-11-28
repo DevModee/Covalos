@@ -408,7 +408,9 @@ impl Editor {
                             artwork.source =
                                 super::agent_chat::git(&path, &["remote", "get-url", "origin"])
                                     .ok()
-                                    .map(|remote| remote.trim().to_owned());
+                                    .and_then(|remote| {
+                                        super::banners::repo_url(Some(remote.trim()))
+                                    });
                         }
                         self.preferences.connectors.plugins.push(Plugin {
                             path,

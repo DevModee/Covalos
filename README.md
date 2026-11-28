@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Rust Edition 2024" src="https://img.shields.io/badge/Rust-Edition_2024-8B5CF6?style=flat-square&logo=rust&logoColor=white" />
   <img alt="eframe/egui + OpenGL" src="https://img.shields.io/badge/UI-eframe_%2F_egui_+_OpenGL-6366F1?style=flat-square" />
-  <img alt="Beta 0.8.12" src="https://img.shields.io/badge/Release-Beta_0.8.12-110F17?style=flat-square&labelColor=231F2E" />
+  <img alt="Beta 0.8.13" src="https://img.shields.io/badge/Release-Beta_0.8.13-110F17?style=flat-square&labelColor=231F2E" />
 </p>
 
 ## Overview

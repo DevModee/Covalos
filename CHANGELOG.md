@@ -4,12 +4,12 @@ Notable changes per published build. Versions follow the internal build number i
 `Cargo.toml` (see [`docs/RELEASE.md`](docs/RELEASE.md)); the public name is "Beta" plus that
 number. Builds before 0.8.4 are described only in the git history.
 
-## [0.8.12] - 2026-11-28
+## [0.8.13] - 2026-11-28
 
 ### Added
 
 - Connectors brings MCP servers, skills and local Claude Code plugins into one panel shared with Agent Hub. A Roblox Studio preset is available on Windows and macOS.
-- Connector cards show artwork from their source when available, including GitHub repository previews.
+- Connector cards show artwork from their source when available, including GitHub repository previews. Transparent logos keep their contrast in light and dark themes.
 - A separate desktop window can show Agent Hub or project documentation alongside the editor. Save an agent response, edit or export it as Markdown and choose when agents see it as project context.
 
 ### Fixed

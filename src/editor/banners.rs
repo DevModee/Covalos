@@ -141,7 +141,7 @@ impl Banners {
     }
 }
 
-fn repo_url(source: Option<&str>) -> Option<String> {
+pub(super) fn repo_url(source: Option<&str>) -> Option<String> {
     let source = source?.trim_start_matches("git+");
     let source = [
         "https://github.com/",
@@ -233,11 +233,31 @@ fn download_image(url: &str) -> Option<ColorImage> {
     limits.max_image_height = Some(4096);
     limits.max_alloc = Some(32 * 1024 * 1024);
     reader.limits(limits);
-    let decoded = reader.decode().ok()?.thumbnail(420, 180).into_rgba8();
+    let decoded = readable_logo(reader.decode().ok()?.thumbnail(420, 180).into_rgba8());
     Some(ColorImage::from_rgba_unmultiplied(
         [decoded.width() as usize, decoded.height() as usize],
         decoded.as_raw(),
     ))
+}
+
+fn readable_logo(image: image::RgbaImage) -> image::RgbaImage {
+    let (width, height) = image.dimensions();
+    if width as f32 > height as f32 * 1.2 || !image.pixels().any(|pixel| pixel[3] < 32) {
+        return image;
+    }
+    let (brightness, opacity) = image.pixels().fold((0u64, 0u64), |(total, alpha), pixel| {
+        let [r, g, b, a] = pixel.0.map(u64::from);
+        (total + (r * 54 + g * 183 + b * 19) * a, alpha + a)
+    });
+    let level = if brightness < opacity * 256 * 128 {
+        224
+    } else {
+        42
+    };
+    let mut backed =
+        image::RgbaImage::from_pixel(width, height, image::Rgba([level, level, level, 255]));
+    image::imageops::overlay(&mut backed, &image, 0, 0);
+    backed
 }
 
 fn download(url: &str, limit: usize) -> Option<Vec<u8>> {
@@ -281,6 +301,20 @@ fn download(url: &str, limit: usize) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transparent_logos_keep_contrast_on_any_editor_theme() {
+        for (ink, expected_matte) in [(0, 224), (255, 42)] {
+            let mut logo = image::RgbaImage::new(2, 2);
+            logo.put_pixel(0, 0, image::Rgba([ink, ink, ink, 255]));
+            let result = readable_logo(logo);
+            assert_eq!(result.get_pixel(0, 0).0, [ink, ink, ink, 255]);
+            assert_eq!(
+                result.get_pixel(1, 1).0,
+                [expected_matte, expected_matte, expected_matte, 255]
+            );
+        }
+    }
 
     #[test]
     fn previews_use_the_repository_and_approved_artwork_hosts() {
