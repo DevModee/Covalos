@@ -18,6 +18,8 @@ pub(super) struct Skill {
     name: String,
     description: String,
     source: String,
+    #[serde(default)]
+    banner: Option<String>,
     version: String,
     instructions: String,
     enabled: bool,
@@ -287,6 +289,7 @@ fn fetch(url: &str) -> Result<Skill, String> {
     }
     let mut name = source.repository.to_owned();
     let mut description = String::new();
+    let mut banner = None;
     let mut lines = instructions.lines();
     if lines.next() == Some("---") {
         for line in lines.take_while(|line| *line != "---") {
@@ -295,16 +298,41 @@ fn fetch(url: &str) -> Result<Skill, String> {
                 match key {
                     "name" if !value.is_empty() => name = value.chars().take(100).collect(),
                     "description" => description = value.chars().take(300).collect(),
+                    "banner" | "image" | "cover" if !value.is_empty() => {
+                        banner = Some(value.to_owned())
+                    }
                     _ => {}
                 }
             }
         }
     }
+    if banner.is_none() {
+        banner = instructions.lines().find_map(|line| {
+            let (_, image) = line.split_once("![")?;
+            let (_, path) = image.split_once("](")?;
+            let (path, _) = path.split_once(')')?;
+            (!path.is_empty() && !path.ends_with(".svg")).then(|| path.to_owned())
+        });
+    }
+    let banner = banner.map(|value| {
+        if value.starts_with("https://") {
+            value
+        } else {
+            format!(
+                "{}/{}",
+                address
+                    .rsplit_once('/')
+                    .map_or(address.as_str(), |(dir, _)| dir),
+                value.trim_start_matches("./")
+            )
+        }
+    });
     Ok(Skill {
         id: format!("{}/{}/{}", source.owner, source.repository, source.path),
         name,
         description,
         source: url.to_owned(),
+        banner,
         version: source.version.to_owned(),
         instructions,
         enabled: false,
@@ -347,12 +375,17 @@ impl Editor {
                 Err(mpsc::TryRecvError::Empty) => {}
             }
         }
-        ScrollArea::vertical().id_salt("hub-skills").show(ui, |ui| {
-            ui.label(
-                RichText::new(tr("Search skills.sh"))
-                    .font(heading_font(BODY))
-                    .strong(),
-            );
+        ui.scope(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(tr("Search skills.sh"))
+                        .font(heading_font(BODY))
+                        .strong(),
+                );
+                if ui.small_button("Roblox / Luau").clicked() {
+                    self.skills.search_query = "roblox luau".into();
+                }
+            });
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let enter = ui
@@ -460,7 +493,9 @@ impl Editor {
             }
             if let Some(skill) = &self.skills.preview {
                 ui.separator();
-                ui.label(RichText::new(&skill.name).strong());
+                self.connectors
+                    .banners
+                    .show(ui, &skill.artwork(), Icon::Library, &skill.name);
                 ui.label(muted(&skill.source));
                 ScrollArea::vertical()
                     .id_salt("skill-preview")
@@ -473,8 +508,9 @@ impl Editor {
                         );
                     });
                 if ui.button(tr("Install disabled")).clicked()
-                    && let Some(skill) = self.skills.preview.take()
+                    && let Some(mut skill) = self.skills.preview.take()
                 {
+                    skill.enabled = false;
                     self.preferences.skills.retain(|entry| entry.id != skill.id);
                     self.preferences.skills.insert(0, skill);
                     self.preferences.skills.truncate(12);
@@ -485,7 +521,9 @@ impl Editor {
             }
             for skill in &mut self.preferences.skills {
                 ui.push_id(skill.id.clone(), |ui| {
-                    ui.label(RichText::new(&skill.name).strong());
+                    self.connectors
+                        .banners
+                        .show(ui, &skill.artwork(), Icon::Library, &skill.name);
                     ui.label(muted(format!("{} · {}", skill.version, skill.source)));
                     if !skill.description.is_empty() {
                         ui.label(&skill.description);
@@ -496,11 +534,11 @@ impl Editor {
                         if ui
                             .add_enabled(
                                 skill.enabled,
-                                egui::Button::new(if selected {
+                                egui::Button::new(tr(if selected {
                                     "Deselect for tasks"
                                 } else {
                                     "Use in tasks"
-                                }),
+                                })),
                             )
                             .clicked()
                         {
@@ -513,6 +551,15 @@ impl Editor {
                 });
             }
         });
+    }
+}
+
+impl Skill {
+    fn artwork(&self) -> covalos_agents::connectors::Artwork {
+        covalos_agents::connectors::Artwork {
+            source: Some(self.source.clone()),
+            banner: self.banner.clone(),
+        }
     }
 }
 

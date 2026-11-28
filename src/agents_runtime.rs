@@ -477,6 +477,7 @@ pub(crate) enum PlanMode {
 }
 
 pub(crate) struct Runtime {
+    pub connectors: Arc<covalos_agents::connectors::Connectors>,
     pub registry: ProviderRegistry,
     pub profiles: ProfileStore,
     pub credentials: Store,
@@ -717,6 +718,7 @@ impl Runtime {
             })
             .collect();
         let mut runtime = Self {
+            connectors: Default::default(),
             registry: ProviderRegistry::builtin(),
             profiles,
             credentials,
@@ -1492,6 +1494,7 @@ impl Runtime {
             },
             settings,
         };
+        let sandbox = turn.sandbox;
         let plan = account_plan(
             &spec,
             &account,
@@ -1504,6 +1507,8 @@ impl Runtime {
         .map_err(|e| e.to_string())?;
         let build_command = || {
             let mut command = plan.isolated_command(INHERITED_ENV);
+            self.connectors
+                .configure_cli(&account.provider, sandbox, &mut command);
             agent_provider::configure_acp(&mut command, &account.provider);
             command
         };
@@ -1539,6 +1544,7 @@ impl Runtime {
             _ => Box::new(CodexDecoder::default()),
         };
         let acp = (spec.headless == Headless::Acp).then(|| AcpConfig {
+            connectors: self.connectors.clone(),
             cwd: meta.workdir.clone(),
             resume: meta.provider_session.clone(),
             model: verified_model.cloned(),
@@ -1752,7 +1758,9 @@ impl Runtime {
             .iter()
             .map(|(id, catalog)| (id.clone(), catalog.models.clone()))
             .collect::<BTreeMap<_, _>>();
+        let acp_connectors = self.connectors.clone();
         let executor = CliExecutor {
+            connectors: self.connectors.clone(),
             acp_execute: Some(Arc::new(move |mut command, assignment, channel| {
                 let preset = assignment.role.autonomy.preset();
                 let policy = GatePolicy {
@@ -1778,6 +1786,7 @@ impl Runtime {
                         .cloned()
                 });
                 let config = AcpConfig {
+                    connectors: acp_connectors.clone(),
                     cwd: assignment.workdir.clone(),
                     resume: None,
                     model,
@@ -2479,6 +2488,7 @@ enum Attempt {
 
 #[derive(Clone)]
 struct AcpConfig {
+    connectors: Arc<covalos_agents::connectors::Connectors>,
     cwd: PathBuf,
     resume: Option<String>,
     model: Option<Model>,
@@ -3244,6 +3254,7 @@ fn acp_message(
     };
     match id {
         1 if result["protocolVersion"] == 1 && cfg.provider == ProviderKind::Antigravity => {
+            *session_state = result.clone();
             Ok(AcpReply::Send(rpc(
                 7,
                 "authenticate",
@@ -3252,12 +3263,26 @@ fn acp_message(
         }
         7 | 1 if id == 7 || result["protocolVersion"] == 1 => {
             let cwd = &cfg.cwd;
+            let capabilities = if id == 7 {
+                &session_state["agentCapabilities"]
+            } else {
+                &result["agentCapabilities"]
+            };
+            let mcp = cfg.connectors.acp(
+                if cfg.preset == Preset::ReadOnly {
+                    Sandbox::ReadOnly
+                } else {
+                    Sandbox::WorkspaceWrite
+                },
+                capabilities["mcpCapabilities"]["http"] == true,
+                capabilities["mcpCapabilities"]["sse"] == true,
+            );
             if let Some(id) = &cfg.resume {
                 if cfg.provider == ProviderKind::Antigravity {
                     return Ok(AcpReply::Send(rpc(
                         2,
                         "session/resume",
-                        json!({"sessionId":id,"cwd":cwd,"mcpServers":[]}),
+                        json!({"sessionId":id,"cwd":cwd,"mcpServers":mcp}),
                     )));
                 }
                 if result["agentCapabilities"]["loadSession"] != true {
@@ -3268,13 +3293,13 @@ fn acp_message(
                 Ok(AcpReply::Send(rpc(
                     2,
                     "session/load",
-                    json!({"sessionId":id,"cwd":cwd,"mcpServers":[]}),
+                    json!({"sessionId":id,"cwd":cwd,"mcpServers":mcp}),
                 )))
             } else {
                 Ok(AcpReply::Send(rpc(
                     2,
                     "session/new",
-                    json!({"cwd":cwd,"mcpServers":[]}),
+                    json!({"cwd":cwd,"mcpServers":mcp}),
                 )))
             }
         }
@@ -3587,6 +3612,7 @@ mod tests {
     fn acp_negotiates_read_only_before_prompt_and_unavailable_mode_stops() {
         use serde_json::json;
         let mut cfg = AcpConfig {
+            connectors: Default::default(),
             cwd: PathBuf::from("workspace"),
             resume: None,
             model: None,
@@ -3688,6 +3714,7 @@ input.on('line',line=>{
         )
         .unwrap();
         let mut cfg = AcpConfig {
+            connectors: Default::default(),
             cwd: cwd.clone(),
             resume: None,
             model: Some(Model {

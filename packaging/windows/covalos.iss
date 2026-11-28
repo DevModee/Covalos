@@ -8,8 +8,7 @@
 #ifndef BuildOutputDir
   #error BuildOutputDir is required
 #endif
-#define AppGuid "{9734E261-3523-49A9-9571-D2AA32411CF1}"
-
+; A stable AppId keeps upgrades and reinstalls in one Apps entry.
 [Setup]
 AppId={{9734E261-3523-49A9-9571-D2AA32411CF1}
 AppName=COVALOS
@@ -58,6 +57,8 @@ spanish.OpenWith=Abrir con COVALOS
 english.OpenWith=Open with COVALOS
 spanish.Launch=Iniciar COVALOS
 english.Launch=Launch COVALOS
+spanish.EditorRunning=Covalos sigue abierto. Guardá tu trabajo y salí de todas las ventanas de Covalos, incluso desde el icono junto al reloj si está minimizado. Después podés continuar con la instalación.
+english.EditorRunning=Covalos is still running. Save your work and quit all Covalos windows, including from the system tray if it is minimized. Then you can continue installing.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -88,6 +89,57 @@ Root: HKCU; Subkey: "Software\Classes\Directory\Background\shell\Covalos\command
 
 [Run]
 Filename: "{app}\covalos.exe"; Description: "{cm:Launch}"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\covalos.exe"; Flags: nowait skipifnotsilent; Check: StartedByCovalos
 
-; Never delete profiles, projects or untracked files on uninstall.
-; A stable AppId keeps upgrades and reinstalls in one Apps entry.
+[Code]
+const
+  SynchronizeAccess = $00100000;
+  WaitTimeoutMs = 15000;
+
+function OpenProcess(Access: LongWord; InheritHandle: BOOL; ProcessId: LongWord): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Milliseconds: LongWord): LongWord;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+function UpdateProcessId(): Integer;
+begin
+  Result := StrToIntDef(ExpandConstant('{param:CovalosUpdatePid|0}'), 0);
+end;
+
+function StartedByCovalos(): Boolean;
+begin
+  Result := UpdateProcessId() > 0;
+end;
+
+function EditorIsRunning(): Boolean;
+begin
+  { Older editors have the same window title but do not create the mutex. }
+  Result := CheckForMutexes('Local\Covalos.IDE.Running') or
+    (FindWindowByWindowName('Covalos') <> 0);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Process: THandle;
+begin
+  Result := '';
+  if StartedByCovalos() then begin
+    Process := OpenProcess(SynchronizeAccess, False, UpdateProcessId());
+    if Process <> 0 then begin
+      WaitForSingleObject(Process, WaitTimeoutMs);
+      CloseHandle(Process);
+    end;
+  end;
+  while EditorIsRunning() do begin
+    Result := CustomMessage('EditorRunning');
+    Log(Result);
+    if WizardSilent() then begin
+      if StartedByCovalos() then MsgBox(Result, mbError, MB_OK);
+      Exit;
+    end;
+    if MsgBox(Result, mbError, MB_RETRYCANCEL) <> IDRETRY then Exit;
+    Result := '';
+  end;
+end;

@@ -1074,6 +1074,7 @@ impl Editor {
                 .find(|w| w.starts_with("https://github.com/") && w.ends_with("/SKILL.md"))
             {
                 self.skills.start_import_url(url, ui.ctx());
+                self.open_connectors(super::connectors::Page::Skills);
                 self.chat.prompt.clear();
                 self.notice = Some((false, tr("Importing skill from GitHub…").to_owned()));
                 return;
@@ -2988,7 +2989,7 @@ impl Editor {
                 Action::Find => self.show_find(),
                 Action::Save => self.save_active(),
                 Action::Terminal => self.preferences.tools_open = !self.preferences.tools_open,
-                Action::AgentHub => self.hub_open = !self.hub_open,
+                Action::AgentHub => self.toggle_agents(),
                 Action::Sidebar => self.toggle_sidebar(),
                 Action::FocusMode => self.clean.focus = !self.clean.focus,
                 Action::Notifications => self.notifications_open = !self.notifications_open,

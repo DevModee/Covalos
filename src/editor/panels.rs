@@ -152,7 +152,8 @@ impl Editor {
         self.search_focus = true;
     }
 
-    fn toggle_agents(&mut self) {
+    pub(super) fn toggle_agents(&mut self) {
+        self.connectors.close_docked();
         self.hub_open = !self.hub_open;
         if self.hub_open {
             self.studio_open = false;
@@ -522,9 +523,12 @@ impl Editor {
                         (Sidebar::Git, Icon::Git, "Source control"),
                         (Sidebar::Chats, Icon::History, "Conversations"),
                     ] {
-                        let shown =
-                            !self.studio_open && self.sidebar_visible() && self.sidebar == tab;
+                        let shown = !self.connectors.docked()
+                            && !self.studio_open
+                            && self.sidebar_visible()
+                            && self.sidebar == tab;
                         if icon_button(ui, icon, label, shown).clicked() {
+                            self.connectors.close_docked();
                             self.studio_open = false;
                             if shown {
                                 self.toggle_sidebar();
@@ -551,9 +555,15 @@ impl Editor {
                     )
                     .clicked()
                     {
+                        self.connectors.close_docked();
                         self.hub_open = false;
                         self.studio_open = false;
                         self.preferences.assistant_open = !self.preferences.assistant_open;
+                    }
+                    if icon_button(ui, Icon::Connectors, "Connectors", self.connectors.docked())
+                        .clicked()
+                    {
+                        self.toggle_connectors(ctx);
                     }
                 });
                 // Bottom cluster: terminal, notifications, library studio, and settings.
@@ -581,6 +591,7 @@ impl Editor {
                     }
                     if icon_button(ui, Icon::Library, "Library Studio", self.studio_open).clicked()
                     {
+                        self.connectors.close_docked();
                         if self.studio_open {
                             self.studio_open = false;
                         } else {

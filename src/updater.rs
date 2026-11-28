@@ -722,48 +722,27 @@ pub(crate) fn restart_exits(installer: &Path) -> bool {
         || (cfg!(target_os = "linux") && name.ends_with(".appimage"))
 }
 
-/// The cmd.exe line that installs silently, waits, then starts the app again.
-/// `/S` makes cmd strip exactly the outer quotes.
-#[cfg(any(windows, test))]
-fn windows_helper_line(installer: &Path, exe: &Path) -> Result<String, String> {
-    let (installer, exe) = (installer.to_string_lossy(), exe.to_string_lossy());
-    for path in [&installer, &exe] {
-        if path.contains(['"', '%', '\r', '\n']) {
-            return Err("The installer path has characters that cannot be used.".into());
-        }
-    }
-    Ok(format!(
-        "/D /S /C \"ping -n 3 127.0.0.1 >nul & start \"\" /wait \"{installer}\" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS & start \"\" \"{exe}\"\""
-    ))
-}
-
-#[cfg(windows)]
-fn spawn_helper(line: &str, breakaway: bool) -> std::io::Result<()> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
-    let mut flags = CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP;
-    if breakaway {
-        flags |= CREATE_BREAKAWAY_FROM_JOB;
-    }
-    Command::new("cmd.exe")
-        .raw_arg(line)
-        .creation_flags(flags)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map(drop)
-}
-
 #[cfg(windows)]
 fn restart_impl(installer: &Path) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| format!("Could not find COVALOS. {e}"))?;
-    let line = windows_helper_line(installer, &exe)?;
-    // A job that forbids breakaway rejects the flag; start without it then.
-    spawn_helper(&line, true)
-        .or_else(|_| spawn_helper(&line, false))
+    use std::os::windows::process::CommandExt;
+    use windows_sys::Win32::System::Threading::{
+        CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP,
+    };
+
+    // Setup waits for this process to exit and launches the installed binary on success.
+    // An external job can forbid breakaway, so also try starting within that job.
+    let mut command = Command::new(installer);
+    command
+        .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
+        .arg(format!("/CovalosUpdatePid={}", std::process::id()))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    command
+        .creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB)
+        .spawn()
+        .or_else(|_| command.creation_flags(CREATE_NEW_PROCESS_GROUP).spawn())
+        .map(drop)
         .map_err(|e| format!("Could not start the installer. {e}"))
 }
 
@@ -1190,24 +1169,6 @@ mod tests {
         for bad in ["", "..", "../x.exe", "a/b", "a\\b", "C:x", "x\0"] {
             assert!(!safe_file_name(bad), "{bad:?}");
         }
-    }
-
-    #[test]
-    fn the_windows_helper_installs_silently_then_starts_the_app() {
-        let line = windows_helper_line(
-            Path::new(r"C:\Temp\covalos-update\Covalos-Windows-x64-Setup.exe"),
-            Path::new(r"C:\Users\Ana Maria\AppData\Local\Covalos\covalos.exe"),
-        )
-        .unwrap();
-        assert!(line.starts_with("/D /S /C \"") && line.ends_with('"'));
-        assert!(line.contains(
-            r#"start "" /wait "C:\Temp\covalos-update\Covalos-Windows-x64-Setup.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS"#
-        ));
-        assert!(
-            line.contains(r#"& start "" "C:\Users\Ana Maria\AppData\Local\Covalos\covalos.exe""#)
-        );
-        assert!(windows_helper_line(Path::new("C:\\a%PATH%.exe"), Path::new("C:\\b.exe")).is_err());
-        assert!(windows_helper_line(Path::new("C:\\a\".exe"), Path::new("C:\\b.exe")).is_err());
     }
 
     #[test]

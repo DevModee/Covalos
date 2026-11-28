@@ -40,6 +40,9 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
         "explorer-name-collision",
         "explorer-cancel",
         "chat-waiting",
+        "connectors",
+        "documentation",
+        "detached-connectors",
     ];
 
     struct Review {
@@ -72,6 +75,7 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                 self.editor.entry_draft = None;
             }
             self.editor.hub_open = false;
+            self.editor.connectors.close_docked();
             self.editor.preferences.tools_open = false;
             self.editor.sidebar = Sidebar::Files;
             match self.stage {
@@ -207,6 +211,26 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                     self.editor.hub.agents.chat.dock = Some(id);
                     self.editor.preferences.assistant_open = true;
                 }
+                30 => {
+                    if let Some(server) = covalos_agents::connectors::roblox() {
+                        self.editor
+                            .preferences
+                            .connectors
+                            .servers
+                            .insert("Roblox_Studio".into(), server);
+                    }
+                    self.editor
+                        .open_connectors(super::connectors::Page::Servers);
+                }
+                31 => {
+                    self.editor.save_reference(
+                        self.root.clone(),
+                        "Roblox".into(),
+                        "# First prototype\n\nTest the core loop in Studio.".into(),
+                        false,
+                    );
+                }
+                32 => self.editor.detach_agent_hub(),
                 13 | 14 => {
                     self.editor.companion.open = false;
                     self.editor.documents.clear();
@@ -459,6 +483,11 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                             && a.method == covalos_agents::ConnectionMethod::SystemCli
                     }));
                     assert!(runtime.notice.is_none());
+                }
+                if self.stage == 32 {
+                    let tools = egui::ViewportId::from_hash_of("covalos-reference-window");
+                    assert!(ctx.input(|input| input.raw.viewports.contains_key(&tools)));
+                    assert!(!self.editor.hub_open);
                 }
                 ctx.send_viewport_cmd(ViewportCommand::Screenshot(UserData::default()));
                 self.requested = true;

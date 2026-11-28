@@ -188,7 +188,7 @@ enum HubTab {
     #[default]
     Sessions,
     Tasks,
-    Skills,
+    Rules,
 }
 
 pub(super) enum Workflow {
@@ -271,7 +271,7 @@ impl Hub {
     pub(super) fn focus_agents(&mut self, page: &str) {
         self.tab = match page {
             "accounts" => HubTab::Accounts,
-            "skills" | "rules" => HubTab::Skills,
+            "rules" => HubTab::Rules,
             _ => HubTab::Sessions,
         };
     }
@@ -495,15 +495,27 @@ impl Editor {
                 for (tab, label) in [
                     (HubTab::Sessions, "Agents"),
                     (HubTab::Accounts, "Providers"),
-                    (HubTab::Skills, "Skills & rules"),
+                    (HubTab::Rules, "Rules & notes"),
                 ] {
                     if row(ui, label, "", self.hub.tab == tab).clicked() {
                         self.hub.tab = tab;
                     }
                 }
+                if row(ui, "Connectors", "", false).clicked() {
+                    self.open_connectors(super::connectors::Page::Servers);
+                }
+                if !self.connectors.hub_in_window()
+                    && row(ui, "Open in a separate window", "", false).clicked()
+                {
+                    self.detach_agent_hub();
+                }
                 ui.add_space(24.0);
                 if row(ui, "Back to editor", "", false).clicked() {
-                    self.hub_open = false;
+                    if self.connectors.hub_in_window() {
+                        self.open_connectors(super::connectors::Page::Docs);
+                    } else {
+                        self.hub_open = false;
+                    }
                 }
             });
             ui.painter().vline(
@@ -528,21 +540,12 @@ impl Editor {
                         );
                         self.task_panel(ui);
                     }
-                    HubTab::Skills => {
+                    HubTab::Rules => {
                         egui::ScrollArea::vertical()
-                            .id_salt("skills-rules")
+                            .id_salt("agent-rules")
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
                                 ui.set_max_width(640.0);
-                                section(
-                                    ui,
-                                    "Skills",
-                                    "Review reusable instructions and choose them for tasks.",
-                                );
-                                self.skills_panel(ui);
-                                ui.add_space(12.0);
-                                ui.separator();
-                                ui.add_space(8.0);
                                 section(
                                     ui,
                                     "Rules",
@@ -999,7 +1002,7 @@ impl Editor {
         } else {
             String::new()
         };
-        let skill = self.skills.selected_input(&self.preferences.skills);
+        let skill = self.agent_references();
         let request = format!("{request}{note}{skill}");
         self.reset_chat();
         self.chat
@@ -1986,10 +1989,13 @@ fn code_block(ui: &mut Ui, text: &str, language: &str) {
 #[cfg(all(test, windows))]
 impl Editor {
     pub(super) fn review_fixture(&mut self, screen: &str) {
+        if screen == "skills" {
+            self.open_connectors(super::connectors::Page::Skills);
+            return;
+        }
         self.hub.tab = match screen {
             "tasks" => HubTab::Tasks,
-            "memory" => HubTab::Skills,
-            "skills" => HubTab::Skills,
+            "memory" => HubTab::Rules,
             _ => HubTab::Conversations,
         };
         self.hub.general = false;

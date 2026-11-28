@@ -86,6 +86,8 @@ pub(super) struct Preferences {
     notes: Vec<(PathBuf, String)>,
     tasks: Vec<(PathBuf, Vec<super::hub::Task>)>,
     pub(super) skills: Vec<super::skills::Skill>,
+    pub(super) connectors: covalos_agents::connectors::Connectors,
+    pub(super) reference_documents: Vec<super::connectors::Document>,
 }
 
 impl Default for Preferences {
@@ -142,6 +144,8 @@ impl Default for Preferences {
             notes: Vec::new(),
             tasks: Vec::new(),
             skills: Vec::new(),
+            connectors: Default::default(),
+            reference_documents: Vec::new(),
         }
     }
 }

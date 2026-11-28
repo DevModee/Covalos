@@ -917,6 +917,9 @@ impl Editor {
         let Some(runtime) = self.hub.agents.runtime.as_mut() else {
             return;
         };
+        if runtime.connectors.as_ref() != &self.preferences.connectors {
+            runtime.connectors = std::sync::Arc::new(self.preferences.connectors.clone());
+        }
         if runtime.tick() {
             ctx.request_repaint_after(std::time::Duration::from_millis(120));
         } else if self.hub_open {
@@ -960,7 +963,8 @@ impl Editor {
         };
         let wake_ctx = ctx.clone();
         match Runtime::open(dir, Arc::new(move || wake_ctx.request_repaint())) {
-            Ok(runtime) => {
+            Ok(mut runtime) => {
+                runtime.connectors = std::sync::Arc::new(self.preferences.connectors.clone());
                 state.runtime = Some(runtime);
                 true
             }
@@ -1033,7 +1037,10 @@ impl Editor {
 
     pub(super) fn open_providers(&mut self) {
         self.hub.focus_agents("accounts");
-        self.hub_open = true;
+        if !self.connectors.hub_in_window() {
+            self.connectors.close_docked();
+            self.hub_open = true;
+        }
     }
 
     pub(super) fn accounts_panel(&mut self, ui: &mut Ui) {

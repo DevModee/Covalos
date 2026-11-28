@@ -838,6 +838,7 @@ mod cli {
             limits: ProcessLimits::default(),
             claude_settings: None,
             acp_execute: None,
+            connectors: Default::default(),
         };
         let mut roles = RoleCatalog::builtin();
         roles

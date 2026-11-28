@@ -106,6 +106,11 @@ enum Action {
     Detach(String),
     Open(PathBuf),
     Fork(covalos_agents::SessionId, usize),
+    Document {
+        title: String,
+        body: String,
+        project: Option<PathBuf>,
+    },
     Objective(String),
     OpenOrchestrator,
     AddAi,
@@ -1141,7 +1146,7 @@ impl Editor {
             return None;
         };
         let active = self.active_file();
-        let skill = self.skills.selected_input(&self.preferences.skills);
+        let skill = self.agent_references();
         let (runtime, chat) = self.hub.agents.runtime_and_chat();
         if chat.target == Target::Orchestrator {
             let order = trimmed.to_owned();
@@ -1230,7 +1235,7 @@ impl Editor {
         self.restore_chat_layout();
         let active = self.active_file();
         let root = self.root.clone();
-        let skill = self.skills.selected_input(&self.preferences.skills);
+        let skill = self.agent_references();
         let mut actions: Vec<Action> = Vec::new();
         {
             let (runtime, chat) = self.hub.agents.runtime_and_chat();
@@ -1279,6 +1284,17 @@ impl Editor {
                     }
                 }
                 Action::Open(path) => self.open_file(path),
+                Action::Document {
+                    title,
+                    body,
+                    project,
+                } => {
+                    if let Some(root) = self.root.clone().or(project) {
+                        self.save_reference(root, title, body, false);
+                    } else {
+                        self.error(tr("Open a project to save its documentation.").to_owned());
+                    }
+                }
                 Action::Fork(id, line) => {
                     let (runtime, chat) = self.hub.agents.runtime_and_chat();
                     match runtime.fork_chat(&id, line) {
@@ -1735,7 +1751,7 @@ fn timeline(ui: &mut Ui, session: &LiveSession, actions: &mut Vec<Action>) {
         match line.kind.as_str() {
             "you" => user_message(ui, &line.text, line.at_ms),
             "agent" => {
-                let (path, fork) = agent_message(
+                let (path, fork, save) = agent_message(
                     ui,
                     &meta.provider,
                     &line.text,
@@ -1744,6 +1760,23 @@ fn timeline(ui: &mut Ui, session: &LiveSession, actions: &mut Vec<Action>) {
                 );
                 if fork {
                     actions.push(Action::Fork(meta.id.clone(), line_index));
+                }
+                if save {
+                    let title = meta.log[..line_index]
+                        .iter()
+                        .rev()
+                        .find(|previous| previous.kind == "you")
+                        .and_then(|previous| previous.text.lines().next())
+                        .filter(|title| !title.trim().is_empty())
+                        .unwrap_or_else(|| tr("Agent response"))
+                        .chars()
+                        .take(100)
+                        .collect();
+                    actions.push(Action::Document {
+                        title,
+                        body: line.text.clone(),
+                        project: meta.repo.clone(),
+                    });
                 }
                 if let Some(path) = path {
                     actions.push(Action::Open(path));
@@ -1804,7 +1837,7 @@ fn timeline(ui: &mut Ui, session: &LiveSession, actions: &mut Vec<Action>) {
             }
             progress_card(ui, &done_steps, phase, elapsed);
             if !session.streaming.is_empty() {
-                let (path, _) = agent_message(
+                let (path, _, _) = agent_message(
                     ui,
                     &meta.provider,
                     &session.streaming,
@@ -1964,8 +1997,9 @@ fn message_actions(
     text: &str,
     at_ms: u64,
     align_right: bool,
-) -> bool {
+) -> (bool, bool) {
     let mut fork = false;
+    let mut save = false;
     ui.allocate_ui_with_layout(
         egui::vec2(ui.available_width(), 23.0),
         if align_right {
@@ -1992,6 +2026,9 @@ fn message_actions(
                 if !align_right {
                     fork = icon_button_sized(ui, Icon::Git, "Fork conversation", false, 21.0)
                         .clicked();
+                    save =
+                        icon_button_sized(ui, Icon::Library, "Save as documentation", false, 21.0)
+                            .clicked();
                 }
                 if let Ok(utc) = time::OffsetDateTime::from_unix_timestamp((at_ms / 1000) as i64) {
                     let stamp = utc;
@@ -2004,7 +2041,7 @@ fn message_actions(
             });
         },
     );
-    fork
+    (fork, save)
 }
 
 fn typing_dots(ui: &mut Ui) {
@@ -2035,7 +2072,7 @@ fn agent_message(
     text: &str,
     progress: Option<(&str, u64)>,
     location: Option<(&std::path::Path, u64)>,
-) -> (Option<PathBuf>, bool) {
+) -> (Option<PathBuf>, bool, bool) {
     ui.add_space(9.0);
     let message = ui.scope(|ui| {
         ui.horizontal(|ui| {
@@ -2069,12 +2106,13 @@ fn agent_message(
             })
             .inner
     });
-    let fork = progress.is_none()
-        && location.is_some_and(|(_, stamp)| {
+    let (fork, save) = location
+        .filter(|_| progress.is_none())
+        .map_or((false, false), |(_, stamp)| {
             message_actions(ui, message.response.rect, text, stamp, false)
         });
     ui.add_space(8.0);
-    (message.inner, fork)
+    (message.inner, fork, save)
 }
 
 fn changes_block(
@@ -2180,7 +2218,7 @@ pub(super) fn diff_view(ui: &mut Ui, diff: &str) {
         });
 }
 
-fn git(dir: &std::path::Path, args: &[&str]) -> Result<String, String> {
+pub(super) fn git(dir: &std::path::Path, args: &[&str]) -> Result<String, String> {
     let mut command = std::process::Command::new("git");
     crate::process::configure(&mut command);
     let output = command

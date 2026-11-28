@@ -407,6 +407,7 @@ impl Editor {
     }
 
     fn luma_launch(&mut self, order: &str, decision: Decision) {
+        let reference = self.agent_references();
         let Some(root) = self.root.clone() else {
             self.hub
                 .agents
@@ -424,7 +425,7 @@ impl Editor {
             );
             return;
         };
-        match runtime.luma_dispatch(order, &root, decision) {
+        match runtime.luma_dispatch(&format!("{order}{reference}"), &root, decision) {
             Ok(staffing) => {
                 runtime.notice = None;
                 let text = staffing_text(decision, &staffing);

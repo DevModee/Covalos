@@ -410,6 +410,7 @@ fn toggle_chip(ui: &mut Ui, value: &mut bool, label: &str) -> bool {
 
 impl Editor {
     pub(super) fn open_library(&mut self) {
+        self.connectors.close_docked();
         self.studio_open = true;
         self.hub_open = false;
         self.studio.focus_search = true;

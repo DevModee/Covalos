@@ -34,6 +34,7 @@ pub struct CliExecutor {
     /// PreToolUse approval gate scoped to the attempt's workdir.
     pub claude_settings: Option<SettingsFn>,
     pub acp_execute: Option<AcpFn>,
+    pub connectors: Arc<covalos_agents::connectors::Connectors>,
 }
 
 pub type AcpFn = Arc<dyn Fn(std::process::Command, &Assignment, &Channel) -> Outcome + Send + Sync>;
@@ -119,6 +120,11 @@ impl Executor for CliExecutor {
         };
 
         let mut command = plan.isolated_command(INHERITED_ENV);
+        self.connectors.configure_cli(
+            &account.provider,
+            assignment.role.autonomy.sandbox(),
+            &mut command,
+        );
         let mut decoder: Box<dyn StreamDecoder> = match spec.headless {
             Headless::ClaudeStreamJson => Box::new(ClaudeDecoder::default()),
             Headless::CodexExecJson => Box::new(CodexDecoder::default()),

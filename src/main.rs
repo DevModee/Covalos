@@ -42,6 +42,8 @@ fn main() -> eframe::Result {
         let args: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(library::tool_main(&args));
     }
+    #[cfg(windows)]
+    register_windows_editor();
     let root = std::env::args_os().nth(1).map(std::path::PathBuf::from);
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -62,4 +64,18 @@ fn main() -> eframe::Result {
             )))
         }),
     )
+}
+
+#[cfg(windows)]
+fn register_windows_editor() {
+    use windows_sys::Win32::System::Threading::CreateMutexW;
+    use windows_sys::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    use windows_sys::w;
+
+    // The installer checks this process-lifetime handle, including before the
+    // editor has a window. The shell ID matches the installed shortcuts.
+    unsafe {
+        CreateMutexW(std::ptr::null(), 0, w!("Local\\Covalos.IDE.Running"));
+        SetCurrentProcessExplicitAppUserModelID(w!("Covalos.IDE"));
+    }
 }

@@ -6,12 +6,14 @@ mod visual_tests;
 mod agent_chat;
 mod agent_hub;
 mod assets;
+mod banners;
 mod brands;
 mod caret;
 mod clean;
 mod cloud_sync;
 mod cloud_ui;
 mod companion;
+mod connectors;
 mod discord;
 mod dither;
 mod dot_loader;
@@ -125,6 +127,7 @@ pub struct Editor {
     settings_open: bool,
     about_open: bool,
     hub_open: bool,
+    connectors: connectors::Panel,
     companion: companion::Companion,
     identity: identity::Identity,
     tools: tools::Tools,
@@ -240,6 +243,7 @@ impl Editor {
             settings_open: false,
             about_open: false,
             hub_open: false,
+            connectors: connectors::Panel::default(),
             companion: companion::Companion::default(),
             identity: identity::Identity::default(),
             tools: tools::Tools::default(),
@@ -1048,7 +1052,12 @@ impl Editor {
         } else {
             chrome
         };
-        if self.studio_open && !self.hub_open {
+        if self.connectors.docked() {
+            self.activity_rail(ctx);
+            egui::CentralPanel::default()
+                .frame(workspace)
+                .show(ctx, |ui| self.connector_panel(ui));
+        } else if self.studio_open && !self.hub_open {
             self.activity_rail(ctx);
             egui::CentralPanel::default()
                 .frame(workspace)
@@ -1084,7 +1093,7 @@ impl Editor {
                 .frame(frame)
                 .show(ctx, |ui| self.editor_panel(ui));
         }
-        if !self.hub_open && !self.studio_open {
+        if !self.hub_open && !self.studio_open && !self.connectors.docked() {
             self.floating_editors(ctx);
         }
         self.floating_terminals(ctx);
@@ -1104,6 +1113,7 @@ impl Editor {
         self.startup_splash(ctx);
         self.end_navigation(ctx);
         theme::pointer_cursor(ctx);
+        self.connector_window(ctx);
     }
 
     /// Brief atmospheric ASCII 'C' loading splash on launch, fading smoothly into the editor.

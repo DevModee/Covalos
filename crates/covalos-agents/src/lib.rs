@@ -6,6 +6,7 @@
 //! application decides when to spawn them.
 
 pub mod account;
+pub mod connectors;
 pub mod context;
 pub mod credentials;
 #[cfg(windows)]
