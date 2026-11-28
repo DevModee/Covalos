@@ -5,8 +5,7 @@
 <h1 align="center">COVALOS</h1>
 
 <p align="center">
-  Native desktop code editor written in Rust, with a built-in team of coding agents
-  (Claude Code, Codex, Gemini) that run on your own CLIs and accounts.
+  A native Rust editor for working with coding agents through your own CLI accounts.
 </p>
 
 <p align="center">
@@ -27,6 +26,17 @@ Writes, commands and installs stop for your approval.
 The project is in beta. Windows is the primary platform. macOS and Linux builds are produced
 by the release workflow since 0.8.8 and get less testing; see the platform table in
 [`docs/RELEASE.md`](docs/RELEASE.md).
+
+## What Covalos is for
+
+Covalos brings the editor, terminal, Git and agent sessions into the same workspace.
+Developers who already use tools such as Claude Code or Codex can switch between
+provider accounts, open a Git worktree for an agent session, and review its changes
+alongside their own work. The editor keeps its project documentation and conversation
+history local.
+
+You can evaluate the beta using the [public release history](https://github.com/DevModee/Covalos/releases),
+the [changelog](CHANGELOG.md), and the [build and test instructions](CONTRIBUTING.md).
 
 ## Screenshots
 
@@ -97,9 +107,19 @@ Luma lives in the Notch at the top of the window.
   by project, pin, archive and delete.
 - Optional git worktree per session. Unchanged worktrees are removed when the session closes.
 - Scoped approvals through the `--agent-hook` bridge: allow once, for the session, or deny.
-- Local agent rules (`agent-rules.md`) and `SKILL.md` import from public GitHub repositories.
+- Local agent rules (`agent-rules.md`) and workspace notes.
 - Agent Hub: provider accounts, live sessions with their approvals, and the autonomous
   engine.
+
+### Connectors and project documentation
+
+- Import MCP configurations from JSON and enable servers for agent sessions with editing
+  permissions. A Roblox Studio preset is available on Windows and macOS.
+- Find and preview skills, import `SKILL.md` from public GitHub repositories, and load
+  local Claude Code plugins.
+- Open Agent Hub, connectors, and documentation in a separate desktop window. Save
+  agent responses as project references, export them to Markdown, or include a reference
+  in subsequent agent prompts.
 
 ### Editor
 
@@ -198,8 +218,19 @@ On macOS use `Cmd` instead of `Ctrl`.
 
 Release builds bundle the license notices of every Rust dependency (`THIRD_PARTY_NOTICES.txt`).
 
+## Related open-source projects
+
+DevModee also maintains these independently licensed MIT projects.
+
+- [egui-dither-bg](https://github.com/DevModee/egui-dither-bg) provides a GPU-rendered
+  ordered-dither background for egui applications.
+- [mercadopago-mcp](https://github.com/DevModee/mercadopago-mcp) provides MCP tools
+  for working with Mercado Pago and defaults to read-only access.
+- [Aeros-Panel](https://github.com/DevModee/Aeros-Panel) is a lightweight control
+  panel for self-hosting services on Linux.
+
 ## License
 
-The repository does not include a license file yet. Until one is added, the code is not
-licensed for reuse; contributions are welcome under the terms described in
-[`CONTRIBUTING.md`](CONTRIBUTING.md).
+The Covalos source code is publicly viewable. It is currently published without a
+project-wide open-source license. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to
+contribute and the notices above for third-party assets and dependencies.
