@@ -219,8 +219,7 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                             .servers
                             .insert("Roblox_Studio".into(), server);
                     }
-                    self.editor
-                        .open_connectors(super::connectors::Page::Servers);
+                    self.editor.open_providers();
                 }
                 31 => {
                     self.editor.save_reference(
@@ -371,6 +370,7 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                 (25, 12) => Some("New terminal here"),
                 (16, 6) => Some("Model picker"),
                 (20, 6) => Some("Set up Antigravity"),
+                (30, 6) => Some("Agent Hub connectors"),
                 _ => None,
             } {
                 let pos = ctx
@@ -411,7 +411,18 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                 || self
                     .approval_seen
                     .is_some_and(|at| at.elapsed() > Duration::from_millis(350));
-            if self.settle > settle_frames && !self.requested && approval_ready {
+            let terminal_ready = match self.stage {
+                10 => self.editor.harness_prompt_ready(),
+                25 => {
+                    self.editor
+                        .terminals
+                        .active_directory()
+                        .is_some_and(|dir| dir.ends_with("src"))
+                        && self.editor.harness_prompt_ready()
+                }
+                _ => true,
+            };
+            if self.settle > settle_frames && !self.requested && approval_ready && terminal_ready {
                 match self.stage {
                     9 => assert!(
                         self.editor.preferences.sidebar_width <= self.entry_width + 1.0,
@@ -463,6 +474,18 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                                 .canonicalize()
                                 .unwrap(),
                             self.root.join("src").canonicalize().unwrap()
+                        );
+                    }
+                    30 => {
+                        assert!(self.editor.hub_open);
+                        assert!(!self.editor.connectors.docked());
+                        let targets = ctx.data(|data| {
+                            data.get_temp::<std::collections::HashMap<String, egui::Rect>>(
+                                egui::Id::new("native-review-targets"),
+                            )
+                        });
+                        assert!(
+                            targets.is_some_and(|targets| targets.contains_key("Hub MCP servers"))
                         );
                     }
                     _ => {}

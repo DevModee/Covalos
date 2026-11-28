@@ -1108,34 +1108,49 @@ impl Editor {
 
     pub(super) fn tools_panel(&mut self, ctx: &Context) {
         let max_height = (ctx.content_rect().height() * 0.6).clamp(160.0, 560.0);
+        let target_height = self.preferences.tools_height.clamp(115.0, max_height);
+        let visible = self.preferences.tools_open;
+        let time = super::motion::duration(ctx, super::motion::PANEL);
+        let reveal = ctx.animate_bool_with_time(egui::Id::new("tools-drawer"), visible, time);
+        if reveal <= 0.0 {
+            return;
+        }
+        let frame = egui::Frame::new()
+            .fill(colors().surface)
+            .stroke(egui::Stroke::new(1.0_f32, colors().border))
+            .corner_radius(8)
+            .outer_margin(Margin::symmetric(6, 4));
+        if reveal < 1.0 {
+            let height = egui::emath::easing::cubic_out(reveal) * target_height;
+            TopBottomPanel::bottom("tools-drawer-transition")
+                .resizable(false)
+                .show_separator_line(false)
+                .exact_height(height)
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| {
+                    let clip = ui.clip_rect();
+                    let rect = ui.available_rect_before_wrap();
+                    let full = egui::Rect::from_min_size(
+                        rect.min,
+                        egui::vec2(rect.width(), target_height),
+                    );
+                    let mut builder = egui::UiBuilder::new().max_rect(full);
+                    if !visible {
+                        builder = builder.disabled();
+                    }
+                    let mut drawer = ui.new_child(builder);
+                    drawer.set_clip_rect(clip.intersect(rect));
+                    frame.show(&mut drawer, |ui| self.tools_body(ui));
+                });
+            return;
+        }
         let panel = TopBottomPanel::bottom("tools")
             .resizable(true)
             .show_separator_line(false)
-            .default_height(self.preferences.tools_height.min(max_height).max(130.0))
+            .default_height(target_height)
             .height_range(80.0..=max_height)
-            .frame(
-                egui::Frame::new()
-                    .fill(colors().surface)
-                    .stroke(egui::Stroke::new(1.0_f32, colors().border))
-                    .corner_radius(8)
-                    .outer_margin(Margin::symmetric(6, 4)),
-            )
-            .show(ctx, |ui| {
-                let panel = ui.available_rect_before_wrap();
-                ui.set_min_size(panel.size());
-                let edge = panel.right() - 43.0;
-                let rail = panel.with_min_x(edge);
-                let body = panel.with_max_x(edge).shrink2(egui::vec2(10.0, 8.0));
-                self.tools_navigation(ui, rail);
-                let mut content = ui.new_child(
-                    egui::UiBuilder::new()
-                        .id_salt("tools-content")
-                        .max_rect(body)
-                        .layout(Layout::top_down(Align::Min)),
-                );
-                content.set_clip_rect(ui.clip_rect().intersect(body));
-                self.tools_content(&mut content);
-            });
+            .frame(frame)
+            .show(ctx, |ui| self.tools_body(ui));
         let height = panel.response.rect.height();
         if height < 115.0 && !ctx.input(|i| i.pointer.any_down()) {
             self.preferences.tools_open = false;
@@ -1143,6 +1158,23 @@ impl Editor {
         } else if height < max_height {
             self.preferences.tools_height = height;
         }
+    }
+
+    fn tools_body(&mut self, ui: &mut Ui) {
+        let panel = ui.available_rect_before_wrap();
+        ui.set_min_size(panel.size());
+        let edge = panel.right() - 43.0;
+        let rail = panel.with_min_x(edge);
+        let body = panel.with_max_x(edge).shrink2(egui::vec2(10.0, 8.0));
+        self.tools_navigation(ui, rail);
+        let mut content = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("tools-content")
+                .max_rect(body)
+                .layout(Layout::top_down(Align::Min)),
+        );
+        content.set_clip_rect(ui.clip_rect().intersect(body));
+        self.tools_content(&mut content);
     }
 
     fn tools_navigation(&mut self, ui: &mut Ui, rail: egui::Rect) {
@@ -1464,6 +1496,47 @@ fn parse_github_items(raw: &str) -> Result<Vec<GitHubItem>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dock_reveals_and_hides_without_changing_the_saved_height() {
+        let ctx = Context::default();
+        let mut editor = Editor::new(&ctx, None, Default::default());
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
+        let mut draw = |time, open, motion| {
+            editor.preferences.tools_open = open;
+            let input = egui::RawInput {
+                time: Some(time),
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            let mut height = 0.0;
+            let _ = ctx.run(input, |ctx| {
+                super::super::motion::set_intensity(1.0);
+                ctx.style_mut(|style| style.animation_time = motion);
+                editor.tools_panel(ctx);
+                height = screen.bottom() - ctx.available_rect().bottom();
+            });
+            height
+        };
+
+        assert_eq!(draw(0.0, false, 0.15), 0.0);
+        draw(0.02, true, 0.15);
+        let opening = draw(0.09, true, 0.15);
+        let expanded = draw(0.30, true, 0.15);
+        assert!(
+            opening > 0.0 && opening < expanded,
+            "{opening} vs {expanded}"
+        );
+        draw(0.32, false, 0.15);
+        let closing = draw(0.48, false, 0.15);
+        assert!(
+            closing > 0.0 && closing < expanded,
+            "{closing} vs {expanded}"
+        );
+        assert_eq!(draw(0.60, false, 0.15), 0.0);
+        assert_eq!(draw(0.61, true, 0.0), expanded);
+        assert_eq!(editor.preferences.tools_height, expanded);
+    }
 
     #[test]
     fn tools_rail_stays_on_the_right_and_does_not_grow_the_panel() {

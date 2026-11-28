@@ -1068,7 +1068,7 @@ impl Editor {
                 .show(ctx, |ui| self.agent_hub(ui));
         } else {
             let focus = self.clean.focus;
-            if self.preferences.tools_open && !focus {
+            if !focus {
                 self.tools_panel(ctx);
             }
             self.activity_rail(ctx);

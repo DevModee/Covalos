@@ -10,6 +10,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread,
+    time::Instant,
 };
 
 use eframe::egui::{
@@ -34,6 +35,7 @@ pub(super) struct Shell {
     pid: Option<u32>,
     exited: Arc<AtomicBool>,
     urls: Arc<Mutex<Vec<String>>>,
+    last_activity: Arc<Mutex<Instant>>,
     size: (u16, u16),
     scroll: f32,
     /// A program started by the shell is running (set from the process table).
@@ -101,17 +103,85 @@ fn send(writer: &Writer, bytes: &[u8]) {
     }
 }
 
-fn shell_command(cwd: &Path) -> CommandBuilder {
+pub(super) struct Prompt {
+    #[cfg(windows)]
+    style: super::terminal::PromptStyle,
+    #[cfg(windows)]
+    muted: Color32,
+    #[cfg(windows)]
+    accent: Color32,
+}
+
+impl Prompt {
+    pub(super) fn new(style: super::terminal::PromptStyle) -> Self {
+        #[cfg(not(windows))]
+        let _ = style;
+        Self {
+            #[cfg(windows)]
+            style,
+            #[cfg(windows)]
+            muted: colors().muted,
+            #[cfg(windows)]
+            accent: colors().accent,
+        }
+    }
+}
+
+#[cfg(windows)]
+const POWERSHELL_PROMPT: &str = r"
+function global:prompt {
+    $path = $ExecutionContext.SessionState.Path.CurrentLocation.Path
+    $split = $path.LastIndexOfAny([char[]]@('\', '/'))
+    $parent = ''
+    $folder = $path
+    if ($split -ge 0 -and $split -lt ($path.Length - 1)) {
+        $folder = $path.Substring($split + 1)
+        if ($env:COVALOS_PROMPT_FULL -eq '1') { $parent = $path.Substring(0, $split + 1) }
+    }
+    $esc = [string][char]27
+    $prefix = if ($PSDebugContext) { '[DBG] PS ' } else { 'PS ' }
+    $arrow = '>' * ($NestedPromptLevel + 1)
+    $quiet = $env:COVALOS_PROMPT_MUTED
+    $color = $env:COVALOS_PROMPT_ACCENT
+    return ($esc + '[38;2;' + $quiet + 'm' + $prefix + $parent +
+        $esc + '[38;2;' + $color + 'm' + $folder + ' ' + $arrow + $esc + '[0m ')
+}
+";
+
+fn shell_command(cwd: &Path, prompt: Prompt) -> CommandBuilder {
     #[cfg(windows)]
     let mut cmd = if let Ok(shell) = std::env::var("COVALOS_SHELL") {
         CommandBuilder::new(shell)
     } else {
         let mut c = CommandBuilder::new("powershell.exe");
         c.args(["-NoLogo", "-ExecutionPolicy", "Bypass"]);
+        if prompt.style != super::terminal::PromptStyle::Shell {
+            use base64::Engine;
+            let script: Vec<u8> = POWERSHELL_PROMPT
+                .encode_utf16()
+                .flat_map(u16::to_le_bytes)
+                .collect();
+            let ansi = |color: Color32| format!("{};{};{}", color.r(), color.g(), color.b());
+            c.args(["-NoExit", "-EncodedCommand"]);
+            c.arg(base64::engine::general_purpose::STANDARD.encode(script));
+            c.env("COVALOS_PROMPT_MUTED", ansi(prompt.muted));
+            c.env("COVALOS_PROMPT_ACCENT", ansi(prompt.accent));
+            c.env(
+                "COVALOS_PROMPT_FULL",
+                if prompt.style == super::terminal::PromptStyle::Full {
+                    "1"
+                } else {
+                    "0"
+                },
+            );
+        }
         c
     };
     #[cfg(not(windows))]
-    let mut cmd = CommandBuilder::new(std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into()));
+    let mut cmd = {
+        let _ = prompt;
+        CommandBuilder::new(std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into()))
+    };
     cmd.cwd(cwd);
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
@@ -120,8 +190,13 @@ fn shell_command(cwd: &Path) -> CommandBuilder {
 }
 
 impl Shell {
-    pub(super) fn spawn(id: u32, cwd: PathBuf, ctx: &egui::Context) -> Result<Self, String> {
-        let command = shell_command(&crate::agents_runtime::plain(&cwd));
+    pub(super) fn spawn(
+        id: u32,
+        cwd: PathBuf,
+        ctx: &egui::Context,
+        prompt: Prompt,
+    ) -> Result<Self, String> {
+        let command = shell_command(&crate::agents_runtime::plain(&cwd), prompt);
         Self::spawn_command(id, cwd, ctx, command, false)
     }
 
@@ -165,6 +240,7 @@ impl Shell {
         let parser = Arc::new(Mutex::new(vt100::Parser::new(size.0, size.1, SCROLLBACK)));
         let exited = Arc::new(AtomicBool::new(false));
         let urls = Arc::new(Mutex::new(Vec::new()));
+        let last_activity = Arc::new(Mutex::new(Instant::now()));
         {
             let (parser, writer, exited, urls, ctx) = (
                 parser.clone(),
@@ -173,6 +249,7 @@ impl Shell {
                 urls.clone(),
                 ctx.clone(),
             );
+            let activity = last_activity.clone();
             let drawn = Arc::new(AtomicBool::new(false));
             thread::spawn(move || {
                 let mut buffer = [0_u8; 16 * 1024];
@@ -219,6 +296,9 @@ impl Shell {
                     }
                     if chunk != b"\x1b[6n" {
                         drawn.store(true, Ordering::Relaxed);
+                        if let Ok(mut last) = activity.lock() {
+                            *last = Instant::now();
+                        }
                     }
                     if let Ok(mut p) = parser.lock() {
                         p.process(chunk);
@@ -256,6 +336,7 @@ impl Shell {
             pid,
             exited,
             urls,
+            last_activity,
             size,
             scroll: 0.0,
             busy: None,
@@ -282,7 +363,14 @@ impl Shell {
         if let Ok(mut w) = self.writer.lock() {
             let _ = w.write_all(bytes);
             let _ = w.flush();
+            if let Ok(mut last) = self.last_activity.lock() {
+                *last = Instant::now();
+            }
         }
+    }
+
+    pub(super) fn activity_age(&self) -> Option<std::time::Duration> {
+        self.last_activity.lock().ok().map(|last| last.elapsed())
     }
 
     /// Ctrl+C, as the keyboard would send it.
@@ -358,7 +446,7 @@ impl Shell {
         if response.clicked() || focus {
             response.request_focus();
         }
-        let focused = response.has_focus();
+        let focused = ui.is_enabled() && response.has_focus();
         if focused {
             ui.memory_mut(|m| {
                 m.set_focus_lock_filter(
@@ -663,7 +751,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join("web")).unwrap();
         let ctx = egui::Context::default();
-        let mut shell = Shell::spawn(1, dir.path().to_path_buf(), &ctx).unwrap();
+        let mut shell = Shell::spawn(
+            1,
+            dir.path().to_path_buf(),
+            &ctx,
+            Prompt::new(super::super::terminal::PromptStyle::default()),
+        )
+        .unwrap();
         assert!(
             wait_for(&shell, "PS ", 30),
             "no prompt: {}",
@@ -671,6 +765,9 @@ mod tests {
         );
         shell.write(b"cd web; Write-Output ('co'+'valos-'+(Split-Path -Leaf (Get-Location)))\r");
         assert!(wait_for(&shell, "covalos-web", 30), "{}", shell.contents());
+        if std::env::var_os("COVALOS_SHELL").is_none() {
+            assert!(wait_for(&shell, "PS web >", 8), "{}", shell.contents());
+        }
         shell.write(b"ping -n 60 127.0.0.1\r");
         assert!(wait_for(&shell, "TTL=", 30), "{}", shell.contents());
         shell.interrupt();

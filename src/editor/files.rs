@@ -193,8 +193,11 @@ impl Editor {
             TreeAction::Terminal(parent) => {
                 self.clean.focus = false;
                 self.show_tool("terminal");
-                self.terminals
-                    .open_tab(crate::agents_runtime::plain(&parent), ctx);
+                self.terminals.open_tab(
+                    crate::agents_runtime::plain(&parent),
+                    ctx,
+                    self.preferences.terminal_prompt,
+                );
             }
             TreeAction::Find => self.show_find(),
             TreeAction::CopyPath(path) => {

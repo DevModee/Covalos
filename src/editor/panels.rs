@@ -2768,32 +2768,20 @@ fn tree(
     selected
 }
 
-/// Parse a shortcut such as "Ctrl+Shift+L" (Ctrl/Cmd map to the platform command key).
-/// The release name next to the logo as a quiet pill, so it reads as a tag and not as
-/// part of the product name. The tooltip carries the exact build.
+/// Compact version next to the logo, with the release name in its tooltip.
 fn version_badge(ui: &mut Ui) -> egui::Response {
-    let text = crate::brand::RELEASE;
+    let text = crate::brand::VERSION;
     let font = egui::FontId::proportional(SMALL - 1.5);
-    let galley = ui.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font, colors().secondary));
-    let size = galley.size() + egui::vec2(14.0, 6.0);
+    let galley = ui.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font, colors().muted));
+    let size = galley.size() + egui::vec2(6.0, 4.0);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
     let painter = ui.painter();
-    painter.rect(
-        rect,
-        rect.height() * 0.5,
-        colors().elevated.gamma_multiply(0.7),
-        egui::Stroke::new(1.0_f32, colors().border.gamma_multiply(0.8)),
-        egui::StrokeKind::Inside,
-    );
-    painter.galley(
-        rect.center() - galley.size() * 0.5,
-        galley,
-        colors().secondary,
-    );
+    painter.galley(rect.center() - galley.size() * 0.5, galley, colors().muted);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
-    response.on_hover_text(format!("{} {}", tr("Build"), crate::brand::VERSION))
+    response.on_hover_text(crate::brand::RELEASE)
 }
 
+/// Parse a shortcut such as "Ctrl+Shift+L" (Ctrl/Cmd map to the platform command key).
 pub(super) fn parse_shortcut(text: &str) -> Option<(Modifiers, Key)> {
     let mut modifiers = Modifiers::NONE;
     let mut key = None;

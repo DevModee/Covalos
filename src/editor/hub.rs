@@ -181,7 +181,7 @@ pub(super) struct Hub {
     pub(super) agents: super::agent_hub::State,
 }
 
-#[derive(Default, PartialEq, Eq)]
+#[derive(Default, PartialEq, Eq, Hash)]
 enum HubTab {
     Conversations,
     Accounts,
@@ -189,6 +189,7 @@ enum HubTab {
     Sessions,
     Tasks,
     Rules,
+    Connectors,
 }
 
 pub(super) enum Workflow {
@@ -501,8 +502,11 @@ impl Editor {
                         self.hub.tab = tab;
                     }
                 }
-                if row(ui, "Connectors", "", false).clicked() {
-                    self.open_connectors(super::connectors::Page::Servers);
+                let connectors = row(ui, "Connectors", "", self.hub.tab == HubTab::Connectors);
+                #[cfg(test)]
+                super::motion::record(ui, "Agent Hub connectors", connectors.rect);
+                if connectors.clicked() {
+                    self.hub.tab = HubTab::Connectors;
                 }
                 if !self.connectors.hub_in_window()
                     && row(ui, "Open in a separate window", "", false).clicked()
@@ -529,7 +533,11 @@ impl Editor {
             );
             ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {
                 ui.set_width(body.width());
+                ui.set_clip_rect(ui.clip_rect().intersect(body));
+                let id = ui.make_persistent_id(("agent-hub-page", &self.hub.tab));
+                super::motion::enter(ui, id, super::motion::CONTROL);
                 match self.hub.tab {
+                    HubTab::Connectors => self.connector_panel_in_hub(ui),
                     HubTab::Accounts => self.accounts_panel(ui),
                     HubTab::Sessions => self.sessions_panel(ui),
                     HubTab::Tasks => {

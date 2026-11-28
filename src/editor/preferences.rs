@@ -57,6 +57,8 @@ pub(super) struct Preferences {
     pub(super) high_contrast: bool,
     pub(super) assistant_open: bool,
     pub(super) tools_open: bool,
+    pub(super) terminal_prompt: super::terminal::PromptStyle,
+    pub(super) terminal_mascot: bool,
     pub(super) allow_auto_buffer: bool,
     pub(super) setup_completed: bool,
     pub(super) sidebar_width: f32,
@@ -123,6 +125,8 @@ impl Default for Preferences {
             high_contrast: false,
             assistant_open: true,
             tools_open: false,
+            terminal_prompt: Default::default(),
+            terminal_mascot: true,
             allow_auto_buffer: false,
             setup_completed: false,
             sidebar_width: 220.0,
@@ -258,7 +262,7 @@ impl Preferences {
         };
         prefs.sidebar_width = prefs.sidebar_width.clamp(155.0, 480.0);
         prefs.assistant_width = prefs.assistant_width.clamp(230.0, 520.0);
-        prefs.tools_height = prefs.tools_height.clamp(130.0, 420.0);
+        prefs.tools_height = prefs.tools_height.clamp(130.0, 560.0);
         prefs.recent.truncate(8);
         Ok(prefs)
     }

@@ -353,6 +353,28 @@ fn status_dot(ui: &mut Ui, color: egui::Color32) {
     ui.painter().circle_filled(rect.center(), 3.0, color);
 }
 
+fn provider_button<'a>(ui: &Ui, icon: Icon, label: &'a str, main: bool) -> egui::Button<'a> {
+    let palette = colors();
+    let ink = if main { palette.canvas } else { palette.text };
+    let texture = super::assets::texture(ui.ctx(), icon.asset().expect("provider button icon"));
+    egui::Button::image_and_text(
+        egui::Image::new((texture.id(), egui::Vec2::splat(14.0))).tint(ink),
+        RichText::new(tr(label)).font(heading_font(14.0)).color(ink),
+    )
+    .min_size(egui::vec2(0.0, 31.0))
+    .corner_radius(6)
+    .fill(if main {
+        palette.accent
+    } else {
+        palette.elevated
+    })
+    .stroke(if main {
+        egui::Stroke::NONE
+    } else {
+        egui::Stroke::new(1.0_f32, palette.control_border)
+    })
+}
+
 fn provider_switch(ui: &mut Ui, enabled: &mut bool) -> egui::Response {
     let (rect, mut response) = ui.allocate_exact_size(egui::vec2(32.0, 20.0), egui::Sense::click());
     if response.clicked() {
@@ -497,15 +519,17 @@ fn provider_detail(
         .inner_margin(Margin::symmetric(12, 8))
         .show(ui, |ui| {
             ui.set_max_width(620.0);
-            ui.spacing_mut().item_spacing.y = 5.0;
+            ui.spacing_mut().item_spacing.y = 7.0;
             ui.horizontal(|ui| {
-                super::agent_chat::provider_mark(ui, &account.provider, 20.0);
-                ui.label(heading(&account.label));
+                super::agent_chat::provider_mark(ui, &account.provider, 24.0);
+                ui.label(
+                    RichText::new(&account.label)
+                        .font(heading_font(25.0))
+                        .color(colors().text),
+                );
             });
-            ui.add_space(UNIT);
             ui.horizontal(|ui| {
                 let waiting = login_active && !needs_attention;
-                status_dot(ui, if waiting { colors().accent } else { color });
                 let shown = if waiting {
                     if checking || verifying_acp {
                         "Verifying sign-in"
@@ -515,10 +539,14 @@ fn provider_detail(
                 } else {
                     status
                 };
-                ui.label(RichText::new(tr(shown)).strong());
+                badge(ui, tr(shown), if waiting { colors().accent } else { color });
             });
             if (!login_active || needs_attention) && !detail.is_empty() {
-                ui.label(secondary(detail));
+                ui.label(
+                    RichText::new(detail)
+                        .font(reading_font(14.0))
+                        .color(colors().secondary),
+                );
             }
             ui.add_space(UNIT * 2.0);
             ui.label(label("Display name"));
@@ -527,11 +555,13 @@ fn provider_detail(
                 .ctx()
                 .data(|data| data.get_temp::<String>(name_id))
                 .unwrap_or_else(|| account.label.clone());
-            let edit = ui.add(
+            let edit = text_field(
+                ui,
+                ("provider-name", &account.id),
                 TextEdit::singleline(&mut name)
-                    .id(name_id)
+                    .font(reading_font(15.0))
                     .char_limit(64)
-                    .desired_width(260.0),
+                    .desired_width(ui.available_width().min(360.0)),
             );
             if edit.lost_focus() {
                 if !name.trim().is_empty() && name.trim() != account.label {
@@ -549,16 +579,24 @@ fn provider_detail(
             } else if edit.changed() {
                 ui.ctx().data_mut(|data| data.insert_temp(name_id, name));
             }
-            ui.add_space(UNIT * 2.0);
-            ui.label(label("Account storage"));
+            ui.add_space(UNIT);
             let antigravity = account.provider == ProviderKind::Antigravity;
-            ui.label(secondary(if antigravity {
+            let storage = if antigravity {
                 "Shared Google sign-in"
             } else if account.method == ConnectionMethod::SystemCli {
                 "Use PC login"
             } else {
                 "Isolated sign-in"
-            }));
+            };
+            ui.horizontal_wrapped(|ui| {
+                ui.label(label("Account storage"));
+                ui.label(
+                    RichText::new(tr(storage))
+                        .font(reading_font(14.0))
+                        .color(colors().secondary),
+                );
+            });
+            let mut profile_path = None;
             if let Ok(spec) = runtime.registry.get(&account.provider)
                 && let Some(var) = &spec.config_dir_var
             {
@@ -577,16 +615,9 @@ fn provider_detail(
                     }
                     .to_owned()
                 };
-                ui.label(
-                    RichText::new(path)
-                        .monospace()
-                        .small()
-                        .color(colors().secondary),
-                )
-                .on_hover_text(var);
+                profile_path = Some((path, var.clone()));
             }
-            ui.add_space(UNIT * 2.0);
-            ui.label(label("Runtime"));
+            let program = runtime.program(&account.provider);
             if let Some(install) = runtime.installing.get(&account.provider) {
                 let progress = install
                     .progress
@@ -616,14 +647,10 @@ fn provider_detail(
                         install.cancel();
                     }
                 });
-            } else if let Some(program) = runtime.program(&account.provider) {
-                ui.label(
-                    RichText::new(program.display().to_string())
-                        .monospace()
-                        .small()
-                        .color(colors().muted),
-                );
-            } else if ui.add(primary("Install runtime")).clicked()
+            } else if program.is_none()
+                && ui
+                    .add(provider_button(ui, Icon::Download, "Install runtime", true))
+                    .clicked()
                 && let Err(error) = runtime.install_provider(account.provider.clone())
             {
                 runtime.notice = Some((false, error));
@@ -631,7 +658,12 @@ fn provider_detail(
             ui.add_space(UNIT * 2.0);
             ui.horizontal_wrapped(|ui| {
                 if migration {
-                    let setup = ui.add(primary("Set up Antigravity"));
+                    let setup = ui.add(provider_button(
+                        ui,
+                        Icon::ExternalLink,
+                        "Set up Antigravity",
+                        true,
+                    ));
                     #[cfg(test)]
                     super::motion::record(ui, "Set up Antigravity", setup.rect);
                     if setup.clicked() {
@@ -645,9 +677,9 @@ fn provider_detail(
                                     account.provider,
                                     ProviderKind::Gemini | ProviderKind::Antigravity
                                 ) || !checking)
-                                && runtime.program(&account.provider).is_some()
+                                && program.is_some()
                                 && current_login.is_none(),
-                            primary("Sign in"),
+                            provider_button(ui, Icon::ExternalLink, "Sign in", true),
                         )
                         .clicked()
                 {
@@ -660,13 +692,13 @@ fn provider_detail(
                     && ui
                         .add_enabled(
                             account.enabled && !checking,
-                            egui::Button::new(tr("Check sign-in")),
+                            provider_button(ui, Icon::Refresh, "Check sign-in", false),
                         )
                         .clicked()
                 {
                     runtime.refresh_connection(&account.id);
                 }
-                if ui.small_button(tr("Remove")).clicked() {
+                if icon_button(ui, Icon::Trash, "Remove", false).clicked() {
                     if login_active {
                         *current_login = None;
                     }
@@ -681,8 +713,15 @@ fn provider_detail(
             {
                 ui.add_space(UNIT * 2.0);
                 ui.horizontal(|ui| {
-                    ui.label(label("Provider sign-in"));
-                    if ui.small_button(tr("Cancel")).clicked() {
+                    ui.label(
+                        RichText::new(tr("Provider sign-in"))
+                            .font(heading_font(17.0))
+                            .color(colors().text),
+                    );
+                    if ui
+                        .add(provider_button(ui, Icon::Close, "Cancel", false))
+                        .clicked()
+                    {
                         *current_login = None;
                         runtime.refresh_connection(&account.id);
                     }
@@ -690,7 +729,12 @@ fn provider_detail(
                 if let Some(login) = current_login.as_mut() {
                     let links = match &mut login.process {
                         LoginProcess::Terminal { shell, command, .. } => {
-                            ui.label(RichText::new(command.as_str()).monospace().small());
+                            ui.label(
+                                RichText::new(command.as_str())
+                                    .monospace()
+                                    .small()
+                                    .color(colors().muted),
+                            );
                             let (rect, _) = ui.allocate_exact_size(
                                 egui::vec2(ui.available_width(), 158.0),
                                 egui::Sense::hover(),
@@ -734,13 +778,64 @@ fn provider_detail(
                     };
                     for url in links.iter().rev().take(1) {
                         ui.horizontal(|ui| {
-                            ui.hyperlink_to(tr("Open sign-in link"), url);
-                            if icon_button(ui, Icon::Copy, "Copy sign-in link", false).clicked() {
+                            if ui
+                                .add(provider_button(
+                                    ui,
+                                    Icon::ExternalLink,
+                                    "Open sign-in link",
+                                    true,
+                                ))
+                                .clicked()
+                            {
+                                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                            }
+                            if ui
+                                .add(provider_button(ui, Icon::Copy, "Copy sign-in link", false))
+                                .clicked()
+                            {
                                 ui.ctx().copy_text(url.clone());
                             }
                         });
                     }
                 }
+            }
+            if profile_path.is_some() || program.is_some() {
+                ui.add_space(UNIT * 2.0);
+                egui::CollapsingHeader::new(
+                    RichText::new(tr("Technical details"))
+                        .font(heading_font(14.0))
+                        .color(colors().muted),
+                )
+                .id_salt(("provider-technical", &account.id))
+                .show(ui, |ui| {
+                    if let Some((path, variable)) = profile_path {
+                        ui.label(label("Account storage"));
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(path)
+                                    .monospace()
+                                    .small()
+                                    .color(colors().secondary),
+                            )
+                            .wrap()
+                            .selectable(true),
+                        )
+                        .on_hover_text(variable);
+                    }
+                    if let Some(program) = program {
+                        ui.label(label("Runtime"));
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(program.display().to_string())
+                                    .monospace()
+                                    .small()
+                                    .color(colors().secondary),
+                            )
+                            .wrap()
+                            .selectable(true),
+                        );
+                    }
+                });
             }
             if let Some(warning) = runtime.catalog_warning(&account.id) {
                 ui.label(secondary(tr(warning)));
@@ -1067,8 +1162,8 @@ impl Editor {
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(tr("Providers"))
-                    .font(heading_font(HEADING))
-                    .strong(),
+                    .font(heading_font(24.0))
+                    .color(colors().text),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if icon_button(ui, Icon::Refresh, "Refresh", false).clicked() {
@@ -1128,18 +1223,31 @@ impl Editor {
                                                 16.0,
                                             );
                                             let width = (ui.available_width() - 40.0).max(45.0);
-                                            if ui
-                                                .add_sized(
-                                                    [width, 26.0],
-                                                    egui::Button::new(
-                                                        RichText::new(&account.label).strong(),
-                                                    )
-                                                    .frame(false)
-                                                    .truncate(),
+                                            let name = ui.allocate_ui_with_layout(
+                                                egui::vec2(width, 26.0),
+                                                Layout::left_to_right(Align::Center),
+                                                |ui| {
+                                                    ui.set_min_size(egui::vec2(width, 26.0));
+                                                    ui.add(
+                                                        egui::Label::new(
+                                                            RichText::new(&account.label)
+                                                                .font(heading_font(15.0))
+                                                                .color(colors().text),
+                                                        )
+                                                        .selectable(false)
+                                                        .truncate(),
+                                                    );
+                                                },
+                                            );
+                                            let name = name.response.interact(egui::Sense::click());
+                                            name.widget_info(|| {
+                                                egui::WidgetInfo::labeled(
+                                                    egui::WidgetType::SelectableLabel,
+                                                    true,
+                                                    &account.label,
                                                 )
-                                                .on_hover_text(&account.label)
-                                                .clicked()
-                                            {
+                                            });
+                                            if name.on_hover_text(&account.label).clicked() {
                                                 state.provider_selection = Some(account.id.clone());
                                             }
                                             let mut enabled = account.enabled;
@@ -1162,7 +1270,14 @@ impl Editor {
                                         });
                                         ui.horizontal(|ui| {
                                             status_dot(ui, tone);
-                                            ui.add(egui::Label::new(muted(status)).truncate());
+                                            ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(tr(status))
+                                                        .font(reading_font(13.0))
+                                                        .color(colors().secondary),
+                                                )
+                                                .truncate(),
+                                            );
                                         });
                                         if let Some(version) = version {
                                             ui.add(
@@ -1178,7 +1293,13 @@ impl Editor {
                                     });
                             }
                         });
-                    ui.menu_button(tr("+ Add provider"), |ui| {
+                    egui::containers::menu::MenuButton::from_button(provider_button(
+                        ui,
+                        Icon::Add,
+                        "Add provider",
+                        true,
+                    ))
+                    .ui(ui, |ui| {
                         for (kind, name) in &PROVIDERS {
                             ui.horizontal(|ui| {
                                 super::agent_chat::provider_mark(ui, kind, 16.0);

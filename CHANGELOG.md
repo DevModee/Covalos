@@ -4,6 +4,20 @@ Notable changes per published build. Versions follow the internal build number i
 `Cargo.toml` (see [`docs/RELEASE.md`](docs/RELEASE.md)); the public name is "Beta" plus that
 number. Builds before 0.8.4 are described only in the git history.
 
+## [0.8.14] - 2026-11-28
+
+### Added
+
+- Terminal settings let you choose the current folder, full path, or shell default for new PowerShell sessions on Windows.
+- An optional ASCII Luma watches terminal activity, animates while work is running and rests when idle.
+
+### Changed
+
+- The terminal panel opens and closes smoothly while the shell starts in the background.
+- Connectors opens inside Agent Hub and keeps its sidebar in place.
+- Provider names, sign-in states and actions are easier to distinguish. Account paths and runtime details are available under Technical details.
+- The project picker shows project icons when available, and the title bar uses a compact version number.
+
 ## [0.8.13] - 2026-11-28
 
 ### Added

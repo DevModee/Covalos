@@ -28,6 +28,7 @@ pub(super) struct Panel {
     open: bool,
     detached: bool,
     pub(super) page: Page,
+    hub_page: Page,
     from_hub: bool,
     transition: Option<Instant>,
     server_json: Option<String>,
@@ -144,6 +145,19 @@ impl Editor {
     }
 
     pub(super) fn connector_panel(&mut self, ui: &mut Ui) {
+        self.connector_surface(ui, false);
+    }
+
+    pub(super) fn connector_panel_in_hub(&mut self, ui: &mut Ui) {
+        self.connector_surface(ui, true);
+    }
+
+    fn connector_surface(&mut self, ui: &mut Ui, in_hub: bool) {
+        let page = if in_hub {
+            self.connectors.hub_page
+        } else {
+            self.connectors.page
+        };
         egui::Frame::new()
             .inner_margin(egui::Margin::symmetric(19, 12))
             .show(ui, |ui| {
@@ -162,7 +176,9 @@ impl Editor {
                             .strong(),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if icon_button(ui, Icon::Close, "Close connectors", false).clicked() {
+                        if !in_hub
+                            && icon_button(ui, Icon::Close, "Close connectors", false).clicked()
+                        {
                             if self.connectors.detached {
                                 self.connectors.open = false;
                             } else {
@@ -174,8 +190,16 @@ impl Editor {
                         } else {
                             "Open in a separate window"
                         };
-                        if icon_button(ui, Icon::Maximize, tip, self.connectors.detached).clicked()
+                        if (!in_hub || !self.connectors.detached)
+                            && icon_button(ui, Icon::Maximize, tip, self.connectors.detached)
+                                .clicked()
                         {
+                            if in_hub {
+                                self.connectors.detached = true;
+                                self.open_connectors(page);
+                                ui.ctx().request_repaint();
+                                return;
+                            }
                             self.connectors.detached = !self.connectors.detached;
                             self.connectors.focus_window = self.connectors.detached;
                             self.connectors.transition = Some(Instant::now());
@@ -189,22 +213,31 @@ impl Editor {
                 });
                 ui.add_space(8.0);
                 ui.horizontal_wrapped(|ui| {
-                    for (page, label) in [
+                    for (tab, label) in [
                         (Page::Servers, "MCP servers"),
                         (Page::Skills, "Skills"),
                         (Page::Plugins, "Plugins"),
                         (Page::Docs, "Documentation"),
                         (Page::Agents, "Agent Hub"),
                     ] {
-                        if ui
-                            .selectable_label(self.connectors.page == page, tr(label))
-                            .clicked()
-                        {
-                            if page == Page::Agents && !self.connectors.detached {
+                        if in_hub && tab == Page::Agents {
+                            continue;
+                        }
+                        let response = ui.selectable_label(page == tab, tr(label));
+                        #[cfg(test)]
+                        if in_hub && tab == Page::Servers {
+                            super::motion::record(ui, "Hub MCP servers", response.rect);
+                        }
+                        if response.clicked() {
+                            if in_hub {
+                                self.connectors.hub_page = tab;
+                                self.connectors.transition = Some(Instant::now());
+                                self.connectors.error = None;
+                            } else if tab == Page::Agents && !self.connectors.detached {
                                 self.connectors.open = false;
                                 self.hub_open = true;
                             } else {
-                                self.connectors.select(page);
+                                self.connectors.select(tab);
                             }
                         }
                     }
@@ -212,7 +245,12 @@ impl Editor {
                 ui.add_space(5.0);
             });
         ui.separator();
-        if self.connectors.page == Page::Agents {
+        let page = if in_hub {
+            self.connectors.hub_page
+        } else {
+            self.connectors.page
+        };
+        if page == Page::Agents {
             if self.connectors.hub_in_window() {
                 self.agent_hub(ui);
             }
@@ -240,7 +278,7 @@ impl Editor {
                         .show(ui, |ui| {
                             ui.set_max_width(740.0);
                             ui.spacing_mut().item_spacing.y = 8.0;
-                            match self.connectors.page {
+                            match page {
                                 Page::Servers => self.mcp_panel(ui),
                                 Page::Skills => self.skills_panel(ui),
                                 Page::Plugins => self.plugins_panel(ui),

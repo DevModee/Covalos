@@ -1,6 +1,6 @@
 //! Docked and floating terminal sessions, the ports they open, and quick tunnels.
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     io::{BufRead, BufReader, Read},
     path::{Path, PathBuf},
     process::{Command, Stdio},
@@ -18,6 +18,30 @@ use eframe::egui::{self, Align, Layout, Margin, RichText, ScrollArea, Ui};
 use super::{Editor, theme::*};
 
 const MAX_LOG: usize = 200_000;
+const MASCOT_IDLE: Duration = Duration::from_secs(4);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum PromptStyle {
+    #[default]
+    Folder,
+    Full,
+    Shell,
+}
+
+impl PromptStyle {
+    const ALL: [Self; 3] = [Self::Folder, Self::Full, Self::Shell];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Folder => "Current folder",
+            Self::Full => "Full path",
+            Self::Shell => "Shell default",
+        }
+    }
+}
+
+type PendingShell = mpsc::Receiver<Result<super::pty::Shell, String>>;
 
 enum Event {
     Output(String),
@@ -55,6 +79,7 @@ struct Tunnel {
 #[derive(Default)]
 pub(super) struct Terminals {
     tabs: Vec<super::pty::Shell>,
+    pending: VecDeque<PendingShell>,
     pub(super) floating: Vec<FloatingTerminal>,
     error: Option<String>,
     preview: Option<String>,
@@ -368,6 +393,25 @@ fn trycloudflare(text: &str) -> Option<String> {
 
 impl Terminals {
     pub(super) fn poll(&mut self) {
+        while let Some(receiver) = self.pending.front() {
+            let result = match receiver.try_recv() {
+                Ok(result) => result,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    Err("Could not start the terminal.".into())
+                }
+                Err(mpsc::TryRecvError::Empty) => break,
+            };
+            self.pending.pop_front();
+            match result {
+                Ok(shell) => {
+                    self.tabs.push(shell);
+                    self.active = self.tabs.len() - 1;
+                    self.focus_input = true;
+                    self.error = None;
+                }
+                Err(error) => self.error = Some(error),
+            }
+        }
         if (!self.tabs.is_empty() || !self.floating.is_empty())
             && self
                 .busy_at
@@ -459,9 +503,9 @@ impl Terminals {
             .collect();
     }
 
-    fn ensure_tab(&mut self, root: &Path, ctx: &egui::Context) {
+    fn ensure_tab(&mut self, root: &Path, ctx: &egui::Context, style: PromptStyle) {
         if !self.dock_started {
-            self.open_tab(root.to_path_buf(), ctx);
+            self.open_tab(root.to_path_buf(), ctx, style);
         }
     }
 
@@ -473,26 +517,30 @@ impl Terminals {
         &mut self,
         cwd: PathBuf,
         ctx: &egui::Context,
+        style: PromptStyle,
     ) -> Result<super::pty::Shell, String> {
         self.next += 1;
-        super::pty::Shell::spawn(self.next, cwd, ctx)
+        super::pty::Shell::spawn(self.next, cwd, ctx, super::pty::Prompt::new(style))
     }
 
-    pub(super) fn open_tab(&mut self, cwd: PathBuf, ctx: &egui::Context) {
+    pub(super) fn open_tab(&mut self, cwd: PathBuf, ctx: &egui::Context, style: PromptStyle) {
         self.dock_started = true;
-        match self.spawn_shell(cwd, ctx) {
-            Ok(shell) => {
-                self.tabs.push(shell);
-                self.active = self.tabs.len() - 1;
-                self.focus_input = true;
-                self.error = None;
-            }
-            Err(e) => self.error = Some(e),
-        }
+        self.next += 1;
+        self.error = None;
+        let id = self.next;
+        let prompt = super::pty::Prompt::new(style);
+        let (tx, rx) = mpsc::channel();
+        self.pending.push_back(rx);
+        let ctx = ctx.clone();
+        thread::spawn(move || {
+            let _ = tx.send(super::pty::Shell::spawn(id, cwd, &ctx, prompt));
+            ctx.request_repaint();
+        });
     }
 
     /// A new project closes idle shells; busy ones (servers) keep running.
     pub(super) fn workspace_changed(&mut self, _root: Option<&Path>) {
+        self.pending.clear();
         self.tabs.retain(|t| t.busy.is_some());
         self.floating.retain(|window| window.shell.busy.is_some());
         self.active = 0;
@@ -502,6 +550,45 @@ impl Terminals {
 }
 
 impl Editor {
+    pub(super) fn terminal_settings(&mut self, ui: &mut Ui) {
+        use super::shell::setting_row;
+        if cfg!(windows) {
+            setting_row(
+                ui,
+                "Terminal prompt",
+                "Applies to new tabs using Covalos’s default PowerShell.",
+                |ui| {
+                    egui::ComboBox::from_id_salt("terminal-prompt")
+                        .selected_text(tr(self.preferences.terminal_prompt.label()))
+                        .show_ui(ui, |ui| {
+                            for style in PromptStyle::ALL {
+                                ui.selectable_value(
+                                    &mut self.preferences.terminal_prompt,
+                                    style,
+                                    tr(style.label()),
+                                );
+                            }
+                        });
+                },
+            );
+        }
+        setting_row(ui, "ASCII Luma", "Show Luma next to the terminal.", |ui| {
+            checkbox(ui, &mut self.preferences.terminal_mascot, "");
+        });
+    }
+
+    fn terminal_agent_is_busy(&self, ctx: &egui::Context) -> bool {
+        self.agent_mood(ctx.input(|i| i.focused)).busy()
+            || self.hub.agents.runtime.as_ref().is_some_and(|runtime| {
+                runtime.planning.is_some()
+                    || runtime.sessions.iter().any(|s| s.running())
+                    || runtime
+                        .plan
+                        .as_ref()
+                        .is_some_and(|plan| !plan.engine.plan().state.is_settled())
+            })
+    }
+
     pub(super) fn open_floating_terminal(&mut self, ctx: &egui::Context) {
         let directory = self
             .root
@@ -516,7 +603,10 @@ impl Editor {
             self.error(tr("Open a project to run commands."));
             return;
         };
-        match self.terminals.spawn_shell(directory, ctx) {
+        match self
+            .terminals
+            .spawn_shell(directory, ctx, self.preferences.terminal_prompt)
+        {
             Ok(shell) => self.terminals.floating.push(FloatingTerminal {
                 shell,
                 placement: Default::default(),
@@ -528,6 +618,8 @@ impl Editor {
 
     pub(super) fn floating_terminals(&mut self, ctx: &egui::Context) {
         let bounds = super::windows::bounds(ctx);
+        let mascot = self.preferences.terminal_mascot;
+        let agent_busy = mascot && self.terminal_agent_is_busy(ctx);
         let mut closed = None;
         for (index, terminal) in self.terminals.floating.iter_mut().enumerate() {
             let mut open = true;
@@ -552,7 +644,16 @@ impl Editor {
                 .constrain_to(bounds)
                 .frame(egui::Frame::window(&ctx.style()).fill(colors().surface));
             let response = terminal.placement.apply(window).show(ctx, |ui| {
-                let (rect, _) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
+                let (mut rect, _) =
+                    ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
+                if let Some(aside) = mascot_area(mascot, &mut rect) {
+                    terminal_luma(
+                        ui,
+                        aside,
+                        agent_busy || shell.busy.is_some(),
+                        shell.activity_age(),
+                    );
+                }
                 shell.show(ui, rect, raise);
                 #[cfg(test)]
                 super::motion::record(ui, "Floating terminal", rect);
@@ -586,8 +687,13 @@ impl Editor {
             return;
         };
         let ctx = ui.ctx().clone();
+        let agent_busy = self.preferences.terminal_mascot && self.terminal_agent_is_busy(&ctx);
+        let style = self.preferences.terminal_prompt;
+        let mascot = self.preferences.terminal_mascot;
         let terms = &mut self.terminals;
-        terms.ensure_tab(&root, &ctx);
+        if ui.is_enabled() {
+            terms.ensure_tab(&root, &ctx, style);
+        }
         let mut close = None;
         let mut add = false;
         ui.horizontal(|ui| {
@@ -675,7 +781,7 @@ impl Editor {
             });
         });
         if add {
-            terms.open_tab(root.clone(), &ctx);
+            terms.open_tab(root.clone(), &ctx, style);
         }
         if let Some(i) = close.filter(|i| *i < terms.tabs.len()) {
             terms.tabs.remove(i);
@@ -692,15 +798,32 @@ impl Editor {
             ui.colored_label(colors().error, error.clone());
         }
         if terms.tabs.is_empty() {
-            if ui.button(tr("New terminal")).clicked() {
-                terms.open_tab(root, &ctx);
+            if !terms.pending.is_empty() {
+                ui.label(muted(tr("Starting terminal…")));
+            } else if ui.button(tr("New terminal")).clicked() {
+                terms.open_tab(root, &ctx, style);
             }
             return;
         }
-        let focus = std::mem::take(&mut terms.focus_input);
         ui.add_space(6.0);
-        let rect = ui.available_rect_before_wrap().intersect(ui.clip_rect());
+        let mut rect = ui.available_rect_before_wrap();
+        let focus = ui.is_enabled()
+            && rect.intersect(ui.clip_rect()).height() >= 24.0
+            && std::mem::take(&mut terms.focus_input);
         let active = terms.active;
+        if let Some(aside) = mascot_area(mascot, &mut rect) {
+            let visible_shells = std::iter::once(active).chain(terms.second);
+            let mut working = agent_busy;
+            let mut age = None;
+            for index in visible_shells {
+                let shell = &terms.tabs[index];
+                working |= shell.busy.is_some();
+                if let Some(last) = shell.activity_age() {
+                    age = Some(age.map_or(last, |earlier: Duration| earlier.min(last)));
+                }
+            }
+            terminal_luma(ui, aside, working, age);
+        }
         match terms.second {
             Some(second) => {
                 let gap = 8.0;
@@ -952,11 +1075,72 @@ impl Editor {
     }
 }
 
+fn mascot_area(enabled: bool, terminal: &mut egui::Rect) -> Option<egui::Rect> {
+    if !enabled || terminal.width() < 580.0 || terminal.height() < 76.0 {
+        return None;
+    }
+    let aside = terminal.with_min_x(terminal.right() - 112.0);
+    terminal.set_right(aside.left() - 8.0);
+    Some(aside)
+}
+
+fn terminal_luma(ui: &Ui, rect: egui::Rect, busy: bool, age: Option<Duration>) {
+    let recent = age.filter(|age| *age < MASCOT_IDLE);
+    let awake = busy || recent.is_some();
+    let motion = super::motion::duration(ui.ctx(), 1.0) > 0.0;
+    if awake && motion {
+        ui.ctx().request_repaint_after(Duration::from_millis(90));
+    } else if !busy && let Some(age) = recent {
+        ui.ctx()
+            .request_repaint_after(MASCOT_IDLE.saturating_sub(age));
+    }
+    use super::identity::Mood;
+    let mood = if busy {
+        Mood::Coding
+    } else if awake {
+        Mood::Idle
+    } else {
+        Mood::Sleeping
+    };
+    let t = if motion {
+        ui.input(|input| input.time as f32)
+    } else {
+        0.0
+    };
+    let painter = ui.painter_at(rect);
+    let palette = colors();
+    painter.rect_filled(rect, 7, palette.inset);
+    let portrait = egui::Rect::from_center_size(
+        rect.center() - egui::vec2(0.0, 8.0),
+        egui::vec2(rect.width(), 60.0),
+    );
+    super::mascot::paint_ascii(ui, portrait, mood, t);
+    let status = if busy {
+        "Working"
+    } else if awake {
+        "Watching terminal"
+    } else {
+        "Resting"
+    };
+    painter.text(
+        egui::pos2(rect.center().x, portrait.bottom() + 2.0),
+        egui::Align2::CENTER_TOP,
+        tr(status),
+        reading_font(10.5),
+        if awake {
+            palette.secondary
+        } else {
+            palette.muted
+        },
+    );
+}
+
 #[cfg(all(test, windows))]
 impl Editor {
     pub(super) fn harness_open_terminal(&mut self, ctx: &egui::Context) {
         let root = self.root.clone().expect("project");
-        self.terminals.open_tab(root, ctx);
+        self.terminals
+            .open_tab(root, ctx, self.preferences.terminal_prompt);
     }
 
     pub(super) fn harness_prompt_ready(&self) -> bool {

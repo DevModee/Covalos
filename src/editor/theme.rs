@@ -369,21 +369,11 @@ const READING_FAMILY: &str = "Source Sans 3";
 const HEADING_FAMILY: &str = "Source Sans 3 Semibold";
 
 pub(super) fn reading_font(size: f32) -> FontId {
-    let family = if active().uses_oled_layout() {
-        egui::FontFamily::Proportional
-    } else {
-        egui::FontFamily::Name(READING_FAMILY.into())
-    };
-    FontId::new(size, family)
+    FontId::new(size, egui::FontFamily::Name(READING_FAMILY.into()))
 }
 
 pub(super) fn heading_font(size: f32) -> FontId {
-    let family = if active().uses_oled_layout() {
-        egui::FontFamily::Proportional
-    } else {
-        egui::FontFamily::Name(HEADING_FAMILY.into())
-    };
-    FontId::new(size, family)
+    FontId::new(size, egui::FontFamily::Name(HEADING_FAMILY.into()))
 }
 
 pub(super) fn install_fonts(ctx: &Context, ubuntu: bool, hack: bool) {

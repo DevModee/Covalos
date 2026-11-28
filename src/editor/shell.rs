@@ -238,6 +238,16 @@ enum Selection {
 
 const SETTINGS_ITEMS: &[(&str, &str, SettingsSection)] = &[
     (
+        "Terminal prompt",
+        "terminal prompt powershell ruta carpeta",
+        SettingsSection::Terminal,
+    ),
+    (
+        "ASCII Luma",
+        "terminal mascot mascota luma ascii",
+        SettingsSection::Terminal,
+    ),
+    (
         "Font ligatures",
         "ligaduras fuente font symbols",
         SettingsSection::Editor,
@@ -407,21 +417,29 @@ impl Editor {
                         row_rect.left_center() + egui::vec2(14.0, 0.0),
                         egui::vec2(18.0, 18.0),
                     );
-                    ui.painter()
-                        .rect_filled(badge, 5, badge_color.gamma_multiply(0.24));
-                    ui.painter().rect_stroke(
-                        badge,
-                        5,
-                        egui::Stroke::new(1.0_f32, badge_color.gamma_multiply(0.75)),
-                        egui::StrokeKind::Inside,
-                    );
-                    ui.painter().text(
-                        badge.center(),
-                        egui::Align2::CENTER_CENTER,
-                        initial,
-                        egui::FontId::proportional(11.0),
-                        badge_color,
-                    );
+                    if let Some(texture) = super::assets::project_texture(ui.ctx(), &root) {
+                        let ratio = texture.aspect_ratio();
+                        let size = egui::vec2(18.0 * ratio.min(1.0), 18.0 / ratio.max(1.0));
+                        egui::Image::new((texture.id(), size))
+                            .corner_radius(4)
+                            .paint_at(ui, egui::Rect::from_center_size(badge.center(), size));
+                    } else {
+                        ui.painter()
+                            .rect_filled(badge, 5, badge_color.gamma_multiply(0.24));
+                        ui.painter().rect_stroke(
+                            badge,
+                            5,
+                            egui::Stroke::new(1.0_f32, badge_color.gamma_multiply(0.75)),
+                            egui::StrokeKind::Inside,
+                        );
+                        ui.painter().text(
+                            badge.center(),
+                            egui::Align2::CENTER_CENTER,
+                            initial,
+                            egui::FontId::proportional(11.0),
+                            badge_color,
+                        );
+                    }
                     ui.painter().text(
                         row_rect.left_center() + egui::vec2(30.0, 0.0),
                         egui::Align2::LEFT_CENTER,
@@ -2233,6 +2251,7 @@ impl Editor {
                                         .wrap(),
                                     );
                                 }
+                                SettingsSection::Terminal => self.terminal_settings(ui),
                                 SettingsSection::WindowShortcuts => {
                                     self.preferences.window_bindings.settings(ui);
                                 }
@@ -3160,6 +3179,7 @@ enum SettingsSection {
     Appearance,
     Background,
     Editor,
+    Terminal,
     WindowShortcuts,
     Notifications,
     Agents,
@@ -3168,11 +3188,12 @@ enum SettingsSection {
 }
 
 impl SettingsSection {
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 10] = [
         Self::General,
         Self::Appearance,
         Self::Background,
         Self::Editor,
+        Self::Terminal,
         Self::WindowShortcuts,
         Self::Notifications,
         Self::Agents,
@@ -3186,6 +3207,7 @@ impl SettingsSection {
             Self::Appearance => "Appearance",
             Self::Background => "Background & ASCII",
             Self::Editor => "Editor",
+            Self::Terminal => "Terminal",
             Self::WindowShortcuts => "Window shortcuts",
             Self::Notifications => "Notifications",
             Self::Agents => "Agents",
@@ -3200,6 +3222,7 @@ impl SettingsSection {
             Self::Appearance => Icon::Palette,
             Self::Background => Icon::Sparkles,
             Self::Editor => Icon::Code,
+            Self::Terminal => Icon::Terminal,
             Self::WindowShortcuts => Icon::Layers,
             Self::Notifications => Icon::Bell,
             Self::Agents => Icon::Hub,
@@ -3214,6 +3237,7 @@ impl SettingsSection {
             Self::Appearance => "appearance theme obsidian dark light scale zoom motion contrast",
             Self::Background => "background ascii dither bloom orbital luma mascot tint",
             Self::Editor => "editor font size syntax colors density compact cursor caret blinking",
+            Self::Terminal => "terminal shell prompt ruta carpetas powershell ascii mascota",
             Self::WindowShortcuts => {
                 "shortcuts keybindings windows floating move atajos ventanas flotantes"
             }
