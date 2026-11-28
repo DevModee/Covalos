@@ -7,6 +7,7 @@ mod agent_chat;
 mod agent_hub;
 mod assets;
 mod brands;
+mod caret;
 mod clean;
 mod cloud_sync;
 mod cloud_ui;
@@ -18,7 +19,6 @@ mod editing;
 mod files;
 mod ghost;
 mod git_gutter;
-mod guided;
 mod hub;
 mod i18n;
 mod icons;
@@ -27,7 +27,6 @@ mod ligatures;
 mod lsp;
 mod luma_ui;
 mod mascot;
-mod modes;
 mod motion;
 mod navigation;
 mod panels;
@@ -37,8 +36,6 @@ mod pty;
 mod sessions;
 mod shell;
 mod skills;
-mod student;
-mod student_host;
 mod studio;
 mod syntax;
 mod terminal;
@@ -47,6 +44,7 @@ mod tools;
 mod tray;
 mod ui_icons;
 mod update_ui;
+mod windows;
 
 use i18n::tr;
 use preferences::Preferences;
@@ -176,8 +174,6 @@ pub struct Editor {
     discord: discord::Presence,
     /// COVALOS account, Cloud Config Sync and the phone bridge.
     cloud: cloud_ui::Cloud,
-    guided: guided::GuidedController,
-    student: student::StudentMode,
     session_started: u64,
     splash_started: Option<std::time::Instant>,
     explorer_rect: Option<egui::Rect>,
@@ -284,8 +280,6 @@ impl Editor {
             notifications_filter: shell::NotificationFilter::All,
             discord: discord::Presence::default(),
             cloud: cloud_ui::Cloud::default(),
-            guided: guided::GuidedController::default(),
-            student: student::StudentMode::default(),
             session_started: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs()),
@@ -340,7 +334,6 @@ impl Editor {
             return;
         }
         self.snapshot_workspace_state();
-        self.guided.save_to_disk(self.root.as_deref());
         self.preferences.remember(&root);
         self.reset_chat();
         self.hub.change_workspace(
@@ -348,8 +341,6 @@ impl Editor {
             self.preferences.tasks(&root),
         );
         self.include_project_note = false;
-        self.guided.clear(None);
-        self.guided.restore_for_workspace(&root);
         self.entry_draft = None;
         self.root = Some(root.clone());
         self.hub_open = false;
@@ -389,11 +380,9 @@ impl Editor {
             return;
         }
         self.snapshot_workspace_state();
-        self.guided.save_to_disk(self.root.as_deref());
         self.reset_chat();
         self.hub.change_workspace(String::new(), Vec::new());
         self.include_project_note = false;
-        self.guided.clear(None);
         self.entry_draft = None;
         self.root = None;
         self.hub_open = false;
@@ -433,7 +422,6 @@ impl Editor {
 
     fn persist_all_state(&mut self) {
         self.snapshot_workspace_state();
-        self.guided.save_to_disk(self.root.as_deref());
         if let Some(rt) = self.hub.agents.runtime.as_mut() {
             rt.save_sessions();
         }
@@ -444,13 +432,17 @@ impl Editor {
     }
 
     fn pick_file(&mut self) {
-        let mut dialog = rfd::FileDialog::new().set_title("Open file");
+        if let Some(path) = self.pick_file_path() {
+            self.open_file(path);
+        }
+    }
+
+    fn pick_file_path(&self) -> Option<PathBuf> {
+        let mut dialog = rfd::FileDialog::new().set_title(tr("Open file"));
         if let Some(root) = &self.root {
             dialog = dialog.set_directory(root);
         }
-        if let Some(path) = dialog.pick_file() {
-            self.open_file(path);
-        }
+        dialog.pick_file()
     }
 
     fn pick_new_project(&mut self, ctx: &egui::Context) {
@@ -467,20 +459,27 @@ impl Editor {
     }
 
     fn open_file(&mut self, path: PathBuf) {
-        let path = match path.canonicalize() {
-            Ok(path) => path,
-            Err(error) => return self.error(format!("Could not open file. {error}")),
-        };
-        match self.documents.iter().position(|doc| doc.path == path) {
-            Some(index) => self.activate(index),
-            None => match Document::open(path) {
-                Ok(document) => {
-                    self.documents.push(document);
-                    self.activate(self.documents.len() - 1);
-                    self.notice = None;
-                }
-                Err(error) => self.error(format!("Could not open file. {error}")),
-            },
+        if let Some(index) = self.load_file(path) {
+            self.activate(index);
+        }
+    }
+
+    fn load_file(&mut self, path: PathBuf) -> Option<usize> {
+        let result = (|| {
+            let path = path.canonicalize()?;
+            if let Some(index) = self.documents.iter().position(|doc| doc.path == path) {
+                return Ok(index);
+            }
+            self.documents.push(Document::open(path)?);
+            self.notice = None;
+            Ok::<_, std::io::Error>(self.documents.len() - 1)
+        })();
+        match result {
+            Ok(index) => Some(index),
+            Err(error) => {
+                self.error(format!("Could not open file. {error}"));
+                None
+            }
         }
     }
 
@@ -1007,10 +1006,9 @@ impl Editor {
             &self.preferences.identity,
             self.preferences.reduce_motion,
             // The background only runs where it can be seen: Home (also when every
-            // file floats in Clean Code), the Agents area, Student Mode, or behind code
+            // file floats in Clean Code), the Agents area, or behind code
             // if enabled.
             self.hub_open
-                || self.student.open
                 || self.documents.is_empty()
                 || self.active.is_none()
                 || self.preferences.identity.behind_code,
@@ -1020,7 +1018,6 @@ impl Editor {
             ctx.set_zoom_factor(self.preferences.ui_scale);
         }
         self.update_presence();
-        self.tick_guided();
         self.tick_updater(ctx);
         self.tick_tray(ctx);
         if ctx.input(|input| input.viewport().close_requested()) && !self.force_close {
@@ -1036,8 +1033,7 @@ impl Editor {
             self.shortcuts(ctx);
         }
         self.begin_navigation(ctx);
-        // The gaps around the rounded islands are not covered by any panel; fill them with
-        // the outer chrome colour so the window clear colour never shows as black seams.
+        // The chrome color also fills the spacing between rounded panels in OLED Dark.
         ctx.layer_painter(egui::LayerId::background()).rect_filled(
             ctx.content_rect(),
             0,
@@ -1045,22 +1041,22 @@ impl Editor {
         );
         self.top_bar(ctx);
         self.status_bar(ctx);
-        self.update_notice(ctx);
+        let chrome = theme::panel_frame(egui::Margin::ZERO);
+        let oled = self.preferences.theme.uses_oled_layout();
+        let workspace = if oled {
+            theme::editor_frame().fill(theme::colors().canvas)
+        } else {
+            chrome
+        };
         if self.studio_open && !self.hub_open {
             self.activity_rail(ctx);
             egui::CentralPanel::default()
-                .frame(theme::centre_island(egui::Margin::same(0)).fill(theme::colors().canvas))
+                .frame(workspace)
                 .show(ctx, |ui| self.library_studio(ui));
         } else if self.hub_open {
             egui::CentralPanel::default()
-                .frame(theme::centre_island(egui::Margin::same(0)).fill(theme::colors().canvas))
+                .frame(workspace)
                 .show(ctx, |ui| self.agent_hub(ui));
-        } else if self.student.open {
-            // Student Mode replaces the central view; tabs and sessions stay as they are.
-            self.activity_rail(ctx);
-            egui::CentralPanel::default()
-                .frame(theme::centre_island(egui::Margin::same(0)).fill(egui::Color32::BLACK))
-                .show(ctx, |ui| self.student_view(ui));
         } else {
             let focus = self.clean.focus;
             if self.preferences.tools_open && !focus {
@@ -1076,17 +1072,25 @@ impl Editor {
                 self.assistant_panel(ctx);
             }
             self.preview_panel(ctx);
+            let frame = if oled
+                || self.active.is_some()
+                || (self.sidebar == Sidebar::Git && self.tools.showing_diff())
+            {
+                theme::editor_frame()
+            } else {
+                chrome
+            };
             egui::CentralPanel::default()
-                .frame(theme::centre_island(egui::Margin::same(0)))
+                .frame(frame)
                 .show(ctx, |ui| self.editor_panel(ui));
         }
         if !self.hub_open && !self.studio_open {
             self.floating_editors(ctx);
         }
+        self.floating_terminals(ctx);
         if !self.studio_open {
             self.floating_agents(ctx);
         }
-        self.guided_overlay(ctx);
         self.tunnel_modal(ctx);
         self.settings_window(ctx);
         self.about_window(ctx);

@@ -38,68 +38,69 @@ impl Editor {
             return;
         }
         let max = (ctx.content_rect().width() * 0.6).max(320.0);
-        let result = SidePanel::right("preview")
+        let panel = SidePanel::right("preview")
             .resizable(true)
             .default_width(self.preferences.preview_width.min(max))
             .width_range(300.0..=max)
-            .frame(island(Margin::symmetric(8, 8)))
-            .show(ctx, |ui| {
-                let preview = &mut self.preview;
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    if icon_button(ui, Icon::Refresh, tr("Reload"), false).clicked() {
-                        preview.reload = true;
+            .show_separator_line(active().uses_oled_layout())
+            .frame(island(Margin::symmetric(8, 8)));
+        let result = show_resizable_side_panel(panel, ctx, |ui| {
+            let preview = &mut self.preview;
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                if icon_button(ui, Icon::Refresh, tr("Reload"), false).clicked() {
+                    preview.reload = true;
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if icon_button(ui, Icon::Close, tr("Close preview"), false).clicked() {
+                        preview.open = false;
                     }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if icon_button(ui, Icon::Close, tr("Close preview"), false).clicked() {
-                            preview.open = false;
+                    if icon_button(ui, Icon::ExternalLink, tr("Open in the browser"), false)
+                        .clicked()
+                    {
+                        open_external(&preview.url);
+                    }
+                    if icon_button(ui, Icon::Copy, tr("Copy address"), false).clicked() {
+                        ui.ctx().copy_text(preview.url.clone());
+                    }
+                    let field = ui.add(
+                        TextEdit::singleline(&mut preview.address)
+                            .font(egui::TextStyle::Monospace)
+                            .desired_width(ui.available_width()),
+                    );
+                    if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                        let mut url = preview.address.trim().to_owned();
+                        if !url.contains("://") {
+                            url = format!("http://{url}");
                         }
-                        if icon_button(ui, Icon::ExternalLink, tr("Open in the browser"), false)
-                            .clicked()
-                        {
-                            open_external(&preview.url);
-                        }
-                        if icon_button(ui, Icon::Copy, tr("Copy address"), false).clicked() {
-                            ui.ctx().copy_text(preview.url.clone());
-                        }
-                        let field = ui.add(
-                            TextEdit::singleline(&mut preview.address)
-                                .font(egui::TextStyle::Monospace)
-                                .desired_width(ui.available_width()),
-                        );
-                        if field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                            let mut url = preview.address.trim().to_owned();
-                            if !url.contains("://") {
-                                url = format!("http://{url}");
-                            }
-                            preview.url = url.clone();
-                            preview.address = url;
-                            preview.navigate = true;
-                        }
-                    });
-                });
-                ui.add_space(4.0);
-                let rect = ui.available_rect_before_wrap();
-                ui.painter().rect_filled(rect, 6, colors().inset);
-                let note = preview.error.clone().unwrap_or_else(|| {
-                    if cfg!(windows) {
-                        tr("Loading the page…").to_owned()
-                    } else {
-                        tr("The embedded preview needs Windows WebView2. Use Open in the browser.")
-                            .to_owned()
+                        preview.url = url.clone();
+                        preview.address = url;
+                        preview.navigate = true;
                     }
                 });
-                ui.painter().text(
-                    rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    note,
-                    egui::FontId::proportional(BODY),
-                    colors().muted,
-                );
-                ui.allocate_rect(rect, egui::Sense::hover());
-                preview.rect = Some(rect);
-                let _ = RichText::new("");
             });
+            ui.add_space(4.0);
+            let rect = ui.available_rect_before_wrap();
+            ui.painter().rect_filled(rect, 6, colors().inset);
+            let note = preview.error.clone().unwrap_or_else(|| {
+                if cfg!(windows) {
+                    tr("Loading the page…").to_owned()
+                } else {
+                    tr("The embedded preview needs Windows WebView2. Use Open in the browser.")
+                        .to_owned()
+                }
+            });
+            ui.painter().text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                note,
+                egui::FontId::proportional(BODY),
+                colors().muted,
+            );
+            ui.allocate_rect(rect, egui::Sense::hover());
+            preview.rect = Some(rect);
+            let _ = RichText::new("");
+        });
         let width = result.response.rect.width();
         if (width - self.preferences.preview_width).abs() > 1.0 && width < max {
             self.preferences.preview_width = width;

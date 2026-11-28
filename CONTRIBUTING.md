@@ -99,7 +99,7 @@ rather than the test.
 | Path | What lives there |
 | --- | --- |
 | `src/main.rs`, `src/editor.rs` | Entry point, app state and the frame loop |
-| `src/editor/` | UI modules: shell, panels, themes, Guided Mode, Luma Notch, Agent Hub, terminal, LSP, Library Studio |
+| `src/editor/` | UI modules: shell, panels, themes, Luma Notch, Agent Hub, terminal, LSP, Library Studio |
 | `src/luma.rs` | Luma's decisions (effort rating, staffing); the runtime carries them out |
 | `src/agents_runtime.rs`, `src/agent_provider.rs` | Agent sessions and provider CLIs |
 | `crates/covalos-agents` | Provider-neutral agent types: accounts, permissions, sessions, worktrees |
@@ -123,7 +123,7 @@ rather than the test.
 
 - Branch from `main`. Name branches by type: `feat/…`, `fix/…`, `ui/…`, `docs/…`, `ci/…`.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org):
-  `type(scope): summary`, for example `fix(guided): keep step order when a file is renamed`.
+  `type(scope): summary`, for example `fix(editor): keep tabs in order when a file is renamed`.
   Common types: `feat`, `fix`, `refactor`, `style`, `docs`, `test`, `ci`, `chore`.
 - Write the summary in the imperative, under about 72 characters. Use the body to explain
   why the change is needed and anything a reviewer should know.

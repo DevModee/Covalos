@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Rust Edition 2024" src="https://img.shields.io/badge/Rust-Edition_2024-8B5CF6?style=flat-square&logo=rust&logoColor=white" />
   <img alt="eframe/egui + OpenGL" src="https://img.shields.io/badge/UI-eframe_%2F_egui_+_OpenGL-6366F1?style=flat-square" />
-  <img alt="Beta 0.8.8" src="https://img.shields.io/badge/Release-Beta_0.8.8-110F17?style=flat-square&labelColor=231F2E" />
+  <img alt="Beta 0.8.11" src="https://img.shields.io/badge/Release-Beta_0.8.11-110F17?style=flat-square&labelColor=231F2E" />
 </p>
 
 ## Overview
@@ -20,14 +20,9 @@
 COVALOS is a single Rust binary drawn with `eframe`/`egui` on OpenGL. There is no bundled
 browser runtime, and background shaders stop when the window loses focus.
 
-It covers the daily editing workflow (files, search, terminal, Git, LSP) and adds two things
-most editors do not have:
-
-- **Luma**, a lead agent that takes an order, rates how hard it is, and staffs it with one
-  agent or a planned team on the CLIs you already use. Writes, commands and installs stop for
-  your approval.
-- **Guided Mode**, which turns a plan into steps you type yourself, with explanations per
-  line for people learning to code.
+COVALOS includes file editing, search, terminal, Git and LSP. **Luma** takes an order,
+rates its difficulty and staffs it with one agent or a team using your installed CLIs.
+Writes, commands and installs stop for your approval.
 
 The project is in beta. Windows is the primary platform. macOS and Linux builds are produced
 by the release workflow since 0.8.8 and get less testing; see the platform table in
@@ -37,21 +32,15 @@ by the release workflow since 0.8.8 and get less testing; see the platform table
 
 ![Covalos 0.8.8 in the Nocturne theme with a Rust file, the Explorer, the minimap and the agent panel](assets/screenshots/editor-nocturne.png)
 
-| Luma Notch | Guided Mode, Learn style |
-| :---: | :---: |
-| ![The Luma Notch on the Chat tab: a cargo test command waiting for Allow once or Deny, Luma's log, and Claude Code and Codex working on the order](assets/screenshots/luma-notch.png) | ![Guided Mode over a half-written file: checked lines, the next line to type, its explanation, the call flow and XP](assets/screenshots/guided-learn.png) |
-| An order rated High and staffed as a team, with a command waiting for approval. | The next line to type, why it is there, and what the block calls. |
+![Luma with an approval request and a team working on an order](assets/screenshots/luma-notch.png)
 
-| `Ctrl+P` | Project home |
-| :---: | :---: |
-| ![Ctrl+P matching a project file, a Settings section and a command](assets/screenshots/command-search.png) | ![Project home with the prompt box and a banner to resume a Guided lesson](assets/screenshots/home-nocturne.png) |
-| One box for files, commands and Settings. | Ask an agent or resume a Guided lesson. |
+![Ctrl+P matching a project file, a Settings section and a command](assets/screenshots/command-search.png)
 
 | Floating editors | Library Studio |
 | :---: | :---: |
 | ![Editor tabs detached into floating windows](assets/screenshots/clean-code-floating.png) | ![Library Studio catalog](assets/screenshots/library-studio.png) |
 
-The first five captures come from `capture_site_screens` in `src/editor/visual_tests.rs`, which renders the real application over a fixture project (agent sessions are fixtures; no CLI is called). To regenerate them on Windows:
+The editor, Luma and command search captures come from `capture_site_screens` in `src/editor/visual_tests.rs`, which renders the real application over a fixture project (agent sessions are fixtures; no CLI is called). To regenerate them on Windows:
 
 ```powershell
 $env:COVALOS_SITE_DIR = "$PWD\artifacts\site-captures"
@@ -81,9 +70,8 @@ To build from source, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ### Interface
 
-- Island layout: side panels, editor and agent panel sit on separate rounded surfaces over
-  the window background. Themes include **Nocturne** (default dark: plum-charcoal surfaces,
-  ivory text, lilac accent) and a matte light theme for screens in direct light.
+- Continuous workbench chrome with a thin border around the editor. Themes include
+  charcoal Obsidian, plum Nocturne and warm Daylight for bright rooms.
 - Optional animated GLSL backgrounds (Dither Field, Dither Bloom, ASCII Flow). They pause when
   the window is unfocused or Reduce Motion is on.
 - English and Spanish interface. Font size, density and UI scale are configurable.
@@ -92,8 +80,7 @@ To build from source, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 Luma lives in the Notch at the top of the window.
 
-- **Home** tab: Luma, recent workspace actions and shortcuts to Guided Mode, the terminal and
-  search.
+- **Home** tab: Luma, recent workspace actions and shortcuts to search and Agents.
 - **Chat** tab: the order box, Luma's log of what it launched, the team checklist with live
   status, and approval requests (Allow / Deny).
 - **Effort ceiling** (Low, Medium, High): Luma rates each order from its wording and never
@@ -114,30 +101,10 @@ Luma lives in the Notch at the top of the window.
 - Agent Hub: provider accounts, live sessions with their approvals, and the autonomous
   engine.
 
-### Guided Mode and Learn mode
-
-Guided Mode turns a prompt, a repository or a course link into a step-by-step code-along
-synced to the editor buffer: the line you are typing is highlighted and the step advances as
-the buffer matches.
-
-- **Learn** and **Code only** are separate styles. Learn adds a short explanation per line,
-  "Explain another way" (asks the agent for a simpler explanation of the current block), XP
-  and a streak counter. Code only shows the lines to type without explanation cards.
-- **Learn hover**: while a session is active, hovering a code block in the editor highlights
-  it and lists what it declares and which functions it calls (local, imported or method
-  calls).
-- Local imports (TS/JS, Rust, Python) are inspected before starting, so steps never reference
-  a file that does not exist yet. Two orderings: just-in-time (start in the entry file and
-  branch out when a dependency is needed) or dependencies first.
-- Steps are reconciled with the files on disk, so code written by an agent or in another
-  editor marks steps as done.
-- **Pop out** moves Guided Mode into its own OS window, for a second monitor. Progress is
-  saved per workspace.
-
 ### Editor
 
 - Explorer with live filter, project switcher, tabs, breadcrumbs, resizable panels and session
-  restore (workspace, tabs, active file, agent session, Guided progress).
+  restore (workspace, tabs, active file, agent session).
 - UTF-8 files up to 1 MiB with BOM and line-ending preservation, and external change
   detection before overwrite.
 - `Ctrl+P` searches files, commands and Settings options (English and Spanish labels) from one
@@ -222,7 +189,7 @@ On macOS use `Cmd` instead of `Ctrl`.
 
 ## Third-party assets
 
-- Fonts: Geist and IBM Plex Mono (SIL OFL), in `assets/fonts/`.
+- Fonts: Geist, Source Sans 3 and IBM Plex Mono (SIL OFL), in `assets/fonts/`.
 - UI icons: Lucide 0.460.0 (ISC), in `assets/icons/ui/`.
 - File icons: Material Icon Theme 5.40.0 (MIT), in `assets/icons/material/`.
 - Provider marks: see [`assets/brands/PROVENANCE.md`](assets/brands/PROVENANCE.md).

@@ -522,7 +522,9 @@ impl Editor {
                         TextEdit::singleline(&mut chat.draft)
                             .id(id)
                             .frame(false)
-                            .hint_text(tr("Tell Luma what to build or fix"))
+                            .hint_text(super::theme::placeholder(tr(
+                                "Tell Luma what to build or fix",
+                            )))
                             .desired_width(field_w),
                     );
                     if chat.focus {

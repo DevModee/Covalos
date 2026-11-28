@@ -65,6 +65,10 @@ impl Theme {
             Self::HighContrast => "High Contrast",
         }
     }
+    pub(super) fn uses_oled_layout(self) -> bool {
+        self == Self::OledDark
+    }
+
     pub(super) fn is_dark(self) -> bool {
         !matches!(self, Self::Light | Self::Daylight)
     }
@@ -98,16 +102,15 @@ pub(super) struct Palette {
 impl Theme {
     pub(super) fn colors(self) -> Palette {
         match self {
-            // Continuous medium-gray outer shell (top bar, rail, Explorer, perimeter)
-            // framing a darker rounded editor well with hairline borders.
+            // Charcoal chrome with a slightly darker writing surface and a cool blue accent.
             Self::Obsidian => Palette {
-                canvas: Color32::from_rgb(28, 28, 32),
-                surface: Color32::from_rgb(28, 28, 32),
-                inset: Color32::from_rgb(15, 15, 18),
-                elevated: Color32::from_rgb(39, 39, 45),
-                hover: Color32::from_rgb(49, 49, 57),
-                border: Color32::from_rgb(52, 52, 60),
-                control_border: Color32::from_rgb(74, 74, 85),
+                canvas: Color32::from_rgb(27, 29, 32),
+                surface: Color32::from_rgb(31, 33, 37),
+                inset: Color32::from_rgb(23, 25, 28),
+                elevated: Color32::from_rgb(38, 41, 46),
+                hover: Color32::from_rgb(47, 51, 58),
+                border: Color32::from_rgb(44, 48, 55),
+                control_border: Color32::from_rgb(71, 77, 87),
                 text: Color32::from_rgb(242, 242, 245),
                 secondary: Color32::from_rgb(188, 188, 200),
                 muted: Color32::from_rgb(154, 154, 168),
@@ -150,13 +153,13 @@ impl Theme {
             },
             // Plum-charcoal surfaces, ivory text, low-contrast hairlines and a lilac accent.
             Self::Nocturne => Palette {
-                canvas: Color32::from_rgb(18, 16, 24),
-                surface: Color32::from_rgb(25, 22, 33),
-                inset: Color32::from_rgb(15, 13, 21),
-                elevated: Color32::from_rgb(35, 31, 46),
-                hover: Color32::from_rgb(46, 41, 60),
-                border: Color32::from_rgb(56, 50, 72),
-                control_border: Color32::from_rgb(82, 74, 104),
+                canvas: Color32::from_rgb(27, 23, 31),
+                surface: Color32::from_rgb(32, 27, 37),
+                inset: Color32::from_rgb(23, 20, 28),
+                elevated: Color32::from_rgb(40, 34, 47),
+                hover: Color32::from_rgb(50, 43, 60),
+                border: Color32::from_rgb(49, 42, 58),
+                control_border: Color32::from_rgb(75, 65, 90),
                 text: Color32::from_rgb(241, 236, 245),
                 secondary: Color32::from_rgb(186, 179, 200),
                 muted: Color32::from_rgb(156, 148, 172),
@@ -173,36 +176,36 @@ impl Theme {
                 selection: Color32::from_rgba_unmultiplied(166, 122, 255, 76),
             },
             Self::Dark => Palette {
-                canvas: Color32::from_rgb(16, 19, 24),
-                surface: Color32::from_rgb(21, 24, 30),
-                inset: Color32::from_rgb(18, 21, 27),
-                elevated: Color32::from_rgb(29, 34, 43),
-                hover: Color32::from_rgb(35, 40, 51),
-                border: Color32::from_rgb(41, 47, 57),
-                control_border: Color32::from_rgb(65, 73, 89),
+                canvas: Color32::from_rgb(32, 35, 39),
+                surface: Color32::from_rgb(37, 40, 45),
+                inset: Color32::from_rgb(27, 30, 34),
+                elevated: Color32::from_rgb(45, 49, 54),
+                hover: Color32::from_rgb(54, 59, 65),
+                border: Color32::from_rgb(54, 59, 65),
+                control_border: Color32::from_rgb(76, 84, 90),
                 text: Color32::from_rgb(229, 233, 240),
                 secondary: Color32::from_rgb(162, 172, 186),
                 muted: Color32::from_rgb(135, 147, 164),
                 disabled: Color32::from_rgb(103, 113, 128),
-                accent: Color32::from_rgb(176, 154, 250),
-                accent_hover: Color32::from_rgb(199, 183, 255),
-                accent_bg: Color32::from_rgb(41, 38, 60),
+                accent: Color32::from_rgb(147, 213, 199),
+                accent_hover: Color32::from_rgb(176, 234, 221),
+                accent_bg: Color32::from_rgb(40, 67, 64),
                 success: Color32::from_rgb(137, 202, 171),
                 error: Color32::from_rgb(239, 147, 154),
                 warning: Color32::from_rgb(224, 187, 128),
                 syntax_string: Color32::from_rgb(173, 204, 164),
                 syntax_number: Color32::from_rgb(224, 183, 144),
-                caret: Color32::from_rgb(199, 183, 255),
-                selection: Color32::from_rgba_unmultiplied(176, 154, 250, 60),
+                caret: Color32::from_rgb(159, 225, 212),
+                selection: Color32::from_rgba_unmultiplied(121, 198, 183, 63),
             },
             Self::Midnight => Palette {
-                canvas: Color32::from_rgb(10, 15, 24),
-                surface: Color32::from_rgb(15, 22, 34),
-                inset: Color32::from_rgb(11, 18, 29),
-                elevated: Color32::from_rgb(23, 32, 48),
-                hover: Color32::from_rgb(29, 41, 60),
-                border: Color32::from_rgb(34, 45, 63),
-                control_border: Color32::from_rgb(59, 74, 96),
+                canvas: Color32::from_rgb(20, 28, 40),
+                surface: Color32::from_rgb(24, 34, 48),
+                inset: Color32::from_rgb(16, 24, 36),
+                elevated: Color32::from_rgb(32, 45, 63),
+                hover: Color32::from_rgb(41, 55, 75),
+                border: Color32::from_rgb(40, 52, 69),
+                control_border: Color32::from_rgb(63, 80, 104),
                 text: Color32::from_rgb(229, 233, 240),
                 secondary: Color32::from_rgb(162, 172, 186),
                 muted: Color32::from_rgb(135, 147, 164),
@@ -219,13 +222,13 @@ impl Theme {
                 selection: Color32::from_rgba_unmultiplied(120, 170, 255, 60),
             },
             Self::Violet => Palette {
-                canvas: Color32::from_rgb(20, 16, 27),
-                surface: Color32::from_rgb(27, 22, 35),
-                inset: Color32::from_rgb(23, 19, 31),
-                elevated: Color32::from_rgb(37, 30, 47),
-                hover: Color32::from_rgb(46, 37, 59),
-                border: Color32::from_rgb(51, 43, 63),
-                control_border: Color32::from_rgb(77, 64, 94),
+                canvas: Color32::from_rgb(34, 26, 43),
+                surface: Color32::from_rgb(40, 31, 50),
+                inset: Color32::from_rgb(29, 22, 37),
+                elevated: Color32::from_rgb(50, 39, 62),
+                hover: Color32::from_rgb(59, 46, 71),
+                border: Color32::from_rgb(55, 44, 65),
+                control_border: Color32::from_rgb(83, 67, 98),
                 text: Color32::from_rgb(229, 233, 240),
                 secondary: Color32::from_rgb(162, 172, 186),
                 muted: Color32::from_rgb(135, 147, 164),
@@ -242,13 +245,13 @@ impl Theme {
                 selection: Color32::from_rgba_unmultiplied(195, 167, 253, 64),
             },
             Self::Light => Palette {
-                canvas: Color32::from_rgb(247, 248, 250),
-                surface: Color32::from_rgb(237, 240, 244),
-                inset: Color32::from_rgb(255, 255, 255),
+                canvas: Color32::from_rgb(241, 243, 246),
+                surface: Color32::from_rgb(245, 246, 248),
+                inset: Color32::from_rgb(251, 251, 252),
                 elevated: Color32::from_rgb(255, 255, 255),
-                hover: Color32::from_rgb(222, 226, 234),
-                border: Color32::from_rgb(202, 208, 219),
-                control_border: Color32::from_rgb(135, 145, 160),
+                hover: Color32::from_rgb(230, 233, 239),
+                border: Color32::from_rgb(218, 222, 229),
+                control_border: Color32::from_rgb(142, 151, 166),
                 text: Color32::from_rgb(28, 34, 44),
                 secondary: Color32::from_rgb(65, 77, 93),
                 muted: Color32::from_rgb(79, 91, 107),
@@ -267,13 +270,13 @@ impl Theme {
             // Matte warm paper for glare: no burnt-out white anywhere in the chrome, near-black
             // ink, firm borders and a selection that stays visible under direct light.
             Self::Daylight => Palette {
-                canvas: Color32::from_rgb(230, 226, 216),
-                surface: Color32::from_rgb(238, 235, 227),
-                inset: Color32::from_rgb(245, 242, 234),
-                elevated: Color32::from_rgb(250, 248, 242),
-                hover: Color32::from_rgb(220, 214, 201),
-                border: Color32::from_rgb(184, 177, 162),
-                control_border: Color32::from_rgb(122, 115, 100),
+                canvas: Color32::from_rgb(235, 231, 220),
+                surface: Color32::from_rgb(239, 235, 226),
+                inset: Color32::from_rgb(246, 242, 232),
+                elevated: Color32::from_rgb(251, 248, 241),
+                hover: Color32::from_rgb(226, 219, 206),
+                border: Color32::from_rgb(213, 206, 191),
+                control_border: Color32::from_rgb(123, 115, 99),
                 text: Color32::from_rgb(20, 18, 14),
                 secondary: Color32::from_rgb(52, 48, 40),
                 muted: Color32::from_rgb(76, 71, 61),
@@ -362,6 +365,27 @@ pub(super) fn colors() -> Palette {
     palette
 }
 
+const READING_FAMILY: &str = "Source Sans 3";
+const HEADING_FAMILY: &str = "Source Sans 3 Semibold";
+
+pub(super) fn reading_font(size: f32) -> FontId {
+    let family = if active().uses_oled_layout() {
+        egui::FontFamily::Proportional
+    } else {
+        egui::FontFamily::Name(READING_FAMILY.into())
+    };
+    FontId::new(size, family)
+}
+
+pub(super) fn heading_font(size: f32) -> FontId {
+    let family = if active().uses_oled_layout() {
+        egui::FontFamily::Proportional
+    } else {
+        egui::FontFamily::Name(HEADING_FAMILY.into())
+    };
+    FontId::new(size, family)
+}
+
 pub(super) fn install_fonts(ctx: &Context, ubuntu: bool, hack: bool) {
     let mut definitions = egui::FontDefinitions::default();
     definitions.font_data.insert(
@@ -390,6 +414,26 @@ pub(super) fn install_fonts(ctx: &Context, ubuntu: bool, hack: bool) {
             bundled.into(),
         );
     }
+    for (family, font) in [
+        (
+            READING_FAMILY,
+            include_bytes!("../../assets/fonts/SourceSans3-Regular.ttf").as_slice(),
+        ),
+        (
+            HEADING_FAMILY,
+            include_bytes!("../../assets/fonts/SourceSans3-Semibold.ttf").as_slice(),
+        ),
+    ] {
+        definitions.font_data.insert(
+            family.into(),
+            std::sync::Arc::new(egui::FontData::from_static(font)),
+        );
+        let mut fallbacks = definitions.families[&egui::FontFamily::Proportional].clone();
+        fallbacks.insert(0, family.into());
+        definitions
+            .families
+            .insert(egui::FontFamily::Name(family.into()), fallbacks);
+    }
     ctx.set_fonts(definitions);
 }
 
@@ -416,7 +460,7 @@ pub(super) fn install(ctx: &Context, font_size: f32, high_contrast: bool, theme:
         .insert(TextStyle::Small, FontId::proportional(SMALL));
     style
         .text_styles
-        .insert(TextStyle::Heading, FontId::proportional(HEADING));
+        .insert(TextStyle::Heading, heading_font(HEADING));
     style
         .text_styles
         .insert(TextStyle::Monospace, FontId::monospace(font_size));
@@ -426,6 +470,7 @@ pub(super) fn install(ctx: &Context, font_size: f32, high_contrast: bool, theme:
     } else {
         egui::Visuals::light()
     };
+    let prominent_borders = high_contrast || theme == Theme::HighContrast;
     let border = if high_contrast {
         colors().secondary
     } else {
@@ -465,26 +510,25 @@ pub(super) fn install(ctx: &Context, font_size: f32, high_contrast: bool, theme:
         &mut visuals.widgets.open,
     ] {
         widget.corner_radius = CONTROL_RADIUS.into();
-        widget.bg_stroke = Stroke::new(
-            1.0_f32,
-            if high_contrast {
-                colors().secondary
-            } else {
-                colors().border
-            },
-        );
+        widget.bg_stroke = if theme.uses_oled_layout() || prominent_borders {
+            Stroke::new(1.0_f32, border)
+        } else {
+            Stroke::NONE
+        };
         widget.fg_stroke = Stroke::new(1.0_f32, colors().text);
         widget.bg_fill = colors().elevated;
         widget.weak_bg_fill = Color32::TRANSPARENT;
     }
     visuals.widgets.hovered.bg_fill = colors().hover;
     visuals.widgets.hovered.weak_bg_fill = colors().hover;
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, colors().control_border);
+    if theme.uses_oled_layout() || prominent_borders {
+        visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, colors().control_border);
+    }
+    visuals.widgets.open.weak_bg_fill = colors().accent_bg;
     visuals.widgets.hovered.expansion = 0.0;
     visuals.widgets.active.bg_fill = colors().accent_bg;
     visuals.widgets.active.weak_bg_fill = colors().accent_bg;
     visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, colors().accent);
-    visuals.widgets.open.weak_bg_fill = colors().accent_bg;
     let mode = if theme.is_dark() {
         egui::Theme::Dark
     } else {
@@ -528,8 +572,7 @@ pub(super) fn pointer(response: egui::Response) -> egui::Response {
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// Corner radius and spacing of the workbench islands: recessed outer chrome framing
-/// elevated, rounded content surfaces with 1px hairline borders.
+/// Dimensions of the rounded panels used by OLED Dark.
 pub(super) const ISLAND_RADIUS: u8 = 10;
 pub(super) const ISLAND_GAP: i8 = 4;
 
@@ -538,13 +581,35 @@ pub(super) fn panel_frame(margin: Margin) -> Frame {
     Frame::new().fill(colors().canvas).inner_margin(margin)
 }
 
+/// Draw a subtle resize highlight without changing the panel's control styles.
+pub(super) fn show_resizable_side_panel<R>(
+    panel: egui::SidePanel,
+    ctx: &Context,
+    show: impl FnOnce(&mut egui::Ui) -> R,
+) -> egui::InnerResponse<R> {
+    let normal = ctx.style();
+    let mut resize = (*normal).clone();
+    resize.visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, colors().control_border);
+    resize.visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, colors().control_border);
+    ctx.set_style(resize);
+    let result = panel.show(ctx, |ui| {
+        ui.set_style(normal.clone());
+        show(ui)
+    });
+    ctx.set_style(normal);
+    result
+}
+
 /// Sidebar frame drawn as one shape with the top bar and the window outline.
 pub(super) fn sidebar_frame(margin: Margin) -> Frame {
     Frame::new().fill(colors().canvas).inner_margin(margin)
 }
 
-/// A rounded tool-window surface with a hairline edge.
+/// Preview panel, with a frame in OLED Dark.
 pub(super) fn island(margin: Margin) -> Frame {
+    if !active().uses_oled_layout() {
+        return panel_frame(margin);
+    }
     Frame::new()
         .fill(colors().surface)
         .inner_margin(margin)
@@ -553,23 +618,29 @@ pub(super) fn island(margin: Margin) -> Frame {
         .stroke(Stroke::new(1.0_f32, colors().border))
 }
 
-/// Darker recessed center card framed inside the continuous outer chrome.
-pub(super) fn centre_island(margin: Margin) -> Frame {
+/// Writing surface between the workbench side panels.
+pub(super) fn editor_frame() -> Frame {
     Frame::new()
         .fill(colors().inset)
-        .inner_margin(margin)
         .outer_margin(Margin {
             left: 2,
             right: 6,
             top: 0,
             bottom: 4,
         })
-        .corner_radius(ISLAND_RADIUS)
+        .corner_radius(if active().uses_oled_layout() {
+            ISLAND_RADIUS
+        } else {
+            8
+        })
         .stroke(Stroke::new(1.0_f32, colors().border))
 }
 
-/// Right-side dock card aligned flush with the top edge of the center island.
+/// Right-side conversation surface.
 pub(super) fn side_island(margin: Margin) -> Frame {
+    if !active().uses_oled_layout() {
+        return panel_frame(margin);
+    }
     Frame::new()
         .fill(colors().surface)
         .inner_margin(margin)
@@ -583,6 +654,21 @@ pub(super) fn side_island(margin: Margin) -> Frame {
         .stroke(Stroke::new(1.0_f32, colors().border))
 }
 
+pub(super) fn placeholder(text: impl Into<egui::WidgetText>) -> RichText {
+    let text = text.into();
+    let color = colors()
+        .text
+        .gamma_multiply(if active() == Theme::HighContrast {
+            0.68
+        } else {
+            0.54
+        });
+    match text {
+        egui::WidgetText::RichText(text) => (*text).clone().color(color),
+        other => RichText::new(tr(other.text())).color(color),
+    }
+}
+
 pub(super) fn muted(text: impl Into<String>) -> RichText {
     let text = text.into();
     RichText::new(tr(&text)).size(SMALL).color(colors().muted)
@@ -591,7 +677,7 @@ pub(super) fn muted(text: impl Into<String>) -> RichText {
 pub(super) fn secondary(text: impl Into<String>) -> RichText {
     let text = text.into();
     RichText::new(tr(&text))
-        .size(BODY)
+        .font(reading_font(BODY))
         .color(colors().secondary)
 }
 
@@ -658,7 +744,7 @@ pub(super) fn search_field(
                         .id(id)
                         .frame(false)
                         .desired_width(width.max(16.0))
-                        .hint_text(tr(hint))
+                        .hint_text(super::theme::placeholder(tr(hint)))
                         .char_limit(limit),
                 );
                 if icon.clicked() {
@@ -695,6 +781,11 @@ pub(super) fn checkbox(
         ] {
             state.corner_radius = CHECKBOX_RADIUS.into();
         }
+        if !active().uses_oled_layout() && visuals.inactive.bg_stroke.is_empty() {
+            // An unchecked control still needs a visible edge.
+            visuals.inactive.bg_stroke = Stroke::new(1.0_f32, colors().control_border);
+            visuals.hovered.bg_stroke = Stroke::new(1.0_f32, colors().secondary);
+        }
         ui.checkbox(checked, label)
     })
     .inner
@@ -712,7 +803,7 @@ pub(super) fn busy_indicator(ui: &mut egui::Ui) -> egui::Response {
 }
 
 pub(super) fn section(ui: &mut egui::Ui, title: &str, description: &str) {
-    ui.label(RichText::new(tr(title)).size(LEAD).strong());
+    ui.label(RichText::new(tr(title)).font(heading_font(LEAD)).strong());
     if !description.is_empty() {
         ui.add(egui::Label::new(secondary(description)).wrap());
     }
@@ -1144,6 +1235,26 @@ mod tests {
             }
         }
         ACTIVE_THEME.with(|active| active.set(Theme::Dark));
+    }
+
+    #[test]
+    fn side_panels_share_the_chrome_color_without_a_frame() {
+        for theme in Theme::ALL {
+            if theme.uses_oled_layout() {
+                continue;
+            }
+            ACTIVE_THEME.with(|active| active.set(theme));
+            let chrome = panel_frame(Margin::ZERO);
+            for panel in [
+                sidebar_frame(Margin::ZERO),
+                side_island(Margin::ZERO),
+                island(Margin::ZERO),
+            ] {
+                assert_eq!(panel.fill, chrome.fill, "{}", theme.name());
+                assert!(panel.stroke.is_empty(), "{}", theme.name());
+            }
+            assert!(!editor_frame().stroke.is_empty(), "{}", theme.name());
+        }
     }
 
     #[test]

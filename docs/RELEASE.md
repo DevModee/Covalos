@@ -6,10 +6,10 @@ Covalos has two numbers on purpose:
 
 | Name | Where | Current | Rule |
 | --- | --- | --- | --- |
-| **Public release** | `brand::RELEASE`, About window, top bar tag, git tag, release notes | **Beta 0.8.8** | What people see. `Alpha 0.x.y` while the product is in alpha; bump `y` for fixes, `x` for new capabilities. Then `Beta`, then `1.0.0`. |
-| **Internal build** | `Cargo.toml` `version`, Windows file version (`build.rs`), installer | **0.8.8** | Only ever increases. Installers and update checks compare this number, so it is never reset to match the public name. Bump it with every published build. |
+| **Public release** | `brand::RELEASE`, About window, top bar tag, git tag, release notes | **Beta 0.8.11** | What people see. `Alpha 0.x.y` while the product is in alpha; bump `y` for fixes, `x` for new capabilities. Then `Beta`, then `1.0.0`. |
+| **Internal build** | `Cargo.toml` `version`, Windows file version (`build.rs`), installer | **0.8.11** | Only ever increases. Installers and update checks compare this number, so it is never reset to match the public name. Bump it with every published build. |
 
-About shows both: `Beta 0.8.8 · build 0.8.8`. A test in `src/brand.rs` fails when `brand::RELEASE` does not end with the Cargo version, so bump both together.
+About shows both: `Beta 0.8.11 · build 0.8.11`. A test in `src/brand.rs` fails when `brand::RELEASE` does not end with the Cargo version, so bump both together.
 
 Tags are `v<Cargo version>`, for example `v0.8.8`. Pushing a tag runs `.github/workflows/release.yml`, which:
 

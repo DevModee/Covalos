@@ -348,16 +348,20 @@ impl Editor {
             }
         }
         ScrollArea::vertical().id_salt("hub-skills").show(ui, |ui| {
-            ui.label(RichText::new("skills.sh").strong());
-            ui.label(muted(
-                "Search & install official best-practice skills from skills.sh.",
-            ));
+            ui.label(
+                RichText::new(tr("Search skills.sh"))
+                    .font(heading_font(BODY))
+                    .strong(),
+            );
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let enter = ui
                     .add(
                         TextEdit::singleline(&mut self.skills.search_query)
-                            .hint_text("Search skills.sh (e.g. react, rust, testing)")
+                            .margin(egui::Margin::symmetric(8, 5))
+                            .hint_text(super::theme::placeholder(tr(
+                                "Search skills.sh (e.g. react, rust, testing)",
+                            )))
                             .desired_width((ui.available_width() - 96.0).max(110.0)),
                     )
                     .lost_focus()
@@ -417,7 +421,10 @@ impl Editor {
             ui.horizontal(|ui| {
                 ui.add(
                     TextEdit::singleline(&mut self.skills.source)
-                        .hint_text("owner/repo@skill or GitHub SKILL.md URL")
+                        .margin(egui::Margin::symmetric(8, 5))
+                        .hint_text(super::theme::placeholder(tr(
+                            "owner/repo@skill or GitHub SKILL.md URL",
+                        )))
                         .char_limit(600)
                         .desired_width((ui.available_width() - 132.0).max(110.0)),
                 );
@@ -473,7 +480,9 @@ impl Editor {
                     self.preferences.skills.truncate(12);
                 }
             }
-            ui.separator();
+            if !self.preferences.skills.is_empty() {
+                ui.separator();
+            }
             for skill in &mut self.preferences.skills {
                 ui.push_id(skill.id.clone(), |ui| {
                     ui.label(RichText::new(&skill.name).strong());

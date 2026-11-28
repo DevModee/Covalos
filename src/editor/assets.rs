@@ -222,6 +222,108 @@ pub(super) fn texture(ctx: &Context, name: &'static str) -> TextureHandle {
     texture
 }
 
+/// The active project's PNG icon, if it declares one in Expo or ships a local icon.
+pub(super) fn project_texture(ctx: &Context, root: &Path) -> Option<TextureHandle> {
+    let key = egui::Id::new(("project-icon", root));
+    if let Some(cached) = ctx.data(|data| data.get_temp::<Option<TextureHandle>>(key)) {
+        return cached;
+    }
+    let texture = project_icon(root).map(|image| {
+        ctx.load_texture(
+            format!("project icon {}", root.display()),
+            image,
+            TextureOptions::LINEAR,
+        )
+    });
+    ctx.data_mut(|data| data.insert_temp(key, texture.clone()));
+    texture
+}
+
+fn project_icon(root: &Path) -> Option<egui::ColorImage> {
+    use std::{
+        fs::File,
+        io::{BufReader, Read},
+        path::PathBuf,
+    };
+    const MANIFEST_LIMIT: u64 = 65_536;
+    const PNG_LIMIT: u64 = 4 * 1024 * 1024;
+
+    let root = root.canonicalize().ok()?;
+    let local_file = |path: &Path| {
+        let path = root.join(path).canonicalize().ok()?;
+        (path.is_file() && path.starts_with(&root)).then_some(path)
+    };
+    let declared_icon = local_file(Path::new("app.json")).and_then(|manifest| {
+        let mut json = Vec::new();
+        File::open(manifest)
+            .ok()?
+            .take(MANIFEST_LIMIT + 1)
+            .read_to_end(&mut json)
+            .ok()?;
+        if json.len() as u64 > MANIFEST_LIMIT {
+            return None;
+        }
+        let config: serde_json::Value = serde_json::from_slice(&json).ok()?;
+        Some(PathBuf::from(config["expo"]["icon"].as_str()?))
+    });
+    let candidates = [".covalos/icon.png", "favicon.png", "public/favicon.png"];
+    candidates
+        .into_iter()
+        .map(Path::new)
+        .take(1)
+        .chain(declared_icon.as_deref())
+        .chain(candidates.into_iter().skip(1).map(Path::new))
+        .find_map(|candidate| {
+            let path = local_file(candidate)?;
+            let file = File::open(path).ok()?;
+            if file.metadata().ok()?.len() > PNG_LIMIT {
+                return None;
+            }
+            let mut decoder = png::Decoder::new(BufReader::new(file));
+            decoder.set_transformations(png::Transformations::normalize_to_color8());
+            let mut png = decoder.read_info().ok()?;
+            let info = png.info();
+            if info.width.max(info.height) > 2048 {
+                return None;
+            }
+            let mut pixels = vec![0; png.output_buffer_size()?];
+            let info = png.next_frame(&mut pixels).ok()?;
+            let pixels = &pixels[..info.buffer_size()];
+            let rgba = match info.color_type {
+                png::ColorType::Rgba => pixels.to_vec(),
+                png::ColorType::Rgb => pixels
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .flat_map(|c| [c[0], c[1], c[2], 255])
+                    .collect(),
+                png::ColorType::GrayscaleAlpha => pixels
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .flat_map(|c| [c[0], c[0], c[0], c[1]])
+                    .collect(),
+                png::ColorType::Grayscale => pixels.iter().flat_map(|&c| [c, c, c, 255]).collect(),
+                png::ColorType::Indexed => return None,
+            };
+            let icon = image::RgbaImage::from_vec(info.width, info.height, rgba)?;
+            let side = icon.width().max(icon.height()) as f32;
+            let scale = (64.0 / side).min(1.0);
+            let width = (icon.width() as f32 * scale).round().max(1.0) as u32;
+            let height = (icon.height() as f32 * scale).round().max(1.0) as u32;
+            let icon = image::imageops::resize(
+                &icon,
+                width,
+                height,
+                image::imageops::FilterType::Triangle,
+            );
+            Some(egui::ColorImage::from_rgba_unmultiplied(
+                [width as usize, height as usize],
+                icon.as_raw(),
+            ))
+        })
+}
+
 /// Snap a square icon rect to whole physical pixels so small icons stay sharp.
 fn snap(ctx: &Context, rect: Rect) -> Rect {
     let ppp = ctx.pixels_per_point();
@@ -273,6 +375,23 @@ pub(super) fn file(ui: &egui::Ui, center: egui::Pos2, path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_expo_project_icon_loads_only_from_its_project() -> std::io::Result<()> {
+        let workspace = tempfile::tempdir()?;
+        let root = workspace.path().join("project");
+        std::fs::create_dir_all(&root)?;
+        std::fs::write(workspace.path().join("external.png"), bytes("document"))?;
+        let manifest = root.join("app.json");
+        std::fs::write(&manifest, r#"{"expo":{"icon":"../external.png"}}"#)?;
+        assert!(project_icon(&root).is_none());
+        std::fs::write(root.join("icon.png"), bytes("document"))?;
+        std::fs::write(&manifest, r#"{"expo":{"icon":"./icon.png"}}"#)?;
+        let image = project_icon(&root).expect("workspace icon");
+        assert_eq!(image.size[0], image.size[1]);
+        assert!(image.size[0] <= 64);
+        Ok(())
+    }
+
     #[test]
     fn every_mapped_icon_is_bundled_and_decodes_once() {
         let ctx = Context::default();

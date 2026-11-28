@@ -17,7 +17,7 @@ use eframe::egui::{
 };
 use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 
-use super::theme::colors;
+use super::theme::{CONTROL_RADIUS, active, colors};
 
 const SCROLLBACK: usize = 5_000;
 const FONT: f32 = 12.5;
@@ -340,6 +340,10 @@ impl Shell {
         }
     }
 
+    pub(super) fn input_id(&self) -> egui::Id {
+        egui::Id::new(("pty", self.id))
+    }
+
     /// Draws the screen into `rect` and forwards keyboard input while focused.
     pub(super) fn show(&mut self, ui: &mut Ui, rect: Rect, focus: bool) {
         let font = FontId::monospace(FONT);
@@ -349,7 +353,7 @@ impl Shell {
         let rows = (inner.height() / cell_h).floor().clamp(2.0, 300.0) as u16;
         self.resize(rows, cols);
 
-        let id = egui::Id::new(("pty", self.id));
+        let id = self.input_id();
         let response = ui.interact(rect, id, Sense::click());
         if response.clicked() || focus {
             response.request_focus();
@@ -376,16 +380,31 @@ impl Shell {
             }
         }
 
-        // A soft well instead of a boxed frame; only focus draws a faint edge.
         let painter = ui.painter_at(rect);
-        painter.rect_filled(rect, 12, colors().inset);
-        if focused {
-            painter.rect_stroke(
+        if active().uses_oled_layout() {
+            painter.rect(
                 rect,
-                12,
-                egui::Stroke::new(1.0_f32, colors().accent.gamma_multiply(0.35)),
+                CONTROL_RADIUS,
+                colors().inset,
+                egui::Stroke::new(
+                    1.0_f32,
+                    if focused {
+                        colors().control_border
+                    } else {
+                        colors().border
+                    },
+                ),
                 egui::StrokeKind::Inside,
             );
+        } else {
+            painter.rect_filled(rect, 4, colors().inset);
+            if focused {
+                painter.vline(
+                    rect.left() + 0.5,
+                    rect.y_range().shrink(8.0),
+                    egui::Stroke::new(1.0_f32, colors().control_border),
+                );
+            }
         }
         let Ok(mut parser) = self.parser.lock() else {
             return;

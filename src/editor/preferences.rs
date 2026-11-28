@@ -24,6 +24,7 @@ pub(super) struct Preferences {
     pub(super) brightness: f32,
     /// Shortcut that opens Library Studio, e.g. "Ctrl+Shift+L".
     pub(super) library_shortcut: String,
+    pub(super) window_bindings: super::windows::Bindings,
     /// Explorer zoom, independent from the editor font size and the interface scale.
     pub(super) explorer_zoom: f32,
     /// Whole-interface scale (egui zoom factor); separate from both panel zooms.
@@ -32,7 +33,6 @@ pub(super) struct Preferences {
     pub(super) discord: super::discord::DiscordPreferences,
     /// COVALOS cloud account options; tokens live in the OS credential store.
     pub(super) cloud: super::cloud_sync::CloudPreferences,
-    pub(super) guided: super::guided::GuidedPreferences,
     pub(super) language: super::i18n::Language,
     pub(super) identity: super::identity::IdentityPreferences,
     pub(super) font_size: f32,
@@ -42,6 +42,8 @@ pub(super) struct Preferences {
     pub(super) font_ligatures: bool,
     /// Wraps long lines at the editor width instead of scrolling horizontally.
     pub(super) word_wrap: bool,
+    pub(super) smooth_caret: bool,
+    pub(super) caret_blinking: super::caret::Blinking,
     /// Interactive code minimap along the right edge of the editor (hold Alt to peek when off).
     pub(super) minimap: bool,
     /// Dimmed inline completion after the caret, accepted with Tab.
@@ -94,12 +96,12 @@ impl Default for Preferences {
             motion: 1.0,
             brightness: 0.35,
             library_shortcut: "Ctrl+Shift+L".into(),
+            window_bindings: Default::default(),
             explorer_zoom: 1.0,
             ui_scale: 1.0,
             transitions: Transitions::Subtle,
             discord: super::discord::DiscordPreferences::default(),
             cloud: super::cloud_sync::CloudPreferences::default(),
-            guided: super::guided::GuidedPreferences::default(),
             language: super::i18n::Language::system(),
             identity: super::identity::IdentityPreferences::default(),
             font_size: 15.0,
@@ -107,6 +109,8 @@ impl Default for Preferences {
             hack_editor: false,
             font_ligatures: true,
             word_wrap: false,
+            smooth_caret: false,
+            caret_blinking: Default::default(),
             minimap: false,
             inline_suggestions: true,
             compact: false,

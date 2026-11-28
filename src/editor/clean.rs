@@ -31,7 +31,17 @@ pub(super) struct Clean {
 pub(super) struct Floating {
     pub(super) path: PathBuf,
     cascade: usize,
-    rect: Option<Rect>,
+    pub(super) placement: super::windows::Placement,
+}
+
+impl Floating {
+    fn id(&self) -> Id {
+        Id::new(("floating-editor", &self.path))
+    }
+
+    pub(super) fn input_id(&self) -> Id {
+        self.id().with("text")
+    }
 }
 
 impl Clean {
@@ -59,7 +69,7 @@ impl Editor {
         self.clean.floating.push(Floating {
             path: path.clone(),
             cascade,
-            rect: None,
+            placement: Default::default(),
         });
         self.clean.raise = Some(path);
         if self.active == Some(index) {
@@ -74,7 +84,7 @@ impl Editor {
     pub(super) fn dock(&mut self, path: &Path, now: f64) {
         if let Some(position) = self.clean.floating.iter().position(|f| f.path == path) {
             let floating = self.clean.floating.remove(position);
-            if let Some(rect) = floating.rect {
+            if let Some(rect) = floating.placement.rect {
                 self.clean.docking.push((rect, now));
             }
         }
@@ -123,24 +133,22 @@ impl Editor {
             self.clean.focus = false;
         }
         self.dock_ghosts(ctx, now);
-        let bounds = ctx
-            .content_rect()
-            .shrink2(egui::vec2(8.0, 0.0))
-            .with_min_y(ctx.content_rect().top() + CHROME_HEIGHT + 4.0)
-            .with_max_y(ctx.content_rect().bottom() - STATUS_HEIGHT - 4.0);
+        let bounds = super::windows::bounds(ctx);
         let mut focused = None;
         let mut dock = None;
         let mut close = None;
         let raise = self.clean.raise.take();
         let mono = TextStyle::Monospace.resolve(&ctx.style());
         let compact = self.preferences.compact;
+        let caret_options = super::caret::Options::from_preferences(&self.preferences);
         let root = self.root.clone();
         for floating in &mut self.clean.floating {
             let Some(index) = self.documents.iter().position(|d| d.path == floating.path) else {
                 continue;
             };
             let doc = &mut self.documents[index];
-            let id = Id::new(("floating-editor", &floating.path));
+            let id = floating.id();
+            let editor_id = floating.input_id();
             let size = egui::vec2(
                 (bounds.width() * 0.46).clamp(360.0, 760.0),
                 (bounds.height() * 0.62).clamp(240.0, 620.0),
@@ -176,7 +184,7 @@ impl Editor {
                         })
                         .inner_margin(Margin::ZERO),
                 );
-            let response = window.show(ctx, |ui| {
+            let response = floating.placement.apply(window).show(ctx, |ui| {
                 let header = header(ui, doc, root.as_deref());
                 if header.dock {
                     dock = Some(floating.path.clone());
@@ -187,8 +195,7 @@ impl Editor {
                 if header.focus {
                     self.clean.focus = !self.clean.focus;
                 }
-                let editor_id = id.with("text");
-                let has_focus = code_surface(ui, doc, editor_id, &mono, compact);
+                let has_focus = code_surface(ui, doc, editor_id, &mono, compact, caret_options);
                 if raise.as_deref() == Some(floating.path.as_path()) {
                     ui.memory_mut(|m| m.request_focus(editor_id));
                 }
@@ -197,9 +204,11 @@ impl Editor {
                 }
             });
             if let Some(response) = response {
-                floating.rect = Some(response.response.rect);
+                floating.placement.rect = Some(response.response.rect);
+                super::windows::focus_from_click(ctx, &response.response, editor_id);
                 if raise.as_deref() == Some(floating.path.as_path()) {
                     ctx.move_to_top(response.response.layer_id);
+                    ctx.request_repaint();
                 }
             }
         }
@@ -364,6 +373,7 @@ fn code_surface(
     id: Id,
     mono: &egui::FontId,
     compact: bool,
+    caret_options: super::caret::Options,
 ) -> bool {
     let language = doc
         .path
@@ -406,18 +416,21 @@ fn code_surface(
                 };
                 let band = ui.painter().add(egui::Shape::Noop);
                 let edited = super::editing::keys(ui, id, &mut doc.text, &language);
-                let output = TextEdit::multiline(&mut doc.text)
-                    .id(id)
-                    .code_editor()
-                    .frame(false)
-                    .margin(Margin::symmetric(8, 10))
-                    .desired_rows(12)
-                    .desired_width(ui.available_width())
-                    .layouter(&mut layouter)
-                    .show(ui);
+                let output = caret_options.show(
+                    ui,
+                    TextEdit::multiline(&mut doc.text)
+                        .id(id)
+                        .code_editor()
+                        .frame(false)
+                        .margin(Margin::symmetric(8, 10))
+                        .desired_rows(12)
+                        .desired_width(ui.available_width())
+                        .layouter(&mut layouter),
+                );
                 if edited || output.response.changed() {
                     doc.update_dirty();
                 }
+                caret_options.paint(ui, &output, edited || output.response.changed());
                 has_focus = output.response.has_focus();
                 let rows = &output.galley.rows;
                 let origin = output.galley_pos;
@@ -500,7 +513,7 @@ mod tests {
                 |ctx| editor.render(ctx),
             );
         }
-        assert!(editor.clean.floating[0].rect.is_some());
+        assert!(editor.clean.floating[0].placement.rect.is_some());
         assert!(editor.documents[1].dirty);
         // Opening the floating file again raises it instead of re-docking.
         let path = editor.documents[1].path.clone();

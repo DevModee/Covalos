@@ -1066,7 +1066,6 @@ fn capture_precision_interactions() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 #[ignore = "opens a native window and writes the website and README captures"]
 fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
-    use super::guided::{GuidedPlan, GuidedStep, StepAction};
     use crate::agent_gate::GateRequest;
     use crate::agents_runtime::{ClaudeModes, NewSession};
     use covalos_agents::permission::{Action, Preset};
@@ -1075,7 +1074,6 @@ fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
 
     const SHOTS: &[&str] = &[
         "editor-nocturne",
-        "guided-learn",
         "command-search",
         "home-nocturne",
         // Last: its agents stay alive and would show up in the other captures.
@@ -1099,7 +1097,6 @@ fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
         fn enter(&mut self, ctx: &egui::Context) {
             self.editor.palette = None;
             self.editor.companion.open = false;
-            self.editor.guided.open = false;
             self.editor.sidebar = Sidebar::Files;
             self.editor.sidebar_open = true;
             match SHOTS[self.stage] {
@@ -1162,13 +1159,6 @@ fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
                     self.editor.hub.agents.luma.review_order();
                     self.editor.companion.open = true;
                     ctx.data_mut(|d| d.insert_temp(egui::Id::new("luma-notch-tab"), 1u8));
-                }
-                "guided-learn" => {
-                    let root = self.root.clone();
-                    self.editor.preferences.guided.xp = 140;
-                    self.editor.preferences.guided.streak = 6;
-                    self.editor.guided.load_plan(lesson(), Some(&root));
-                    self.editor.open_file(root.join("src/ledger.rs"));
                 }
                 "command-search" => {
                     self.editor.open_palette(ctx);
@@ -1252,72 +1242,6 @@ fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
-    fn step(
-        path: &str,
-        action: StepAction,
-        requires: &[&str],
-        why: &str,
-        detail: &str,
-        lines: &[(&str, &str)],
-        calls: &[&str],
-    ) -> GuidedStep {
-        GuidedStep {
-            path: path.into(),
-            action,
-            lines: lines.iter().map(|(line, _)| (*line).into()).collect(),
-            requires: requires.iter().map(|r| (*r).into()).collect(),
-            why: Some(why.into()),
-            detail: Some(detail.into()),
-            notes: lines.iter().map(|(_, note)| (*note).into()).collect(),
-            calls: calls.iter().map(|c| (*c).into()).collect(),
-        }
-    }
-    fn lesson() -> GuidedPlan {
-        GuidedPlan {
-            title: "Monthly totals for a small ledger".into(),
-            steps: vec![
-                step(
-                    "src/models.rs",
-                    StepAction::CreateFile,
-                    &[],
-                    "The ledger needs a shape for each entry before anything can add them up.",
-                    "An enum lists the kinds of movement; a struct groups the fields every entry has.",
-                    MODELS,
-                    &[],
-                ),
-                step(
-                    "src/ledger.rs",
-                    StepAction::CreateFile,
-                    &["src/models.rs"],
-                    "Totals live in their own module so main.rs only asks for them.",
-                    "summarize walks every entry once, turns its kind into a sign and adds the signed amount to its account.",
-                    LEDGER,
-                    &[
-                        "summarize → HashMap::new() (creates the totals map)",
-                        "summarize → entry() / or_insert() (finds or starts an account's total)",
-                    ],
-                ),
-                step(
-                    "src/main.rs",
-                    StepAction::WriteBlock,
-                    &["src/ledger.rs"],
-                    "main builds a few entries and prints what summarize returns.",
-                    "The entry point only wires the pieces together.",
-                    &[
-                        (
-                            "mod ledger;",
-                            "Declares the ledger module from src/ledger.rs.",
-                        ),
-                        (
-                            "mod models;",
-                            "Declares the models module from src/models.rs.",
-                        ),
-                    ],
-                    &[],
-                ),
-            ],
-        }
-    }
     const MODELS: &[(&str, &str)] = &[
         (
             "#[derive(Debug, Clone, Copy)]",
@@ -1461,8 +1385,7 @@ mod tests {
             .collect::<String>()
     };
     std::fs::write(root.join("src/models.rs"), join(MODELS))?;
-    // The ledger step is half typed, so Guided Mode resumes on the loop.
-    std::fs::write(root.join("src/ledger.rs"), join(&LEDGER[..6]))?;
+    std::fs::write(root.join("src/ledger.rs"), join(LEDGER))?;
     std::fs::write(root.join("src/main.rs"), SAMPLE)?;
     std::fs::write(
         root.join("src/report.rs"),
@@ -1518,5 +1441,165 @@ mod tests {
     if let Some(path) = site_root {
         std::fs::remove_dir_all(path)?;
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "opens a native window and writes a consistent screenshot for each theme"]
+fn capture_theme_review() -> Result<(), Box<dyn std::error::Error>> {
+    use eframe::egui::{Event, UserData, ViewportBuilder, ViewportCommand};
+    use theme::Theme;
+    use winit::platform::windows::EventLoopBuilderExtWindows;
+
+    #[derive(Clone, Copy)]
+    enum View {
+        Editor,
+        Home,
+        Settings,
+    }
+
+    struct ThemeReview {
+        editor: Editor,
+        shots: std::vec::IntoIter<(Theme, View)>,
+        current: (Theme, View),
+        frames: u32,
+        deadline: Instant,
+        output: PathBuf,
+    }
+
+    impl ThemeReview {
+        fn select(&mut self, ctx: &egui::Context, theme: Theme, view: View) {
+            self.editor.preferences.theme = theme;
+            theme::install(ctx, self.editor.preferences.font_size, false, theme);
+            self.editor.active = match view {
+                View::Home => None,
+                _ => Some(0),
+            };
+            self.editor.settings_open = matches!(view, View::Settings);
+            self.editor.preferences.tools_open = matches!(view, View::Editor);
+            self.current = (theme, view);
+            self.frames = 0;
+        }
+    }
+
+    impl eframe::App for ThemeReview {
+        fn raw_input_hook(&mut self, _: &egui::Context, input: &mut egui::RawInput) {
+            input.focused = true;
+            input
+                .events
+                .retain(|event| matches!(event, Event::Screenshot { .. }));
+        }
+
+        fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+            assert!(Instant::now() < self.deadline, "theme screenshot timed out");
+            let screenshot = ctx.input(|input| {
+                input.events.iter().find_map(|event| match event {
+                    Event::Screenshot {
+                        image, user_data, ..
+                    } if user_data.data.is_none() => Some(image.clone()),
+                    _ => None,
+                })
+            });
+            if let Some(image) = screenshot {
+                let (theme, view) = self.current;
+                let name = theme
+                    .name()
+                    .trim_start_matches("Covalos ")
+                    .to_ascii_lowercase()
+                    .replace(' ', "-");
+                let view = match view {
+                    View::Editor => "editor",
+                    View::Home => "home",
+                    View::Settings => "settings",
+                };
+                let bytes: Vec<u8> = image
+                    .pixels
+                    .iter()
+                    .flat_map(|pixel| pixel.to_array())
+                    .collect();
+                image::save_buffer(
+                    self.output.join(format!("{name}-{view}.png")),
+                    &bytes,
+                    image.size[0] as u32,
+                    image.size[1] as u32,
+                    image::ColorType::Rgba8,
+                )
+                .expect("write theme screenshot");
+                let Some((theme, view)) = self.shots.next() else {
+                    self.editor.force_close = true;
+                    ctx.send_viewport_cmd(ViewportCommand::Close);
+                    return;
+                };
+                self.select(ctx, theme, view);
+            }
+            self.editor.render(ctx);
+            self.frames += 1;
+            if self.frames == 10 {
+                ctx.send_viewport_cmd(ViewportCommand::Screenshot(UserData::default()));
+            }
+            ctx.request_repaint_after(Duration::from_millis(24));
+        }
+    }
+
+    let output = std::env::var_os("COVALOS_THEME_REVIEW_DIR")
+        .map(PathBuf::from)
+        .ok_or("set COVALOS_THEME_REVIEW_DIR")?;
+    std::fs::create_dir_all(&output)?;
+    let fixture = tempfile::tempdir()?;
+    let config = fixture.path().join("config");
+    let root = fixture.path().join("orbit-ledger");
+    std::fs::create_dir_all(&config)?;
+    std::fs::create_dir_all(root.join("src"))?;
+    // SAFETY: the ignored capture is run on its own before it spawns any workers.
+    unsafe { std::env::set_var("COVALOS_CONFIG_DIR", &config) };
+    std::fs::write(root.join("src/main.rs"), SAMPLE)?;
+    std::fs::write(root.join("src/ledger.rs"), "pub fn summarize() {}\n")?;
+    std::fs::write(
+        root.join("Cargo.toml"),
+        "[package]\nname = \"orbit-ledger\"\n",
+    )?;
+
+    let options = eframe::NativeOptions {
+        viewport: ViewportBuilder::default()
+            .with_inner_size([1366.0, 768.0])
+            .with_decorations(false),
+        event_loop_builder: Some(Box::new(|builder| {
+            builder.with_any_thread(true);
+        })),
+        ..Default::default()
+    };
+    let mut shots = Theme::ALL.map(|theme| (theme, View::Editor)).to_vec();
+    shots.extend([
+        (Theme::Obsidian, View::Home),
+        (Theme::Light, View::Settings),
+        (Theme::Daylight, View::Settings),
+        (Theme::HighContrast, View::Settings),
+    ]);
+    let mut shots = shots.into_iter();
+    let first = shots.next().unwrap();
+    eframe::run_native(
+        "Covalos Theme Review",
+        options,
+        Box::new(move |cc| {
+            let mut prefs = Preferences::default();
+            prefs.reduce_motion = true;
+            prefs.theme = first.0;
+            prefs.language = i18n::Language::Spanish;
+            let mut editor = Editor::new(&cc.egui_ctx, Some(root.clone()), prefs);
+            editor.open_file(root.join("src/main.rs"));
+            editor.open_file(root.join("src/ledger.rs"));
+            editor.activate(0);
+            let mut review = ThemeReview {
+                editor,
+                shots,
+                current: first,
+                frames: 0,
+                deadline: Instant::now() + Duration::from_secs(60),
+                output,
+            };
+            review.select(&cc.egui_ctx, first.0, first.1);
+            Ok(Box::new(review))
+        }),
+    )?;
     Ok(())
 }

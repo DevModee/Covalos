@@ -34,7 +34,7 @@ packages="$(cargo metadata --locked --format-version 1 --filter-platform "$targe
 notices="$out/THIRD_PARTY_NOTICES.txt"
 {
   echo "COVALOS - Third-party notices"
-  echo "Fonts: Geist and IBM Plex Mono (SIL OFL). UI: Lucide (ISC). File icons: Material Icon Theme and vscode-icons (MIT)."
+  echo "Fonts: Geist, Source Sans 3 and IBM Plex Mono (SIL OFL). UI: Lucide (ISC). File icons: Material Icon Theme and vscode-icons (MIT)."
   echo "Provider marks identify their respective integrations and remain the property of their owners."
   echo "The license texts in licenses/ apply to the named third-party components. They do not grant a license to COVALOS itself."
 } > "$notices"
@@ -49,7 +49,7 @@ while IFS=$'\t' read -r name version license repository dir; do
   done
 done <<< "$packages"
 
-for asset in assets/fonts/Geist-OFL.txt assets/fonts/IBMPlexMono-OFL.txt \
+for asset in assets/fonts/Geist-OFL.txt assets/fonts/IBMPlexMono-OFL.txt assets/fonts/SourceSans3-OFL.txt \
   assets/icons/ui/LICENSE assets/icons/material/LICENSE assets/icons/vscode/LICENSE \
   assets/brands/PROVENANCE.md; do
   if [ -f "$repo/$asset" ]; then

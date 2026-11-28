@@ -134,8 +134,6 @@ impl Editor {
     fn close_top_overlay(&mut self) {
         if self.about_open {
             self.about_open = false;
-        } else if self.guided.open {
-            self.guided.open = false;
         } else if !self.hub.agents.chat.detached.is_empty() {
             self.hub.agents.chat.detached.pop();
             self.remember_chat_layout();

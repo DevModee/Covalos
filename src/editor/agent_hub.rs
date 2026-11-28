@@ -326,9 +326,24 @@ fn provider_status(runtime: &Runtime, account: &Account) -> (egui::Color32, &'st
             tr("Gemini CLI personal sign-in moved to Antigravity.").into(),
         ),
         Some(Connection::Unknown(reason)) => {
-            (colors().warning, "Status unknown", tr(reason).to_owned())
+            let status = if runtime.last_verified_plan(&account.id).is_some() {
+                "Last verified session"
+            } else {
+                "Status unknown"
+            };
+            (colors().warning, status, tr(reason).to_owned())
         }
-        Some(Connection::Checking) | None => (colors().muted, "Checking.", String::new()),
+        Some(Connection::Checking) | None => match runtime.last_verified_plan(&account.id) {
+            Some(plan) => (
+                colors().secondary,
+                "Last verified session",
+                plan.map_or_else(
+                    || tr("Refreshing in the background.").into(),
+                    |plan| format!("{plan} · {}", tr("Refreshing in the background.")),
+                ),
+            ),
+            None => (colors().muted, "Checking.", String::new()),
+        },
         Some(Connection::Key(_)) => (colors().muted, "Status unknown", String::new()),
     }
 }
@@ -478,255 +493,259 @@ fn provider_detail(
             }
         )
     });
-    card(ui, |ui| {
-        ui.horizontal(|ui| {
-            super::agent_chat::provider_mark(ui, &account.provider, 20.0);
-            ui.label(heading(&account.label));
-        });
-        ui.add_space(UNIT);
-        ui.horizontal(|ui| {
-            let waiting = login_active && !needs_attention;
-            status_dot(ui, if waiting { colors().accent } else { color });
-            let shown = if waiting {
-                if checking || verifying_acp {
-                    "Verifying sign-in"
-                } else {
-                    "Signing in"
-                }
-            } else {
-                status
-            };
-            ui.label(RichText::new(tr(shown)).strong());
-        });
-        if (!login_active || needs_attention) && !detail.is_empty() {
-            ui.label(secondary(detail));
-        }
-        ui.add_space(UNIT * 2.0);
-        ui.label(label("Display name"));
-        let name_id = ui.make_persistent_id(("provider-name", &account.id));
-        let mut name = ui
-            .ctx()
-            .data(|data| data.get_temp::<String>(name_id))
-            .unwrap_or_else(|| account.label.clone());
-        let edit = ui.add(
-            TextEdit::singleline(&mut name)
-                .id(name_id)
-                .char_limit(64)
-                .desired_width(260.0),
-        );
-        if edit.lost_focus() {
-            if !name.trim().is_empty() && name.trim() != account.label {
-                let mut updated = runtime
-                    .profiles
-                    .get(&account.id)
-                    .cloned()
-                    .unwrap_or_else(|_| account.clone());
-                updated.label = name.trim().into();
-                if let Err(error) = runtime.update_account(updated) {
-                    runtime.notice = Some((false, error));
-                }
-            }
-            ui.ctx().data_mut(|data| data.remove::<String>(name_id));
-        } else if edit.changed() {
-            ui.ctx().data_mut(|data| data.insert_temp(name_id, name));
-        }
-        ui.add_space(UNIT * 2.0);
-        ui.label(label("Account storage"));
-        let antigravity = account.provider == ProviderKind::Antigravity;
-        ui.label(secondary(if antigravity {
-            "Shared Google sign-in"
-        } else if account.method == ConnectionMethod::SystemCli {
-            "Use PC login"
-        } else {
-            "Isolated sign-in"
-        }));
-        if let Ok(spec) = runtime.registry.get(&account.provider)
-            && let Some(var) = &spec.config_dir_var
-        {
-            ui.label(muted(var));
-            let path = if account.method != ConnectionMethod::SystemCli {
-                runtime
-                    .profiles
-                    .isolated_dir(&account.id)
-                    .display()
-                    .to_string()
-            } else {
-                match account.provider {
-                    ProviderKind::ClaudeCode => "~/.claude",
-                    ProviderKind::Codex => "~/.codex",
-                    ProviderKind::Gemini | ProviderKind::Antigravity => "~/.gemini",
-                    _ => "~/.config",
-                }
-                .to_owned()
-            };
-            ui.label(
-                RichText::new(path)
-                    .monospace()
-                    .small()
-                    .color(colors().secondary),
-            );
-        }
-        ui.add_space(UNIT * 2.0);
-        ui.label(label("Runtime"));
-        if let Some(install) = runtime.installing.get(&account.provider) {
-            let progress = install
-                .progress
-                .lock()
-                .map(|progress| progress.clone())
-                .unwrap_or_default();
-            ui.horizontal_wrapped(|ui| {
-                busy_indicator(ui);
-                let label = match progress {
-                    Progress::Preparing => tr("Preparing installation").to_owned(),
-                    Progress::Downloading(0) => tr("Downloading runtime").to_owned(),
-                    Progress::Downloading(bytes) => trf(
-                        "Downloaded {size} MiB",
-                        &[("size", format!("{:.1}", bytes as f64 / 1_048_576.0))],
-                    ),
-                    Progress::Installing => tr("Installing runtime").to_owned(),
-                    Progress::Cancelling => tr("Cancelling installation").to_owned(),
-                };
-                ui.label(secondary(label));
-                if ui
-                    .add_enabled(
-                        !matches!(progress, Progress::Cancelling),
-                        egui::Button::new(tr("Cancel installation")),
-                    )
-                    .clicked()
-                {
-                    install.cancel();
-                }
-            });
-        } else if let Some(program) = runtime.program(&account.provider) {
-            ui.label(
-                RichText::new(program.display().to_string())
-                    .monospace()
-                    .small()
-                    .color(colors().muted),
-            );
-        } else if ui.add(primary("Install runtime")).clicked()
-            && let Err(error) = runtime.install_provider(account.provider.clone())
-        {
-            runtime.notice = Some((false, error));
-        }
-        ui.add_space(UNIT * 2.0);
-        ui.horizontal_wrapped(|ui| {
-            if migration {
-                let setup = ui.add(primary("Set up Antigravity"));
-                #[cfg(test)]
-                super::motion::record(ui, "Set up Antigravity", setup.rect);
-                if setup.clicked() {
-                    setup_antigravity(runtime, selection);
-                }
-            } else if !login_active
-                && ui
-                    .add_enabled(
-                        account.enabled
-                            && (!matches!(
-                                account.provider,
-                                ProviderKind::Gemini | ProviderKind::Antigravity
-                            ) || !checking)
-                            && runtime.program(&account.provider).is_some()
-                            && current_login.is_none(),
-                        primary("Sign in"),
-                    )
-                    .clicked()
-            {
-                match start_login(runtime, account, ui.ctx()) {
-                    Ok(login) => *current_login = Some(login),
-                    Err(error) => runtime.notice = Some((false, error)),
-                }
-            }
-            if (!login_active || needs_attention)
-                && ui
-                    .add_enabled(
-                        account.enabled && !checking,
-                        egui::Button::new(tr("Check sign-in")),
-                    )
-                    .clicked()
-            {
-                runtime.refresh_connection(&account.id);
-            }
-            if ui.small_button(tr("Remove")).clicked() {
-                if login_active {
-                    *current_login = None;
-                }
-                if let Err(error) = runtime.remove_account(&account.id) {
-                    runtime.notice = Some((false, error));
-                }
-            }
-        });
-        if current_login
-            .as_ref()
-            .is_some_and(|login| login.id == account.id)
-        {
-            ui.add_space(UNIT * 2.0);
+    Frame::new()
+        .inner_margin(Margin::symmetric(12, 8))
+        .show(ui, |ui| {
+            ui.set_max_width(620.0);
+            ui.spacing_mut().item_spacing.y = 5.0;
             ui.horizontal(|ui| {
-                ui.label(label("Provider sign-in"));
-                if ui.small_button(tr("Cancel")).clicked() {
-                    *current_login = None;
+                super::agent_chat::provider_mark(ui, &account.provider, 20.0);
+                ui.label(heading(&account.label));
+            });
+            ui.add_space(UNIT);
+            ui.horizontal(|ui| {
+                let waiting = login_active && !needs_attention;
+                status_dot(ui, if waiting { colors().accent } else { color });
+                let shown = if waiting {
+                    if checking || verifying_acp {
+                        "Verifying sign-in"
+                    } else {
+                        "Signing in"
+                    }
+                } else {
+                    status
+                };
+                ui.label(RichText::new(tr(shown)).strong());
+            });
+            if (!login_active || needs_attention) && !detail.is_empty() {
+                ui.label(secondary(detail));
+            }
+            ui.add_space(UNIT * 2.0);
+            ui.label(label("Display name"));
+            let name_id = ui.make_persistent_id(("provider-name", &account.id));
+            let mut name = ui
+                .ctx()
+                .data(|data| data.get_temp::<String>(name_id))
+                .unwrap_or_else(|| account.label.clone());
+            let edit = ui.add(
+                TextEdit::singleline(&mut name)
+                    .id(name_id)
+                    .char_limit(64)
+                    .desired_width(260.0),
+            );
+            if edit.lost_focus() {
+                if !name.trim().is_empty() && name.trim() != account.label {
+                    let mut updated = runtime
+                        .profiles
+                        .get(&account.id)
+                        .cloned()
+                        .unwrap_or_else(|_| account.clone());
+                    updated.label = name.trim().into();
+                    if let Err(error) = runtime.update_account(updated) {
+                        runtime.notice = Some((false, error));
+                    }
+                }
+                ui.ctx().data_mut(|data| data.remove::<String>(name_id));
+            } else if edit.changed() {
+                ui.ctx().data_mut(|data| data.insert_temp(name_id, name));
+            }
+            ui.add_space(UNIT * 2.0);
+            ui.label(label("Account storage"));
+            let antigravity = account.provider == ProviderKind::Antigravity;
+            ui.label(secondary(if antigravity {
+                "Shared Google sign-in"
+            } else if account.method == ConnectionMethod::SystemCli {
+                "Use PC login"
+            } else {
+                "Isolated sign-in"
+            }));
+            if let Ok(spec) = runtime.registry.get(&account.provider)
+                && let Some(var) = &spec.config_dir_var
+            {
+                let path = if account.method != ConnectionMethod::SystemCli {
+                    runtime
+                        .profiles
+                        .isolated_dir(&account.id)
+                        .display()
+                        .to_string()
+                } else {
+                    match account.provider {
+                        ProviderKind::ClaudeCode => "~/.claude",
+                        ProviderKind::Codex => "~/.codex",
+                        ProviderKind::Gemini | ProviderKind::Antigravity => "~/.gemini",
+                        _ => "~/.config",
+                    }
+                    .to_owned()
+                };
+                ui.label(
+                    RichText::new(path)
+                        .monospace()
+                        .small()
+                        .color(colors().secondary),
+                )
+                .on_hover_text(var);
+            }
+            ui.add_space(UNIT * 2.0);
+            ui.label(label("Runtime"));
+            if let Some(install) = runtime.installing.get(&account.provider) {
+                let progress = install
+                    .progress
+                    .lock()
+                    .map(|progress| progress.clone())
+                    .unwrap_or_default();
+                ui.horizontal_wrapped(|ui| {
+                    busy_indicator(ui);
+                    let label = match progress {
+                        Progress::Preparing => tr("Preparing installation").to_owned(),
+                        Progress::Downloading(0) => tr("Downloading runtime").to_owned(),
+                        Progress::Downloading(bytes) => trf(
+                            "Downloaded {size} MiB",
+                            &[("size", format!("{:.1}", bytes as f64 / 1_048_576.0))],
+                        ),
+                        Progress::Installing => tr("Installing runtime").to_owned(),
+                        Progress::Cancelling => tr("Cancelling installation").to_owned(),
+                    };
+                    ui.label(secondary(label));
+                    if ui
+                        .add_enabled(
+                            !matches!(progress, Progress::Cancelling),
+                            egui::Button::new(tr("Cancel installation")),
+                        )
+                        .clicked()
+                    {
+                        install.cancel();
+                    }
+                });
+            } else if let Some(program) = runtime.program(&account.provider) {
+                ui.label(
+                    RichText::new(program.display().to_string())
+                        .monospace()
+                        .small()
+                        .color(colors().muted),
+                );
+            } else if ui.add(primary("Install runtime")).clicked()
+                && let Err(error) = runtime.install_provider(account.provider.clone())
+            {
+                runtime.notice = Some((false, error));
+            }
+            ui.add_space(UNIT * 2.0);
+            ui.horizontal_wrapped(|ui| {
+                if migration {
+                    let setup = ui.add(primary("Set up Antigravity"));
+                    #[cfg(test)]
+                    super::motion::record(ui, "Set up Antigravity", setup.rect);
+                    if setup.clicked() {
+                        setup_antigravity(runtime, selection);
+                    }
+                } else if !login_active
+                    && ui
+                        .add_enabled(
+                            account.enabled
+                                && (!matches!(
+                                    account.provider,
+                                    ProviderKind::Gemini | ProviderKind::Antigravity
+                                ) || !checking)
+                                && runtime.program(&account.provider).is_some()
+                                && current_login.is_none(),
+                            primary("Sign in"),
+                        )
+                        .clicked()
+                {
+                    match start_login(runtime, account, ui.ctx()) {
+                        Ok(login) => *current_login = Some(login),
+                        Err(error) => runtime.notice = Some((false, error)),
+                    }
+                }
+                if (!login_active || needs_attention)
+                    && ui
+                        .add_enabled(
+                            account.enabled && !checking,
+                            egui::Button::new(tr("Check sign-in")),
+                        )
+                        .clicked()
+                {
                     runtime.refresh_connection(&account.id);
                 }
-            });
-            if let Some(login) = current_login.as_mut() {
-                let links = match &mut login.process {
-                    LoginProcess::Terminal { shell, command, .. } => {
-                        ui.label(RichText::new(command.as_str()).monospace().small());
-                        let (rect, _) = ui.allocate_exact_size(
-                            egui::vec2(ui.available_width(), 158.0),
-                            egui::Sense::hover(),
-                        );
-                        shell.show(ui, rect, std::mem::take(&mut login.focus));
-                        shell.urls()
+                if ui.small_button(tr("Remove")).clicked() {
+                    if login_active {
+                        *current_login = None;
                     }
-                    LoginProcess::Acp {
-                        links, verifying, ..
-                    } => {
-                        Frame::new()
-                            .fill(colors().inset)
-                            .inner_margin(Margin::same(12))
-                            .corner_radius(CONTROL_RADIUS)
-                            .show(ui, |ui| {
-                                ui.label(
-                                    RichText::new("ACP / authenticate / oauth-personal")
+                    if let Err(error) = runtime.remove_account(&account.id) {
+                        runtime.notice = Some((false, error));
+                    }
+                }
+            });
+            if current_login
+                .as_ref()
+                .is_some_and(|login| login.id == account.id)
+            {
+                ui.add_space(UNIT * 2.0);
+                ui.horizontal(|ui| {
+                    ui.label(label("Provider sign-in"));
+                    if ui.small_button(tr("Cancel")).clicked() {
+                        *current_login = None;
+                        runtime.refresh_connection(&account.id);
+                    }
+                });
+                if let Some(login) = current_login.as_mut() {
+                    let links = match &mut login.process {
+                        LoginProcess::Terminal { shell, command, .. } => {
+                            ui.label(RichText::new(command.as_str()).monospace().small());
+                            let (rect, _) = ui.allocate_exact_size(
+                                egui::vec2(ui.available_width(), 158.0),
+                                egui::Sense::hover(),
+                            );
+                            shell.show(ui, rect, std::mem::take(&mut login.focus));
+                            shell.urls()
+                        }
+                        LoginProcess::Acp {
+                            links, verifying, ..
+                        } => {
+                            Frame::new()
+                                .fill(colors().inset)
+                                .inner_margin(Margin::same(12))
+                                .corner_radius(CONTROL_RADIUS)
+                                .show(ui, |ui| {
+                                    ui.label(
+                                        RichText::new("ACP / authenticate / oauth-personal")
+                                            .monospace()
+                                            .small(),
+                                    );
+                                    ui.label(
+                                        RichText::new(tr(if *verifying {
+                                            "Checking Antigravity access and models."
+                                        } else if links.is_empty() {
+                                            "Starting Antigravity sign-in."
+                                        } else {
+                                            "Waiting for Google sign-in."
+                                        }))
                                         .monospace()
                                         .small(),
-                                );
-                                ui.label(
-                                    RichText::new(tr(if *verifying {
-                                        "Checking Antigravity access and models."
-                                    } else if links.is_empty() {
-                                        "Starting Antigravity sign-in."
-                                    } else {
-                                        "Waiting for Google sign-in."
-                                    }))
-                                    .monospace()
-                                    .small(),
-                                );
-                            });
-                        if login.focus
-                            && let Some(url) = links.first()
-                        {
-                            ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-                            login.focus = false;
+                                    );
+                                });
+                            if login.focus
+                                && let Some(url) = links.first()
+                            {
+                                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                                login.focus = false;
+                            }
+                            links.clone()
                         }
-                        links.clone()
+                    };
+                    for url in links.iter().rev().take(1) {
+                        ui.horizontal(|ui| {
+                            ui.hyperlink_to(tr("Open sign-in link"), url);
+                            if icon_button(ui, Icon::Copy, "Copy sign-in link", false).clicked() {
+                                ui.ctx().copy_text(url.clone());
+                            }
+                        });
                     }
-                };
-                for url in links.iter().rev().take(1) {
-                    ui.horizontal(|ui| {
-                        ui.hyperlink_to(tr("Open sign-in link"), url);
-                        if icon_button(ui, Icon::Copy, "Copy sign-in link", false).clicked() {
-                            ui.ctx().copy_text(url.clone());
-                        }
-                    });
                 }
             }
-        }
-        if let Some(warning) = runtime.catalog_warning(&account.id) {
-            ui.label(secondary(tr(warning)));
-        }
-    });
+            if let Some(warning) = runtime.catalog_warning(&account.id) {
+                ui.label(secondary(tr(warning)));
+            }
+        });
 }
 
 /// Providers offered when adding an account. Gemini CLI is left out: Google moved it to
@@ -775,25 +794,29 @@ mod ink {
 }
 
 fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    Frame::new()
-        .fill(ink::panel())
-        .stroke(egui::Stroke::new(
-            1.0_f32,
-            super::motion::blend(colors().border, colors().control_border, 0.35),
-        ))
-        .inner_margin(Margin::same(18))
-        .corner_radius(12)
-        .shadow(egui::epaint::Shadow {
-            offset: [0, 6],
-            blur: 18,
-            spread: 0,
-            color: egui::Color32::from_black_alpha(70),
-        })
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 8.0;
-            add(ui);
-        });
+    let frame = if super::theme::active().uses_oled_layout() {
+        Frame::new()
+            .fill(ink::panel())
+            .stroke(egui::Stroke::new(
+                1.0_f32,
+                super::motion::blend(colors().border, colors().control_border, 0.35),
+            ))
+            .inner_margin(Margin::same(18))
+            .corner_radius(12)
+            .shadow(egui::epaint::Shadow {
+                offset: [0, 6],
+                blur: 18,
+                spread: 0,
+                color: egui::Color32::from_black_alpha(70),
+            })
+    } else {
+        Frame::new().inner_margin(Margin::symmetric(8, 10))
+    };
+    frame.show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 8.0;
+        add(ui);
+    });
     ui.add_space(14.0);
 }
 
@@ -808,7 +831,7 @@ fn small(text: impl Into<String>) -> RichText {
 /// Reading text for content people actually read.
 fn read(text: impl Into<String>) -> RichText {
     RichText::new(text.into())
-        .size(READ)
+        .font(reading_font(READ))
         .line_height(Some(READ_LINE))
         .color(ink::primary())
 }
@@ -816,23 +839,22 @@ fn read(text: impl Into<String>) -> RichText {
 /// Supporting sentence under a heading.
 fn support(text: impl Into<String>) -> RichText {
     RichText::new(text.into())
-        .size(BODY + 0.5)
+        .font(reading_font(BODY + 0.5))
         .line_height(Some(19.0))
         .color(ink::secondary())
 }
 
 /// Uppercase section label.
 fn label(text: &str) -> RichText {
-    RichText::new(tr(text).to_uppercase())
-        .size(LABEL)
+    RichText::new(tr(text))
+        .font(heading_font(LABEL + 1.0))
         .strong()
-        .extra_letter_spacing(0.9)
         .color(ink::meta())
 }
 
 fn heading(text: impl Into<String>) -> RichText {
     RichText::new(text.into())
-        .size(TITLE)
+        .font(heading_font(TITLE))
         .strong()
         .color(ink::primary())
 }
@@ -1036,7 +1058,11 @@ impl Editor {
         }
 
         ui.horizontal(|ui| {
-            ui.label(RichText::new(tr("Providers")).size(HEADING).strong());
+            ui.label(
+                RichText::new(tr("Providers"))
+                    .font(heading_font(HEADING))
+                    .strong(),
+            );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if icon_button(ui, Icon::Refresh, "Refresh", false).clicked() {
                     runtime.redetect();
@@ -1054,7 +1080,7 @@ impl Editor {
         });
         ui.add_space(UNIT * 2.0);
         let height = (ui.available_height() - UNIT).max(120.0);
-        let rail = (ui.available_width() * 0.30).clamp(148.0, 245.0);
+        let rail = (ui.available_width() * 0.32).clamp(148.0, 280.0);
         let column_gap = UNIT * 3.0;
         let detail_width = (ui.available_width() - rail - column_gap).max(1.0);
         ui.horizontal_top(|ui| {
@@ -1082,7 +1108,7 @@ impl Editor {
                                     .fill(if selected {
                                         colors().accent_bg
                                     } else {
-                                        colors().elevated
+                                        egui::Color32::TRANSPARENT
                                     })
                                     .corner_radius(CONTROL_RADIUS)
                                     .inner_margin(Margin::same(8))
@@ -1382,7 +1408,9 @@ impl Editor {
             ui.add_space(4.0);
             ui.add(
                 TextEdit::multiline(&mut state.note)
-                    .hint_text(tr("Add a decision or contract for all agents"))
+                    .hint_text(super::theme::placeholder(tr(
+                        "Add a decision or contract for all agents",
+                    )))
                     .desired_rows(2)
                     .desired_width(f32::INFINITY),
             );

@@ -13,6 +13,7 @@ use super::theme::*;
 
 impl Editor {
     pub(super) fn shortcuts(&mut self, ctx: &Context) {
+        self.window_shortcuts(ctx);
         let shortcut = |modifiers, key| {
             ctx.input_mut(|input| input.consume_shortcut(&KeyboardShortcut::new(modifiers, key)))
         };
@@ -61,10 +62,8 @@ impl Editor {
             self.hub_open = false;
             self.preferences.assistant_open = !self.preferences.assistant_open;
         }
-        for mode in super::modes::Mode::ALL {
-            if shortcut(super::modes::Mode::modifiers(), mode.key()) {
-                self.switch_mode(mode);
-            }
+        if shortcut(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::H) {
+            self.toggle_agents();
         }
         if let Some((modifiers, key)) = parse_shortcut(&self.preferences.library_shortcut)
             && shortcut(modifiers, key)
@@ -153,6 +152,13 @@ impl Editor {
         self.search_focus = true;
     }
 
+    fn toggle_agents(&mut self) {
+        self.hub_open = !self.hub_open;
+        if self.hub_open {
+            self.studio_open = false;
+        }
+    }
+
     pub(super) fn top_bar(&mut self, ctx: &Context) {
         let bar = TopBottomPanel::top("menu")
             .exact_height(CHROME_HEIGHT)
@@ -187,7 +193,9 @@ impl Editor {
                         draw_icon(ui.painter(), mark.center(), Icon::Brand, colors().accent);
                         ui.label(RichText::new(BRAND).size(LEAD).strong());
                         ui.add_space(2.0);
-                        version_badge(ui);
+                        if !self.update_title_button(ui) {
+                            version_badge(ui);
+                        }
                         ui.add_space(10.0);
                         ui.menu_button(tr("File"), |ui| {
                             if ui.button(tr("Library Studio")).clicked() {
@@ -250,9 +258,7 @@ impl Editor {
                                 self.about_open = true;
                             }
                         });
-                        if rect.width() > 1100.0 {
-                            self.workspace_picker(ui);
-                        }
+                        self.workspace_picker(ui);
                     },
                 );
                 // The command field is centred on the window, independent of how wide the
@@ -415,12 +421,16 @@ impl Editor {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
                         }
                         ui.add_space(8.0);
-                        // One destination for every provider: Agents. Codex, Claude and
-                        // Gemini are providers inside it, not separate places.
-                        let compact = rect.width() <= 1000.0;
-                        if let Some(mode) = super::modes::segmented(ui, self.mode_state(), compact)
-                        {
-                            self.switch_mode(mode);
+                        let agents = icon_button(
+                            ui,
+                            Icon::Hub,
+                            "Agents: sessions, providers and the side chat (Ctrl+Shift+H)",
+                            self.hub_open,
+                        );
+                        #[cfg(test)]
+                        super::motion::record(ui, "Agents", agents.rect);
+                        if agents.clicked() {
+                            self.toggle_agents();
                         }
                     },
                 );
@@ -663,140 +673,100 @@ impl Editor {
             .default_width(self.preferences.sidebar_width.clamp(min, max))
             .width_range(min..=max)
             .show_separator_line(false)
-            .frame(sidebar_frame(Margin::symmetric(PANEL_PADDING, 8)))
-            .show(ctx, |ui| {
-                let mut selected = None;
-                // Integrated compact header: collapse toggle, workspace pill, and view actions.
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    if icon_button_sized(ui, Icon::PanelLeft, "Toggle sidebar", false, 24.0)
-                        .clicked()
-                    {
-                        collapse_sidebar = true;
-                    }
-                    if let Some(root) = self.root.clone() {
-                        let actions_w = if self.sidebar == Sidebar::Files {
-                            50.0
-                        } else {
-                            0.0
-                        };
-                        let title_w = (ui.available_width() - actions_w).max(60.0);
-                        let root_label = ui
-                            .allocate_ui_with_layout(
-                                egui::vec2(title_w, 28.0),
-                                Layout::left_to_right(Align::Center),
-                                |ui| {
-                                    ui.set_min_width(ui.available_width());
-                                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Truncate);
-                                    let (_, icon_rect) = ui.allocate_space(egui::vec2(16.0, 18.0));
-                                    draw_icon_sized(
-                                        ui.painter(),
-                                        icon_rect.center(),
-                                        Icon::Folder,
-                                        colors().muted,
-                                        14.0,
-                                    );
-                                    self.workspace_picker(ui);
-                                },
-                            )
-                            .response
-                            .on_hover_text(root.display().to_string());
-                        root_label.context_menu(|ui| {
-                            selected = super::files::tree_menu(ui, &root, &root, true);
-                        });
-                        if self.sidebar == Sidebar::Files {
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                ui.spacing_mut().item_spacing.x = 2.0;
-                                if icon_button_sized(
-                                    ui,
-                                    Icon::Refresh,
-                                    "Refresh files",
-                                    false,
-                                    24.0,
-                                )
-                                .clicked()
-                                {
-                                    self.directories.clear();
-                                }
-                                if icon_button_sized(ui, Icon::FilePlus, "New file", false, 24.0)
-                                    .clicked()
-                                {
-                                    self.begin_entry(
-                                        super::files::EntryKind::File,
-                                        root.clone(),
-                                        None,
-                                    );
-                                }
-                            });
-                        }
-                    } else {
-                        let label = match self.sidebar {
-                            Sidebar::Files => "Explorer",
-                            Sidebar::Search => "Search",
-                            Sidebar::Git => "Git",
-                            Sidebar::Chats => "Conversations",
-                        };
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(tr(label)).strong().color(colors().secondary),
-                            )
-                            .truncate(),
-                        );
-                    }
-                });
-                ui.add_space(6.0);
-                if self.sidebar == Sidebar::Chats {
-                    self.conversations_sidebar(ui);
-                    return;
+            .frame(sidebar_frame(Margin::symmetric(PANEL_PADDING, 8)));
+        let panel = show_resizable_side_panel(panel, ctx, |ui| {
+            let mut selected = None;
+            // The project switcher lives in the title bar.
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                if icon_button_sized(ui, Icon::PanelLeft, "Toggle sidebar", false, 24.0).clicked() {
+                    collapse_sidebar = true;
                 }
-                let Some(root) = self.root.clone() else {
-                    if self.entry_draft.is_some() && self.sidebar == Sidebar::Files {
-                        self.entry_row(ui);
-                    } else {
-                        ui.label(muted(tr("Open a folder to browse files.")));
-                    }
-                    return;
+                let title = match self.sidebar {
+                    Sidebar::Files => "Explorer",
+                    Sidebar::Search => "Search",
+                    Sidebar::Git => "Git",
+                    Sidebar::Chats => "Conversations",
                 };
-                match self.sidebar {
-                    Sidebar::Files => {
-                        if self.entry_draft.is_some() {
-                            self.entry_row(ui);
-                        } else {
-                            search_field(
-                                ui,
-                                "explorer-filter",
-                                &mut self.explorer_filter,
-                                "Filter files\u{2026}",
-                                120,
-                            );
-                            ui.add_space(5.0);
-                        }
-                        let filter = self.explorer_filter.trim().to_ascii_lowercase();
-                        let active = self
-                            .active
-                            .map(|index| self.documents[index].path.as_path());
-                        let from_tree = ScrollArea::vertical()
-                            .id_salt("files")
-                            .show(ui, |ui| {
-                                tree(ui, &root, &root, active, &filter, &mut self.directories, 0)
-                            })
-                            .inner;
-                        let background = ui.allocate_response(
-                            ui.available_size().max(egui::Vec2::ZERO),
-                            egui::Sense::click(),
-                        );
-                        #[cfg(test)]
-                        super::motion::record(ui, "Explorer background", background.rect);
-                        let blank = super::files::creation_context(&background, &root);
-                        if let Some(action) = selected.or(from_tree).or(blank) {
-                            self.tree_action(action, ui.ctx());
-                        }
+                let heading = ui.add(
+                    egui::Label::new(RichText::new(tr(title)).strong().color(colors().secondary))
+                        .truncate()
+                        .sense(egui::Sense::click()),
+                );
+                if let Some(root) = self.root.clone() {
+                    heading.context_menu(|ui| {
+                        selected = super::files::tree_menu(ui, &root, &root, true);
+                    });
+                    if self.sidebar == Sidebar::Files {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.spacing_mut().item_spacing.x = 2.0;
+                            if icon_button_sized(ui, Icon::Refresh, "Refresh files", false, 24.0)
+                                .clicked()
+                            {
+                                self.directories.clear();
+                            }
+                            if icon_button_sized(ui, Icon::FilePlus, "New file", false, 24.0)
+                                .clicked()
+                            {
+                                self.begin_entry(super::files::EntryKind::File, root.clone(), None);
+                            }
+                        });
                     }
-                    Sidebar::Search => self.search_panel(ui, &root),
-                    Sidebar::Git => self.git_panel(ui),
-                    Sidebar::Chats => unreachable!(),
                 }
             });
+            ui.add_space(6.0);
+            if self.sidebar == Sidebar::Chats {
+                self.conversations_sidebar(ui);
+                return;
+            }
+            let Some(root) = self.root.clone() else {
+                if self.entry_draft.is_some() && self.sidebar == Sidebar::Files {
+                    self.entry_row(ui);
+                } else {
+                    ui.label(muted(tr("Open a folder to browse files.")));
+                }
+                return;
+            };
+            match self.sidebar {
+                Sidebar::Files => {
+                    if self.entry_draft.is_some() {
+                        self.entry_row(ui);
+                    } else {
+                        search_field(
+                            ui,
+                            "explorer-filter",
+                            &mut self.explorer_filter,
+                            "Filter files\u{2026}",
+                            120,
+                        );
+                        ui.add_space(5.0);
+                    }
+                    let filter = self.explorer_filter.trim().to_ascii_lowercase();
+                    let active = self
+                        .active
+                        .map(|index| self.documents[index].path.as_path());
+                    let from_tree = ScrollArea::vertical()
+                        .id_salt("files")
+                        .show(ui, |ui| {
+                            tree(ui, &root, &root, active, &filter, &mut self.directories, 0)
+                        })
+                        .inner;
+                    let background = ui.allocate_response(
+                        ui.available_size().max(egui::Vec2::ZERO),
+                        egui::Sense::click(),
+                    );
+                    #[cfg(test)]
+                    super::motion::record(ui, "Explorer background", background.rect);
+                    let blank = super::files::creation_context(&background, &root);
+                    if let Some(action) = selected.or(from_tree).or(blank) {
+                        self.tree_action(action, ui.ctx());
+                    }
+                }
+                Sidebar::Search => self.search_panel(ui, &root),
+                Sidebar::Git => self.git_panel(ui),
+                Sidebar::Chats => unreachable!(),
+            }
+        });
         let width = panel.response.rect.width();
         if collapse_sidebar || (width < 140.0 * zoom && !ctx.input(|i| i.pointer.any_down())) {
             self.toggle_sidebar();
@@ -906,6 +876,7 @@ impl Editor {
     }
 
     pub(super) fn editor_panel(&mut self, ui: &mut Ui) {
+        ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
         self.clean.dock_target = Some(ui.max_rect());
         let directory = self.editor_directory();
         if let Some(dir) = &directory {
@@ -1078,15 +1049,27 @@ impl Editor {
             .and_then(|ext| ext.to_str())
             .unwrap_or("")
             .to_owned();
+        let caret = super::caret::Options::from_preferences(&self.preferences);
         let wrap = self.preferences.word_wrap;
         let use_ligatures = self.preferences.font_ligatures && !language.is_empty();
         let suggestions = self.preferences.inline_suggestions;
         let caret_before = self.cursor;
+        let docked_tools = self.preferences.tools_open && !self.clean.focus;
         let mut laid_ligatures = Vec::new();
         let mut scroll = ScrollArea::new([!wrap, true])
             .id_salt(id.with("scroll"))
             .auto_shrink([false, false])
             .show(ui, |ui| {
+                if docked_tools {
+                    // Leave the bottom edge of the editor clear above the terminal divider.
+                    let clip = ui.clip_rect();
+                    let gap = if active().uses_oled_layout() {
+                        6.0
+                    } else {
+                        10.0
+                    };
+                    ui.set_clip_rect(clip.with_max_y((clip.bottom() - gap).max(clip.top())));
+                }
                 ui.horizontal_top(|ui| {
                     let (_, gutter) = ui.allocate_space(egui::vec2(48.0, 1.0));
                     let mut layouter = |ui: &Ui, buffer: &dyn egui::TextBuffer, width: f32| {
@@ -1141,20 +1124,22 @@ impl Editor {
                     }
                     // Pairs, smart Enter/Backspace, block indent, comments and line moves.
                     let edited = super::editing::keys(ui, id, &mut doc.text, &language);
-                    let output = TextEdit::multiline(&mut doc.text)
-                        .id(id)
-                        .code_editor()
-                        .frame(false)
-                        .margin(Margin {
-                            left: 12,
-                            right: 12,
-                            top: 12,
-                            bottom: 24,
-                        })
-                        .desired_rows(18)
-                        .desired_width(ui.available_width())
-                        .layouter(&mut layouter)
-                        .show(ui);
+                    let output = caret.show(
+                        ui,
+                        TextEdit::multiline(&mut doc.text)
+                            .id(id)
+                            .code_editor()
+                            .frame(false)
+                            .margin(Margin {
+                                left: 12,
+                                right: 12,
+                                top: 12,
+                                bottom: 24,
+                            })
+                            .desired_rows(18)
+                            .desired_width(ui.available_width())
+                            .layouter(&mut layouter),
+                    );
                     if let Some(dir) = &directory {
                         #[cfg(test)]
                         super::motion::record(
@@ -1222,82 +1207,9 @@ impl Editor {
                     let marks =
                         self.git_gutter
                             .marks(ui.ctx(), self.root.as_deref(), &doc.path, &doc.text);
-                    let mut shapes = decorate(ui, &output, gutter, &doc.text, self.cursor, marks);
-                    // Guided Learning Mode: translucent bracket-colored block hover + explanation card
-                    if self.guided.open
-                        && self.guided.session.is_some()
-                        && self.preferences.guided.learn_hover
-                        && let Some(hover_pos) = output.response.hover_pos()
-                    {
-                        let rows = &output.galley.rows;
-                        let origin = output.galley_pos;
-                        let lines = row_lines(rows);
-                        if let Some(row_idx) = rows.iter().position(|r| {
-                            let y0 = origin.y + r.pos.y;
-                            hover_pos.y >= y0 && hover_pos.y < y0 + r.size.y
-                        }) && let Some(&hovered_line) = lines.get(row_idx)
-                            && let Some(info) = super::guided::learn_block_for_hover(
-                                self.guided.session.as_ref(),
-                                self.root.as_deref(),
-                                self.preferences.guided.learn_hover,
-                                self.preferences.guided.match_mode,
-                                &doc.path,
-                                &doc.text,
-                                hovered_line,
-                            )
-                        {
-                            let (start_l, end_l) = info.line_range;
-                            let mut top_y: Option<f32> = None;
-                            let mut bot_y: Option<f32> = None;
-                            for (ri, r) in rows.iter().enumerate() {
-                                let l = lines[ri];
-                                if l >= start_l && l <= end_l {
-                                    let y0 = origin.y + r.pos.y;
-                                    let y1 = y0 + r.size.y;
-                                    top_y = Some(top_y.map_or(y0, |t| t.min(y0)));
-                                    bot_y = Some(bot_y.map_or(y1, |b| b.max(y1)));
-                                }
-                            }
-                            if let (Some(y0), Some(y1)) = (top_y, bot_y) {
-                                let clip = ui.clip_rect();
-                                let block_rect = egui::Rect::from_min_max(
-                                    egui::pos2(gutter.right() + 6.0, y0 - 2.0),
-                                    egui::pos2(
-                                        (clip.right() - 12.0).max(gutter.right() + 80.0),
-                                        y1 + 2.0,
-                                    ),
-                                );
-                                let tint = palette.bracket;
-                                shapes.push(egui::Shape::rect_filled(
-                                    block_rect,
-                                    7,
-                                    tint.gamma_multiply(0.11),
-                                ));
-                                shapes.push(egui::Shape::rect_stroke(
-                                    block_rect,
-                                    7,
-                                    egui::Stroke::new(1.0_f32, tint.gamma_multiply(0.42)),
-                                    egui::StrokeKind::Inside,
-                                ));
-                                shapes.push(egui::Shape::rect_filled(
-                                    egui::Rect::from_min_size(
-                                        block_rect.left_top() + egui::vec2(1.0, 5.0),
-                                        egui::vec2(3.0, (block_rect.height() - 10.0).max(6.0)),
-                                    ),
-                                    2,
-                                    tint.gamma_multiply(0.85),
-                                ));
-                                paint_learn_hover_card(
-                                    ui.ctx(),
-                                    hover_pos,
-                                    block_rect,
-                                    &info,
-                                    tint,
-                                );
-                            }
-                        }
-                    }
+                    let shapes = decorate(ui, &output, gutter, &doc.text, self.cursor, marks);
                     ui.painter().set(decorations, egui::Shape::Vec(shapes));
+                    caret.paint(ui, &output, edited || output.response.changed());
                 });
             });
         self.minimap_visor(ui, &mut scroll, index);
@@ -1312,6 +1224,7 @@ impl Editor {
         let mut detach = None;
         let mut new_file = false;
         let mut toggle_focus = false;
+        let rounded = self.preferences.theme.uses_oled_layout();
         let bar = egui::Frame::new()
             .inner_margin(Margin {
                 left: 8,
@@ -1340,7 +1253,7 @@ impl Editor {
                                     ui.horizontal(|ui| {
                                         let mut indicator = None;
                                         let tab_height = TAB_HEIGHT - 8.0;
-                                        // Reserved before the tabs so the pill paints underneath them.
+                                        // Paint the selection behind the labels.
                                         let pill_slot = ui.painter().add(egui::Shape::Noop);
                                         for (index, document) in self.documents.iter().enumerate() {
                                             if self.clean.is_floating(&document.path) {
@@ -1358,7 +1271,9 @@ impl Editor {
                                                     .size()
                                                     .x
                                             });
-                                            let width = (label_width + 62.0).clamp(96.0, 232.0);
+                                            let width = (label_width
+                                                + if rounded { 62.0 } else { 54.0 })
+                                            .clamp(if rounded { 96.0 } else { 80.0 }, 232.0);
                                             let response = ui.add_sized(
                                                 [width, tab_height],
                                                 egui::Button::new("").frame(false),
@@ -1383,7 +1298,7 @@ impl Editor {
                                             if hover > 0.01 {
                                                 painter.rect_filled(
                                                     response.rect,
-                                                    12,
+                                                    if rounded { 12 } else { 4 },
                                                     colors().hover.gamma_multiply(hover * 0.7),
                                                 );
                                             }
@@ -1478,30 +1393,38 @@ impl Editor {
                                             close_response.on_hover_text(tr("Close tab"));
                                         }
                                         if let Some(rect) = indicator {
-                                            // The selected pill and its accent rule travel between tabs
-                                            // on a damped spring instead of jumping.
-                                            let pill = super::motion::spring_rect(
+                                            let selected = super::motion::spring_rect(
                                                 ui.ctx(),
                                                 Id::new("active-tab-pill"),
                                                 rect,
                                                 super::motion::Spring::SMOOTH,
                                             );
-                                            ui.painter().set(
-                                                pill_slot,
+                                            let shape = if rounded {
                                                 egui::Shape::Vec(vec![
                                                     egui::Shape::rect_filled(
-                                                        pill,
+                                                        selected,
                                                         12,
                                                         colors().elevated,
                                                     ),
                                                     egui::Shape::rect_stroke(
-                                                        pill,
+                                                        selected,
                                                         12,
                                                         egui::Stroke::new(1.0_f32, colors().border),
                                                         egui::StrokeKind::Inside,
                                                     ),
-                                                ]),
-                                            );
+                                                ])
+                                            } else {
+                                                let underline =
+                                                    selected.shrink2(egui::vec2(8.0, 0.0));
+                                                egui::Shape::line_segment(
+                                                    [
+                                                        underline.left_bottom(),
+                                                        underline.right_bottom(),
+                                                    ],
+                                                    egui::Stroke::new(2.0_f32, colors().accent),
+                                                )
+                                            };
+                                            ui.painter().set(pill_slot, shape);
                                         }
                                     });
                                 });
@@ -1520,7 +1443,14 @@ impl Editor {
                     });
                 });
             });
-        let _ = bar;
+        if !rounded {
+            let rect = bar.response.rect;
+            ui.painter().hline(
+                rect.x_range(),
+                rect.bottom() + 2.0,
+                egui::Stroke::new(1.0_f32, colors().border),
+            );
+        }
         ui.add_space(2.0);
         if toggle_focus {
             self.clean.focus = !self.clean.focus;
@@ -1543,7 +1473,7 @@ impl Editor {
         ui.horizontal(|ui| {
             let response = ui.add(
                 TextEdit::singleline(&mut self.find_query)
-                    .hint_text(tr("Find in file"))
+                    .hint_text(super::theme::placeholder(tr("Find in file")))
                     .desired_width(210.0)
                     .char_limit(200),
             );
@@ -1635,7 +1565,7 @@ impl Editor {
         } else {
             panel.width_range(160.0..=max_width)
         };
-        let result = panel.show(ctx, |ui| {
+        let result = show_resizable_side_panel(panel, ctx, |ui| {
             let avail_w = ui.available_width().max(1.0);
             ui.set_min_width(avail_w);
             let origin = ui.available_rect_before_wrap().min;
@@ -1839,117 +1769,6 @@ fn matching_bracket(text: &str, cursor: usize) -> Option<(usize, usize)> {
         }
     }
     None
-}
-
-/// Floating educational tooltip shown when hovering a highlighted code block in Guided Mode.
-fn paint_learn_hover_card(
-    ctx: &Context,
-    hover_pos: egui::Pos2,
-    block_rect: egui::Rect,
-    info: &super::guided::LearnBlockInfo,
-    tint: egui::Color32,
-) {
-    let screen = ctx.content_rect();
-    let card_w = 340.0_f32.min((screen.width() - 32.0).max(220.0));
-    let x = (hover_pos.x + 22.0)
-        .min(screen.right() - card_w - 16.0)
-        .max(screen.left() + 12.0);
-    let below_y = (block_rect.bottom() + 8.0).min(screen.bottom() - 210.0);
-    let y = if below_y > hover_pos.y + 16.0 {
-        below_y
-    } else {
-        (block_rect.top() - 160.0).max(screen.top() + CHROME_HEIGHT + 8.0)
-    };
-    egui::Area::new(Id::new("guided-learn-hover-card"))
-        .order(egui::Order::Tooltip)
-        .fixed_pos(egui::pos2(x, y))
-        .interactable(false)
-        .show(ctx, |ui| {
-            egui::Frame::new()
-                .fill(colors().elevated)
-                .stroke(egui::Stroke::new(1.0_f32, tint.gamma_multiply(0.55)))
-                .corner_radius(11)
-                .shadow(floating_shadow(active(), 22))
-                .inner_margin(Margin::symmetric(13, 10))
-                .show(ui, |ui| {
-                    ui.set_width(card_w);
-                    ui.horizontal(|ui| {
-                        let (dot, _) =
-                            ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
-                        ui.painter().circle_filled(dot.center(), 4.0, tint);
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(&info.title)
-                                    .size(SMALL)
-                                    .strong()
-                                    .color(colors().text),
-                            )
-                            .truncate(),
-                        );
-                    });
-                    ui.add_space(5.0);
-                    ui.label(
-                        RichText::new(tr("This line"))
-                            .size(10.5)
-                            .strong()
-                            .color(tint),
-                    );
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(&info.line_summary)
-                                .size(SMALL)
-                                .color(colors().text),
-                        )
-                        .wrap(),
-                    );
-                    if let Some(why) = info.why.as_deref().filter(|s| !s.trim().is_empty()) {
-                        ui.add_space(5.0);
-                        ui.label(
-                            RichText::new(tr("Why this block"))
-                                .size(10.5)
-                                .strong()
-                                .color(colors().muted),
-                        );
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(why)
-                                    .size(SMALL)
-                                    .italics()
-                                    .color(colors().secondary),
-                            )
-                            .wrap(),
-                        );
-                    }
-                    if let Some(detail) = info.detail.as_deref().filter(|s| !s.trim().is_empty()) {
-                        ui.add_space(4.0);
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(detail).size(SMALL).color(colors().text),
-                            )
-                            .wrap(),
-                        );
-                    }
-                    if !info.calls.is_empty() {
-                        ui.add_space(6.0);
-                        ui.label(
-                            RichText::new(tr("Call flow"))
-                                .size(10.5)
-                                .strong()
-                                .color(colors().muted),
-                        );
-                        for call in info.calls.iter().take(4) {
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(format!("→  {call}"))
-                                        .size(11.5)
-                                        .color(colors().text),
-                                )
-                                .wrap(),
-                            );
-                        }
-                    }
-                });
-        });
 }
 
 /// Logical line index of every laid-out row; wrapped continuation rows share their

@@ -29,6 +29,26 @@ enum Tab {
     AgentLog,
 }
 
+impl Tab {
+    const ALL: [Self; 5] = [
+        Self::Terminal,
+        Self::Ports,
+        Self::Problems,
+        Self::Output,
+        Self::AgentLog,
+    ];
+
+    fn item(self) -> (Icon, &'static str) {
+        match self {
+            Self::Terminal => (Icon::Terminal, "Terminal"),
+            Self::Ports => (Icon::Globe, "Ports"),
+            Self::Problems => (Icon::Warning, "Problems"),
+            Self::Output => (Icon::Book, "Output"),
+            Self::AgentLog => (Icon::Hub, "Agent log"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Default)]
 enum SourceTab {
     #[default]
@@ -744,7 +764,7 @@ impl Editor {
                 ui.set_width(ui.available_width());
                 ui.add(
                     egui::TextEdit::multiline(&mut self.tools.commit_message)
-                        .hint_text(tr("Commit message"))
+                        .hint_text(super::theme::placeholder(tr("Commit message")))
                         .frame(false)
                         .desired_rows(2)
                         .desired_width(f32::INFINITY)
@@ -769,7 +789,7 @@ impl Editor {
         // Filter changes input.
         ui.add(
             egui::TextEdit::singleline(&mut self.tools.changes_filter)
-                .hint_text(tr("Filter changes"))
+                .hint_text(super::theme::placeholder(tr("Filter changes")))
                 .margin(Margin::symmetric(8, 4))
                 .desired_width(f32::INFINITY)
                 .char_limit(120),
@@ -919,7 +939,9 @@ impl Editor {
                 .show(ui, |ui| {
                     ui.add(
                         egui::TextEdit::singleline(&mut self.tools.history_filter)
-                            .hint_text(tr("Search message, author, hash…"))
+                            .hint_text(super::theme::placeholder(tr(
+                                "Search message, author, hash…",
+                            )))
                             .margin(Margin::symmetric(8, 4))
                             .desired_width(f32::INFINITY)
                             .char_limit(120),
@@ -1091,88 +1113,28 @@ impl Editor {
             .show_separator_line(false)
             .default_height(self.preferences.tools_height.min(max_height).max(130.0))
             .height_range(80.0..=max_height)
-            .frame(super::theme::centre_island(Margin::symmetric(12, 8)))
+            .frame(
+                egui::Frame::new()
+                    .fill(colors().surface)
+                    .stroke(egui::Stroke::new(1.0_f32, colors().border))
+                    .corner_radius(8)
+                    .outer_margin(Margin::symmetric(6, 4)),
+            )
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    let (_, mark) = ui.allocate_space(egui::vec2(18.0, 24.0));
-                    draw_icon_sized(
-                        ui.painter(),
-                        mark.center(),
-                        Icon::Terminal,
-                        colors().muted,
-                        14.0,
-                    );
-                    let (errors, warnings) = self.lsp.counts();
-                    let problems = if errors + warnings > 0 {
-                        format!("{} {}", tr("Problems"), errors + warnings)
-                    } else {
-                        tr("Problems").to_owned()
-                    };
-                    for (tab, label) in [
-                        (Tab::Terminal, tr("Terminal").to_owned()),
-                        (Tab::Ports, tr("Ports").to_owned()),
-                        (Tab::Problems, problems),
-                        (Tab::Output, tr("Output").to_owned()),
-                        (Tab::AgentLog, tr("Agent log").to_owned()),
-                    ] {
-                        let selected = self.tools.tab == tab;
-                        let btn = egui::Button::new(RichText::new(label).size(SMALL).color(
-                            if selected {
-                                colors().text
-                            } else {
-                                colors().muted
-                            },
-                        ))
-                        .fill(if selected {
-                            colors().elevated
-                        } else {
-                            egui::Color32::TRANSPARENT
-                        })
-                        .stroke(egui::Stroke::NONE)
-                        .corner_radius(8)
-                        .min_size(egui::vec2(0.0, 24.0));
-                        if ui.add(btn).clicked() {
-                            self.tools.tab = tab;
-                        }
-                    }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if icon_button(ui, Icon::Close, "Hide", false).clicked() {
-                            self.preferences.tools_open = false;
-                        }
-                    });
-                });
-                ui.add_space(4.0);
-                match self.tools.tab {
-                    Tab::Terminal => self.terminal_view(ui),
-                    Tab::Ports => self.ports_view(ui),
-                    Tab::Problems => self.problems_view(ui),
-                    Tab::Output | Tab::AgentLog => {
-                        let log = if self.tools.tab == Tab::Output {
-                            &self.tools.output
-                        } else {
-                            &self.tools.agent_log
-                        };
-                        ScrollArea::vertical()
-                            .id_salt(("tool-log", self.tools.tab as u8))
-                            .stick_to_bottom(true)
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| {
-                                if log.is_empty() {
-                                    ui.label(muted(if self.tools.tab == Tab::Output {
-                                        "Editor operations appear here."
-                                    } else {
-                                        "Agent activity appears here."
-                                    }));
-                                }
-                                ui.add(
-                                    egui::Label::new(RichText::new(log).monospace().small())
-                                        .wrap()
-                                        .selectable(true),
-                                );
-                            });
-                    }
-                }
+                let panel = ui.available_rect_before_wrap();
+                ui.set_min_size(panel.size());
+                let edge = panel.right() - 43.0;
+                let rail = panel.with_min_x(edge);
+                let body = panel.with_max_x(edge).shrink2(egui::vec2(10.0, 8.0));
+                self.tools_navigation(ui, rail);
+                let mut content = ui.new_child(
+                    egui::UiBuilder::new()
+                        .id_salt("tools-content")
+                        .max_rect(body)
+                        .layout(Layout::top_down(Align::Min)),
+                );
+                content.set_clip_rect(ui.clip_rect().intersect(body));
+                self.tools_content(&mut content);
             });
         let height = panel.response.rect.height();
         if height < 115.0 && !ctx.input(|i| i.pointer.any_down()) {
@@ -1180,6 +1142,116 @@ impl Editor {
             self.preferences.tools_height = 220.0;
         } else if height < max_height {
             self.preferences.tools_height = height;
+        }
+    }
+
+    fn tools_navigation(&mut self, ui: &mut Ui, rail: egui::Rect) {
+        const BUTTON: f32 = 28.0;
+        ui.painter().vline(
+            rail.left() + 0.5,
+            rail.y_range().shrink(6.0),
+            egui::Stroke::new(1.0_f32, colors().border),
+        );
+
+        let area = rail.shrink2(egui::vec2(5.0, 6.0));
+        let footer = area.with_min_y(area.bottom() - BUTTON);
+        let tabs = area.with_max_y(footer.top() - 3.0);
+        let mut tab_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("tools-navigation")
+                .max_rect(tabs)
+                .layout(Layout::top_down(Align::Center)),
+        );
+        tab_ui.set_clip_rect(ui.clip_rect().intersect(tabs));
+        let (errors, warnings) = self.lsp.counts();
+        ScrollArea::vertical()
+            .id_salt("tools-tabs")
+            .max_height(tabs.height())
+            .auto_shrink([false, true])
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+            .show(&mut tab_ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                for tab in Tab::ALL {
+                    let (icon, label) = tab.item();
+                    let label = if tab == Tab::Problems && errors + warnings > 0 {
+                        format!("{} ({})", tr(label), errors + warnings)
+                    } else {
+                        tr(label).to_owned()
+                    };
+                    let selected = self.tools.tab == tab;
+                    let response = icon_button_sized(ui, icon, &label, selected, BUTTON);
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::WidgetType::SelectableLabel,
+                            true,
+                            selected,
+                            &label,
+                        )
+                    });
+                    if tab == Tab::Problems && errors + warnings > 0 {
+                        ui.painter().circle_filled(
+                            response.rect.right_top() + egui::vec2(-5.0, 5.0),
+                            2.5,
+                            if errors > 0 {
+                                colors().error
+                            } else {
+                                colors().warning
+                            },
+                        );
+                    }
+                    if response.clicked() {
+                        self.tools.tab = tab;
+                    }
+                }
+            });
+        let mut close = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("tools-hide")
+                .max_rect(footer)
+                .layout(Layout::top_down(Align::Center)),
+        );
+        close.set_clip_rect(ui.clip_rect().intersect(footer));
+        if icon_button_sized(&mut close, Icon::Close, "Hide", false, BUTTON).clicked() {
+            self.preferences.tools_open = false;
+        }
+    }
+
+    fn tools_content(&mut self, ui: &mut Ui) {
+        let tab = self.tools.tab;
+        if tab != Tab::Terminal {
+            ui.label(
+                RichText::new(tr(tab.item().1))
+                    .font(heading_font(LEAD))
+                    .strong(),
+            );
+            ui.add_space(4.0);
+        }
+        match tab {
+            Tab::Terminal => self.terminal_view(ui),
+            Tab::Ports => self.ports_view(ui),
+            Tab::Problems => self.problems_view(ui),
+            Tab::Output | Tab::AgentLog => {
+                let (log, empty) = if tab == Tab::Output {
+                    (&self.tools.output, "Editor operations appear here.")
+                } else {
+                    (&self.tools.agent_log, "Agent activity appears here.")
+                };
+                ScrollArea::vertical()
+                    .id_salt(("tool-log", tab as u8))
+                    .stick_to_bottom(true)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        if log.is_empty() {
+                            ui.label(muted(empty));
+                        } else {
+                            ui.add(
+                                egui::Label::new(RichText::new(log).monospace().small())
+                                    .wrap()
+                                    .selectable(true),
+                            );
+                        }
+                    });
+            }
         }
     }
 
@@ -1392,6 +1464,56 @@ fn parse_github_items(raw: &str) -> Result<Vec<GitHubItem>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tools_rail_stays_on_the_right_and_does_not_grow_the_panel() {
+        let ctx = Context::default();
+        let mut editor = Editor::new(&ctx, None, Default::default());
+        editor.preferences.tools_open = true;
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
+        let mut draw = |events| {
+            let input = egui::RawInput {
+                screen_rect: Some(screen),
+                events,
+                ..Default::default()
+            };
+            let mut height = 0.0;
+            let _ = ctx.run(input, |ctx| {
+                super::super::i18n::set(super::super::i18n::Language::English);
+                editor.tools_panel(ctx);
+                height = screen.bottom() - ctx.available_rect().bottom();
+            });
+            height
+        };
+
+        let height = draw(vec![]);
+        for _ in 0..10 {
+            assert_eq!(draw(vec![]), height);
+        }
+        let targets = ctx.data(|data| {
+            data.get_temp::<std::collections::HashMap<String, egui::Rect>>(egui::Id::new(
+                "native-review-targets",
+            ))
+            .unwrap()
+        });
+        let terminal = targets["Terminal"].center();
+        let ports = targets["Ports"].center();
+        let output = targets["Output"].center();
+        assert!(terminal.x > screen.right() - 43.0);
+        assert_eq!(terminal.x, ports.x);
+        assert!(terminal.y < ports.y && ports.y < output.y);
+
+        draw(vec![egui::Event::PointerMoved(output)]);
+        for pressed in [true, false] {
+            draw(vec![egui::Event::PointerButton {
+                pos: output,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+        }
+        assert!(editor.tools.tab == Tab::Output);
+    }
 
     #[test]
     fn porcelain_status_is_grouped_by_state() {

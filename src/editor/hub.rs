@@ -533,20 +533,25 @@ impl Editor {
                             .id_salt("skills-rules")
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
+                                ui.set_max_width(640.0);
                                 section(
                                     ui,
                                     "Skills",
                                     "Review reusable instructions and choose them for tasks.",
                                 );
                                 self.skills_panel(ui);
-                                ui.add_space(18.0);
+                                ui.add_space(12.0);
+                                ui.separator();
+                                ui.add_space(8.0);
                                 section(
                                     ui,
                                     "Rules",
                                     "Strict rules every model, agent and Luma follows.",
                                 );
                                 self.rules_panel(ui);
-                                ui.add_space(18.0);
+                                ui.add_space(12.0);
+                                ui.separator();
+                                ui.add_space(8.0);
                                 section(
                                     ui,
                                     "Project notes",
@@ -831,7 +836,7 @@ impl Editor {
             }
             ui.add(
                 TextEdit::multiline(&mut self.hub.task_request)
-                    .hint_text(tr("Describe the task…"))
+                    .hint_text(super::theme::placeholder(tr("Describe the task…")))
                     .desired_rows(3)
                     .desired_width(f32::INFINITY)
                     .char_limit(4000),
@@ -935,11 +940,13 @@ impl Editor {
         let mut draft: String = ctx.data(|d| d.get_temp(draft_id)).unwrap_or_default();
         ui.add(
             egui::TextEdit::multiline(&mut draft)
-                .hint_text(tr(
+                .hint_text(super::theme::placeholder(tr(
                     "Write strict rules for all AI models, Agent Hub, and Luma…",
-                ))
-                .desired_rows(5)
-                .desired_width(f32::INFINITY)
+                )))
+                .font(reading_font(BODY + 1.0))
+                .margin(Margin::symmetric(9, 7))
+                .desired_rows(4)
+                .desired_width(ui.available_width().min(640.0))
                 .char_limit(24_000),
         );
         ui.add_space(6.0);
@@ -957,16 +964,15 @@ impl Editor {
             ui.label(muted(tr("Open a workspace to keep project notes.")));
             return;
         };
-        ui.label(secondary(
-            "Choose whether these saved notes are included in an agent task.",
-        ));
-        ui.add_space(16.0);
-        ui.label(secondary(tr("Project notes")));
         ui.add(
             TextEdit::multiline(&mut self.hub.note)
-                .hint_text(tr("Goals, decisions, and references…"))
-                .desired_width(f32::INFINITY)
-                .desired_rows(9)
+                .hint_text(super::theme::placeholder(tr(
+                    "Goals, decisions, and references…",
+                )))
+                .font(reading_font(BODY + 1.0))
+                .margin(Margin::symmetric(9, 7))
+                .desired_width(ui.available_width().min(640.0))
+                .desired_rows(5)
                 .char_limit(6000),
         );
         if ui.add(primary(tr("Save project notes"))).clicked() {
@@ -1413,7 +1419,10 @@ fn chat_box(
                 TextEdit::multiline(&mut chat.prompt)
                     .id(composer_id)
                     .frame(false)
-                    .hint_text(trf("Message {name}…", &[("name", brand.name.into())]))
+                    .hint_text(super::theme::placeholder(trf(
+                        "Message {name}…",
+                        &[("name", brand.name.into())],
+                    )))
                     .desired_rows(3)
                     .char_limit(12_000)
                     .desired_width(f32::INFINITY)
@@ -1725,7 +1734,7 @@ fn render_markdown(
             ui.label(
                 RichText::new(heading)
                     .strong()
-                    .size(LEAD)
+                    .font(heading_font(LEAD))
                     .color(colors().text),
             );
             ui.add_space(2.0);
@@ -1826,8 +1835,12 @@ fn inline(line: &str) -> egui::text::LayoutJob {
                     span,
                     0.0,
                     egui::TextFormat {
-                        font_id: egui::FontId::proportional(body_size),
-                        color: if bold {
+                        font_id: if bold {
+                            heading_font(body_size)
+                        } else {
+                            reading_font(body_size)
+                        },
+                        color: if bold && active().uses_oled_layout() {
                             colors().accent_hover
                         } else {
                             colors().text
@@ -1868,17 +1881,30 @@ fn inline(line: &str) -> egui::text::LayoutJob {
 
 fn code_block(ui: &mut Ui, text: &str, language: &str) {
     ui.add_space(4.0);
+    let rounded = active().uses_oled_layout();
     Frame::new()
-        .fill(colors().canvas)
-        .stroke(egui::Stroke::new(1.0_f32, colors().border))
-        .corner_radius(10)
+        .fill(if rounded {
+            colors().canvas
+        } else {
+            colors().inset
+        })
+        .stroke(if rounded {
+            egui::Stroke::new(1.0_f32, colors().border)
+        } else {
+            egui::Stroke::NONE
+        })
+        .corner_radius(if rounded { 10 } else { 5 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             Frame::new()
-                .fill(colors().inset)
+                .fill(if rounded {
+                    colors().inset
+                } else {
+                    colors().elevated
+                })
                 .corner_radius(egui::CornerRadius {
-                    nw: 10,
-                    ne: 10,
+                    nw: if rounded { 10 } else { 5 },
+                    ne: if rounded { 10 } else { 5 },
                     sw: 0,
                     se: 0,
                 })

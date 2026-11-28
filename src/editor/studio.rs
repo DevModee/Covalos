@@ -681,7 +681,9 @@ impl Editor {
             ),
             TextEdit::singleline(&mut self.studio.query.text)
                 .id(Id::new("library-search"))
-                .hint_text(tr("Search components, animations, backgrounds, icons…"))
+                .hint_text(super::theme::placeholder(tr(
+                    "Search components, animations, backgrounds, icons…",
+                )))
                 .frame(false)
                 .font(egui::FontId::proportional(15.0)),
         );
@@ -855,21 +857,38 @@ impl Editor {
             if response.hovered() { 1.0 } else { 0.0 },
             super::motion::Spring::SNAPPY,
         );
-        let rect = rect.translate(vec2(0.0, -2.0 * hover));
-        ui.painter().rect(
-            rect,
-            12,
-            super::motion::blend(colors().surface, colors().elevated, hover),
-            Stroke::new(
-                1.0_f32,
+        let rounded = super::theme::active().uses_oled_layout();
+        let rect = if rounded {
+            rect.translate(vec2(0.0, -2.0 * hover))
+        } else {
+            rect
+        };
+        if rounded {
+            ui.painter().rect(
+                rect,
+                12,
+                super::motion::blend(colors().surface, colors().elevated, hover),
+                Stroke::new(
+                    1.0_f32,
+                    if selected {
+                        colors().accent
+                    } else {
+                        super::motion::blend(colors().border, colors().control_border, hover)
+                    },
+                ),
+                egui::StrokeKind::Inside,
+            );
+        } else {
+            ui.painter().rect_filled(
+                rect,
+                5,
                 if selected {
-                    colors().accent
+                    colors().accent_bg
                 } else {
-                    super::motion::blend(colors().border, colors().control_border, hover)
+                    colors().hover.gamma_multiply(hover)
                 },
-            ),
-            egui::StrokeKind::Inside,
-        );
+            );
+        }
         let preview =
             Rect::from_min_size(rect.min + vec2(6.0, 6.0), vec2(rect.width() - 12.0, 96.0));
         self.preview(ui, &entry, preview, false);
@@ -884,7 +903,7 @@ impl Editor {
                 },
                 ..egui::text::LayoutJob::simple_singleline(
                     entry.title.clone(),
-                    egui::FontId::proportional(BODY),
+                    heading_font(BODY),
                     colors().text,
                 )
             })

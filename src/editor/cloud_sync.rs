@@ -78,6 +78,10 @@ pub(super) struct SyncedConfig {
     hack_editor: bool,
     font_ligatures: bool,
     word_wrap: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    smooth_caret: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    caret_blinking: Option<super::caret::Blinking>,
     inline_suggestions: bool,
     compact: bool,
     ui_scale: f32,
@@ -118,6 +122,8 @@ impl SyncedConfig {
             hack_editor: prefs.hack_editor,
             font_ligatures: prefs.font_ligatures,
             word_wrap: prefs.word_wrap,
+            smooth_caret: Some(prefs.smooth_caret),
+            caret_blinking: Some(prefs.caret_blinking),
             inline_suggestions: prefs.inline_suggestions,
             compact: prefs.compact,
             ui_scale: prefs.ui_scale,
@@ -174,6 +180,12 @@ impl SyncedConfig {
         prefs.hack_editor = self.hack_editor;
         prefs.font_ligatures = self.font_ligatures;
         prefs.word_wrap = self.word_wrap;
+        if let Some(smooth) = self.smooth_caret {
+            prefs.smooth_caret = smooth;
+        }
+        if let Some(blinking) = self.caret_blinking {
+            prefs.caret_blinking = blinking;
+        }
         prefs.inline_suggestions = self.inline_suggestions;
         prefs.compact = self.compact;
         prefs.ui_scale = clamp(self.ui_scale, 1.0, super::preferences::UI_SCALE);

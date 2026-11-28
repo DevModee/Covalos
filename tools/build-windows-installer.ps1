@@ -73,7 +73,7 @@ try {
     $licenseDir = Join-Path $stage 'licenses'
     New-Item -ItemType Directory -Force -Path $licenseDir | Out-Null
     $assetNotices = @(
-        'assets/fonts/Geist-OFL.txt', 'assets/fonts/IBMPlexMono-OFL.txt',
+        'assets/fonts/Geist-OFL.txt', 'assets/fonts/IBMPlexMono-OFL.txt', 'assets/fonts/SourceSans3-OFL.txt',
         'assets/icons/ui/LICENSE', 'assets/icons/ui/provenance.json',
         'assets/icons/material/LICENSE', 'assets/icons/material/provenance.json',
         'assets/icons/vscode/LICENSE', 'assets/icons/vscode/provenance.json',
@@ -106,7 +106,7 @@ try {
     }
     $notices = New-Object 'System.Collections.Generic.List[string]'
     $notices.Add('COVALOS - Third-party notices')
-    $notices.Add('Fonts: Geist and IBM Plex Mono (SIL OFL). UI: Lucide (ISC). File icons: Material Icon Theme and vscode-icons (MIT).')
+    $notices.Add('Fonts: Geist, Source Sans 3 and IBM Plex Mono (SIL OFL). UI: Lucide (ISC). File icons: Material Icon Theme and vscode-icons (MIT).')
     $notices.Add('WebView2Loader.dll is distributed with the Microsoft Edge WebView2 SDK. The embedded web preview also uses the Microsoft Edge WebView2 Runtime installed on the machine.')
     $notices.Add('Provider marks identify their respective integrations and remain the property of their owners. See licenses/assets-brands-PROVENANCE.md.')
     $notices.Add('The license texts below apply to the named third-party components. They do not grant a license to COVALOS itself.')

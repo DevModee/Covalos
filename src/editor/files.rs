@@ -299,11 +299,13 @@ impl Editor {
                                 .margin(egui::Margin::ZERO)
                                 .frame(false)
                                 .font(egui::FontId::monospace(SMALL))
-                                .hint_text(tr(if draft.kind == EntryKind::Folder {
-                                    "Folder name"
-                                } else {
-                                    "File name"
-                                }))
+                                .hint_text(super::theme::placeholder(tr(
+                                    if draft.kind == EntryKind::Folder {
+                                        "Folder name"
+                                    } else {
+                                        "File name"
+                                    },
+                                )))
                                 .desired_width((ui.available_width() - 50.0).max(24.0))
                                 .char_limit(512),
                         );

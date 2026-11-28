@@ -243,7 +243,6 @@ impl Editor {
         let mut open_palette_now = false;
         let mut open_hub_now = false;
         let mut open_settings_now = false;
-        let mut open_guided_now = false;
 
         // Notch toolbar.
         // Left: Home (Luma) · Chat (Orchestrate) · + (New chat) · Search (Ctrl+P)
@@ -472,9 +471,6 @@ impl Editor {
                                 if pill_row(ui, Icon::Hub, colors().success, "Agents & sessions") {
                                     open_hub_now = true;
                                 }
-                                if pill_row(ui, Icon::Book, colors().warning, "Guided Mode") {
-                                    open_guided_now = true;
-                                }
                             });
                     },
                 );
@@ -699,10 +695,6 @@ impl Editor {
         if open_settings_now {
             self.companion.open = false;
             self.settings_open = true;
-        }
-        if open_guided_now {
-            self.companion.open = false;
-            self.guided.open = true;
         }
         if close {
             self.companion.open = false;
@@ -943,14 +935,6 @@ impl Editor {
                         state,
                         0.62,
                     );
-                    if response.hovered() {
-                        ui.painter().rect_stroke(
-                            outer,
-                            corner,
-                            egui::Stroke::new(1.0_f32, colors().accent.gamma_multiply(0.6)),
-                            egui::StrokeKind::Inside,
-                        );
-                    }
                 }
                 if response.clicked() && !self.companion.open {
                     self.companion.open = true;

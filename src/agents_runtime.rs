@@ -504,6 +504,7 @@ pub(crate) struct Runtime {
     probe_ids: BTreeMap<AccountId, u64>,
     probe_serial: u64,
     catalogs: BTreeMap<AccountId, Catalog>,
+    saved_catalogs: BTreeMap<AccountId, SavedCatalog>,
     limit_requests: BTreeMap<AccountId, Receiver<Result<Vec<agent_provider::LimitWindow>, String>>>,
     pub limits: BTreeMap<AccountId, Result<Vec<agent_provider::LimitWindow>, String>>,
     exe: PathBuf,
@@ -520,6 +521,30 @@ pub(crate) enum Connection {
     /// API-key accounts: whether a key is stored.
     Key(bool),
     Unknown(String),
+}
+
+/// Metadata from a successful provider check, kept locally for the next launch.
+#[derive(Serialize, Deserialize)]
+struct SavedCatalog {
+    provider: ProviderKind,
+    method: ConnectionMethod,
+    checked_ms: u64,
+    plan: Option<String>,
+    models: Vec<Model>,
+}
+
+impl SavedCatalog {
+    const FRESH_FOR_MS: u64 = 7 * 24 * 60 * 60 * 1000;
+
+    fn matches(&self, account: &Account, now_ms: u64) -> bool {
+        account.enabled
+            && account.method != ConnectionMethod::ApiKey
+            && self.method == account.method
+            && self.provider == account.provider
+            && now_ms
+                .checked_sub(self.checked_ms)
+                .is_some_and(|age| age <= Self::FRESH_FOR_MS)
+    }
 }
 
 type ProbeResult = (AccountId, u64, bool, Result<Option<Catalog>, String>);
@@ -676,6 +701,21 @@ impl Runtime {
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_else(|| SharedContext::new(256, 2_000));
+        let saved_catalogs: BTreeMap<AccountId, SavedCatalog> =
+            std::fs::read(dir.join("provider-catalogs.json"))
+                .ok()
+                .filter(|bytes| bytes.len() <= 1_048_576)
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                .unwrap_or_default();
+        let now_ms = covalos_agents::now_ms();
+        let saved_catalogs = saved_catalogs
+            .into_iter()
+            .filter(|(id, saved)| {
+                profiles
+                    .get(id)
+                    .is_ok_and(|account| saved.matches(account, now_ms))
+            })
+            .collect();
         let mut runtime = Self {
             registry: ProviderRegistry::builtin(),
             profiles,
@@ -703,6 +743,7 @@ impl Runtime {
             probe_ids: BTreeMap::new(),
             probe_serial: 0,
             catalogs: BTreeMap::new(),
+            saved_catalogs,
             limit_requests: BTreeMap::new(),
             limits: BTreeMap::new(),
             exe,
@@ -789,8 +830,66 @@ impl Runtime {
         self.limit_requests.remove(id);
         self.limits.remove(id);
         self.probe_ids.remove(id);
-        self.catalogs.remove(id);
         self.connection.remove(id);
+        self.forget_catalog(id);
+    }
+
+    fn persist_catalogs(&self) {
+        if let Ok(bytes) = serde_json::to_vec(&self.saved_catalogs) {
+            let _ = write_atomic(&self.dir.join("provider-catalogs.json"), &bytes);
+        }
+    }
+
+    fn remember_catalog(&mut self, id: &AccountId, catalog: &Catalog) {
+        let Ok(account) = self.profiles.get(id) else {
+            return;
+        };
+        if !account.enabled || account.method == ConnectionMethod::ApiKey {
+            return;
+        }
+        self.saved_catalogs.insert(
+            id.clone(),
+            SavedCatalog {
+                provider: account.provider.clone(),
+                method: account.method,
+                checked_ms: covalos_agents::now_ms(),
+                plan: catalog.identity.plan.clone(),
+                models: catalog.models.clone(),
+            },
+        );
+        self.persist_catalogs();
+    }
+
+    fn forget_catalog(&mut self, id: &AccountId) {
+        self.catalogs.remove(id);
+        if self.saved_catalogs.remove(id).is_some() {
+            self.persist_catalogs();
+        }
+    }
+
+    fn saved_catalog(&self, id: &AccountId) -> Option<&SavedCatalog> {
+        let account = self.profiles.get(id).ok()?;
+        self.saved_catalogs
+            .get(id)
+            .filter(|saved| saved.matches(account, covalos_agents::now_ms()))
+    }
+
+    pub(crate) fn last_verified_plan(&self, id: &AccountId) -> Option<Option<&str>> {
+        self.saved_catalog(id).map(|saved| saved.plan.as_deref())
+    }
+
+    /// An explicit chat can try a recently verified profile while rechecking it.
+    /// Managed plans and usage queries still use the result of the current probe.
+    pub(crate) fn chat_available(&self, id: &AccountId) -> bool {
+        self.connection_ready(id)
+            || (matches!(
+                self.connection.get(id),
+                None | Some(Connection::Checking | Connection::Unknown(_))
+            ) && self.saved_catalog(id).is_some()
+                && self
+                    .profiles
+                    .get(id)
+                    .is_ok_and(|account| self.program(&account.provider).is_some()))
     }
 
     pub(crate) fn remove_account(&mut self, id: &AccountId) -> Result<(), String> {
@@ -882,6 +981,7 @@ impl Runtime {
         let state = match result {
             Ok(catalog) => {
                 let state = Connection::SignedIn(catalog.identity.clone());
+                self.remember_catalog(id, &catalog);
                 self.catalogs.insert(id.clone(), catalog);
                 self.notice = None;
                 state
@@ -889,20 +989,6 @@ impl Runtime {
             Err(error) => Connection::Unknown(agent_gate::redact(&error)),
         };
         self.connection.insert(id.clone(), state);
-    }
-
-    /// Whether more accounts may still turn ready: CLI detection is running or an
-    /// installed, enabled account has not finished its sign-in check.
-    pub(crate) fn connections_settling(&self) -> bool {
-        self.detect_rx.is_some()
-            || self.profiles.accounts().iter().any(|a| {
-                a.enabled
-                    && self.program(&a.provider).is_some()
-                    && matches!(
-                        self.connection.get(&a.id),
-                        None | Some(Connection::Checking)
-                    )
-            })
     }
 
     pub(crate) fn connection_ready(&self, id: &AccountId) -> bool {
@@ -922,7 +1008,12 @@ impl Runtime {
     pub(crate) fn models(&self, id: &AccountId) -> &[Model] {
         self.catalogs
             .get(id)
-            .map_or(&[], |catalog| catalog.models.as_slice())
+            .map(|catalog| catalog.models.as_slice())
+            .or_else(|| {
+                self.saved_catalog(id)
+                    .map(|catalog| catalog.models.as_slice())
+            })
+            .unwrap_or_default()
     }
 
     pub(crate) fn request_limits(&mut self, account: &Account, refresh: bool) {
@@ -967,6 +1058,9 @@ impl Runtime {
             self.connection.insert(id.clone(), Connection::Key(false));
             return;
         }
+        if self.probe_ids.contains_key(id) {
+            return;
+        }
         let commands = self
             .account_command(id, &Purpose::Inspect)
             .and_then(|command| {
@@ -975,7 +1069,6 @@ impl Runtime {
                     .transpose()?;
                 Ok((command, status))
             });
-        self.invalidate_connection(id);
         let (command, status) = match commands {
             Ok(commands) => commands,
             Err(error) => {
@@ -1184,7 +1277,7 @@ impl Runtime {
     }
 
     pub(crate) fn prepare_draft(&mut self, id: &AccountId, root: &Path, preset: Preset) {
-        if !self.connection_ready(id)
+        if !self.chat_available(id)
             || !self.profiles.get(id).is_ok_and(|a| {
                 a.enabled
                     && a.provider == ProviderKind::Antigravity
@@ -2113,6 +2206,7 @@ impl Runtime {
                     } else {
                         Connection::SignedIn(catalog.identity.clone())
                     };
+                    self.remember_catalog(&id, &catalog);
                     self.catalogs.insert(id.clone(), catalog);
                     state
                 }
@@ -2134,6 +2228,12 @@ impl Runtime {
                 }
                 Err(error) => Connection::Unknown(agent_gate::redact(&error)),
             };
+            if matches!(
+                state,
+                Connection::SignedOut(_) | Connection::GeminiMigrationRequired
+            ) {
+                self.invalidate_connection(&id);
+            }
             self.connection.insert(id, state);
         }
 
@@ -3298,6 +3398,53 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn last_verified_catalog_survives_restart_and_is_removed_on_invalidation() {
+        let temp = tempfile::tempdir().unwrap();
+        let id = AccountId::new("cached-antigravity").unwrap();
+        let account = Account::new(
+            id.clone(),
+            ProviderKind::Antigravity,
+            "Antigravity",
+            ConnectionMethod::SystemCli,
+        );
+        let wake: Wake = Arc::new(|| {});
+        let mut runtime = Runtime::open(temp.path().to_path_buf(), wake.clone()).unwrap();
+        runtime.add_account(account).unwrap();
+        runtime.remember_catalog(
+            &id,
+            &Catalog {
+                identity: Identity {
+                    email: Some("hidden@example.invalid".into()),
+                    plan: Some("Example".into()),
+                },
+                models: vec![Model {
+                    id: "cached".into(),
+                    name: "Cached model".into(),
+                    efforts: vec![],
+                    default_effort: None,
+                    config: None,
+                    is_default: true,
+                }],
+                warning: Some("Provider diagnostic".into()),
+            },
+        );
+        let json = std::fs::read_to_string(temp.path().join("provider-catalogs.json")).unwrap();
+        assert!(!json.contains("hidden@example.invalid"));
+        assert!(!json.contains("Provider diagnostic"));
+
+        let mut restored = Runtime::open(temp.path().to_path_buf(), wake).unwrap();
+        assert_eq!(restored.last_verified_plan(&id), Some(Some("Example")));
+        assert_eq!(restored.models(&id)[0].id, "cached");
+        assert!(!restored.connection_ready(&id));
+        restored.invalidate_connection(&id);
+        assert!(restored.models(&id).is_empty());
+        assert_eq!(
+            std::fs::read_to_string(temp.path().join("provider-catalogs.json")).unwrap(),
+            "{}"
+        );
+    }
 
     #[test]
     fn claude_modes_require_matching_cli_model_and_provider() {

@@ -105,7 +105,6 @@ enum Action {
     Select(Slot, Option<String>),
     Detach(String),
     Open(PathBuf),
-    OpenGuided(String),
     Fork(covalos_agents::SessionId, usize),
     Objective(String),
     OpenOrchestrator,
@@ -440,7 +439,7 @@ pub(super) fn model_picker(
                         ui.set_max_width(model_width);
                         let search = ui.add(
                             TextEdit::singleline(&mut state.search)
-                                .hint_text(tr("Search models..."))
+                                .hint_text(super::theme::placeholder(tr("Search models...")))
                                 .desired_width(model_width),
                         );
                         if response.clicked() {
@@ -718,7 +717,7 @@ pub(super) fn chat_accounts(runtime: &Runtime) -> Vec<Account> {
         .iter()
         .filter(|a| {
             a.enabled
-                && runtime.connection_ready(&a.id)
+                && runtime.chat_available(&a.id)
                 && matches!(
                     a.provider,
                     ProviderKind::ClaudeCode
@@ -738,6 +737,11 @@ fn connection_view(runtime: &Runtime, account: &Account) -> (egui::Color32, Stri
         return (colors().error, "Not installed".into());
     }
     match runtime.connection.get(&account.id) {
+        None | Some(Connection::Checking | Connection::Unknown(_))
+            if runtime.last_verified_plan(&account.id).is_some() =>
+        {
+            (colors().secondary, tr("Last verified session").into())
+        }
         None | Some(Connection::Checking) => (colors().muted, "Checking…".into()),
         Some(Connection::SignedIn(_)) => (colors().success, "Authenticated".into()),
         Some(Connection::SignedOut(_)) => (colors().warning, "Signed out".into()),
@@ -1284,23 +1288,6 @@ impl Editor {
                         Err(error) => runtime.notice = Some((false, error)),
                     }
                 }
-                Action::OpenGuided(reply_text) => {
-                    let flow = self.preferences.guided.flow_order;
-                    self.guided.watching_session = None;
-                    if let Some(plan) = super::guided::extract_plan_from_text(&reply_text, flow) {
-                        let first = plan.steps.first().map(|s| s.path.clone());
-                        self.guided.load_plan(plan, self.root.as_deref());
-                        if let Some(path) = first {
-                            self.open_guided_file(&path);
-                        }
-                    } else {
-                        self.guided.open = true;
-                        self.notice = Some((
-                            true,
-                            tr("Could not read a valid guided plan from that reply.").to_owned(),
-                        ));
-                    }
-                }
                 Action::Objective(order) => {
                     self.luma_order(&order);
                     self.companion.open = true;
@@ -1425,7 +1412,7 @@ fn header(
 ) {
     ui.horizontal(|ui| {
         if !matches!(slot,Slot::Window(_)) {
-            ui.label(RichText::new(tr("Conversation")).size(LEAD).strong());
+            ui.label(RichText::new(tr("Conversation")).font(heading_font(LEAD)).strong());
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let more = icon_button(ui, Icon::More, tr("Conversation options"), false);
@@ -1573,8 +1560,7 @@ fn session_body(
     if details {
         identity_line(ui, runtime, index);
     }
-    let composer_height = 112.0;
-    let height = (ui.available_height() - composer_height).max(120.0);
+    let height = (ui.available_height() - COMPOSER_HEIGHT).max(120.0);
     let id = runtime.sessions[index].meta.id.as_str().to_owned();
     ScrollArea::vertical()
         .id_salt(("agent-timeline", &id))
@@ -1652,7 +1638,7 @@ fn session_body(
     match result {
         Composed::Send(text) => {
             let prompt = with_file(&text, chat.attach.then_some(active).flatten()) + skill;
-            if !runtime.connection_ready(&account) {
+            if !runtime.chat_available(&account) {
                 runtime.sessions[index].draft = text;
                 runtime.notice = Some((false, tr("Connect an AI to start").to_owned()));
             } else if let Err(e) = runtime.send_chat(index, &prompt, &text) {
@@ -1761,22 +1747,6 @@ fn timeline(ui: &mut Ui, session: &LiveSession, actions: &mut Vec<Action>) {
                 }
                 if let Some(path) = path {
                     actions.push(Action::Open(path));
-                }
-                if line.text.contains("```covalos-guided")
-                    && ui
-                        .add(
-                            egui::Button::new(
-                                RichText::new(tr("Open in Guided Mode"))
-                                    .size(SMALL)
-                                    .strong()
-                                    .color(colors().canvas),
-                            )
-                            .fill(colors().accent)
-                            .corner_radius(7),
-                        )
-                        .clicked()
-                {
-                    actions.push(Action::OpenGuided(line.text.clone()));
                 }
             }
             "error" => {
@@ -1961,9 +1931,19 @@ fn user_message(ui: &mut Ui, text: &str, at_ms: u64) {
             .show(ui, |ui| {
                 ui.set_max_width(width * 0.86);
                 ui.add(
-                    egui::Label::new(RichText::new(text).size(BODY + 0.5).color(colors().text))
-                        .wrap()
-                        .selectable(true),
+                    egui::Label::new(
+                        RichText::new(text)
+                            .font(reading_font(
+                                BODY + if super::theme::active().uses_oled_layout() {
+                                    0.5
+                                } else {
+                                    1.0
+                                },
+                            ))
+                            .color(colors().text),
+                    )
+                    .wrap()
+                    .selectable(true),
                 );
             });
         message_actions(ui, message.response.rect, text, at_ms, true);
@@ -2301,8 +2281,9 @@ enum Composed {
     Idle,
 }
 
-/// The universal composer: message, attached file, a target label on the left
-/// of the action row, and send or stop on the right.
+const COMPOSER_HEIGHT: f32 = 72.0;
+
+/// The composer places the model and attachment next to Send and Stop.
 #[allow(clippy::too_many_arguments)]
 fn composer(
     ui: &mut Ui,
@@ -2323,17 +2304,26 @@ fn composer(
         send = true;
     }
     let mut result = Composed::Idle;
+    let rounded = super::theme::active().uses_oled_layout();
     Frame::new()
-        .fill(if super::theme::active() == super::theme::Theme::OledDark {
+        .fill(if rounded {
             egui::Color32::from_gray(17)
         } else {
-            colors().surface
+            colors().inset
         })
-        .stroke(egui::Stroke::new(1.0_f32, colors().border))
-        .corner_radius(16)
-        .inner_margin(Margin::symmetric(13, 10))
+        .stroke(egui::Stroke::new(
+            1.0_f32,
+            if rounded {
+                colors().border
+            } else {
+                colors().control_border
+            },
+        ))
+        .corner_radius(if rounded { 10 } else { 7 })
+        .inner_margin(Margin::symmetric(8, 5))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 2.0;
             let input = ui.add(
                 TextEdit::multiline(draft)
                     .id(id)
@@ -2342,20 +2332,21 @@ fn composer(
                         Key::Enter,
                     ))
                     .frame(false)
-                    .hint_text(meta_text(hint))
-                    .font(egui::FontId::proportional(BODY + 1.0))
-                    .desired_rows(2)
+                    .hint_text(super::theme::placeholder(meta_text(hint)))
+                    .font(reading_font(BODY + 1.0))
+                    .margin(Margin::symmetric(3, 2))
+                    .desired_rows(1)
                     .desired_width(f32::INFINITY),
             );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.spacing_mut().item_spacing.x = 4.0;
                 if running {
-                    if icon_button(ui, Icon::Stop, tr("Stop"), true).clicked() {
+                    if icon_button_sized(ui, Icon::Stop, tr("Stop"), true, 26.0).clicked() {
                         result = Composed::Stop;
                     }
                 } else if ui
                     .add_enabled_ui(!draft.trim().is_empty(), |ui| {
-                        icon_button(ui, Icon::Send, tr("Send"), false)
+                        icon_button_sized(ui, Icon::Send, tr("Send"), false, 26.0)
                     })
                     .inner
                     .clicked()
@@ -2372,7 +2363,7 @@ fn composer(
                     let width = (ui.available_width() / 3.0).clamp(32.0, 128.0);
                     if ui
                         .add_sized(
-                            [width, ui.spacing().interact_size.y],
+                            [width, 26.0],
                             egui::Button::new(meta_text(text)).frame(false).truncate(),
                         )
                         .on_hover_text(format!(
@@ -2417,7 +2408,7 @@ fn new_conversation(
         chat.claude_modes = ClaudeModes::default();
     }
     let ready = root.is_some() && !accounts.is_empty();
-    let composer_height = if ready { 112.0 } else { 0.0 };
+    let composer_height = if ready { COMPOSER_HEIGHT } else { 0.0 };
     let height = (ui.available_height() - composer_height).max(140.0);
     ScrollArea::vertical()
         .id_salt(("agent-new", format!("{slot:?}")))
@@ -2429,7 +2420,7 @@ fn new_conversation(
             if root.is_none() {
                 ui.label(
                     RichText::new(tr("Open a project folder"))
-                        .size(LEAD)
+                        .font(heading_font(LEAD))
                         .strong(),
                 );
                 ui.label(secondary(tr(
@@ -2440,7 +2431,7 @@ fn new_conversation(
             if accounts.is_empty() {
                 ui.label(
                     RichText::new(tr("Connect an AI to start"))
-                        .size(LEAD)
+                        .font(heading_font(LEAD))
                         .strong(),
                 );
                 ui.label(secondary(tr(
@@ -2460,8 +2451,8 @@ fn new_conversation(
                     1.0_f32,
                     colors().border.gamma_multiply(0.65),
                 ))
-                .corner_radius(14)
-                .inner_margin(Margin::same(18))
+                .corner_radius(8)
+                .inner_margin(Margin::same(10))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
@@ -2479,7 +2470,7 @@ fn new_conversation(
                         ui.vertical(|ui| {
                             ui.label(
                                 RichText::new(tr("New conversation"))
-                                    .size(LEAD)
+                                    .font(heading_font(LEAD))
                                     .strong()
                                     .color(colors().text),
                             );
@@ -2488,7 +2479,7 @@ fn new_conversation(
                             )));
                         });
                     });
-                    ui.add_space(12.0);
+                    ui.add_space(6.0);
                     target_picker(ui, chat);
                     if chat.target == Target::Orchestrator {
                         ui.add_space(10.0);
@@ -2584,25 +2575,52 @@ fn new_conversation(
 }
 
 fn target_picker(ui: &mut Ui, chat: &mut ChatState) {
-    if ui
-        .selectable_label(
-            chat.target == Target::Orchestrator,
-            tr("Luma · lead developer"),
+    ui.horizontal_wrapped(|ui| {
+        let orchestrating = chat.target == Target::Orchestrator;
+        if icon_button_sized(
+            ui,
+            Icon::Sparkles,
+            "Luma coordinates a team of agents",
+            orchestrating,
+            28.0,
         )
         .clicked()
-    {
-        chat.target = if chat.target == Target::Orchestrator {
-            Target::Auto
-        } else {
-            Target::Orchestrator
-        };
-    }
-    ui.horizontal_wrapped(|ui| {
-        for (index, (_, label)) in PRESETS.iter().enumerate() {
-            ui.selectable_value(&mut chat.preset, index, tr(label));
+        {
+            chat.target = if orchestrating {
+                Target::Auto
+            } else {
+                Target::Orchestrator
+            };
+        }
+        if chat.target == Target::Orchestrator {
+            return;
+        }
+        ui.separator();
+        for (index, (icon, description)) in [
+            (Icon::Book, "Read only · Inspect files and suggest changes"),
+            (Icon::Shield, "Supervised · Ask before applying changes"),
+            (Icon::Code, "Workspace edits · Edit files in this folder"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if icon_button_sized(ui, icon, description, chat.preset == index, 28.0).clicked() {
+                chat.preset = index;
+            }
+        }
+        ui.separator();
+        if icon_button_sized(
+            ui,
+            Icon::Git,
+            "Git worktree · Isolate this conversation in its own working folder",
+            chat.worktree,
+            28.0,
+        )
+        .clicked()
+        {
+            chat.worktree = !chat.worktree;
         }
     });
-    checkbox(ui, &mut chat.worktree, tr("Work in its own git worktree"));
 }
 
 fn plan_card(ui: &mut Ui, runtime: &Runtime, actions: &mut Vec<Action>) {

@@ -1,8 +1,8 @@
-//! Update notice, Settings row and restart flow for auto-update.
+//! Title bar control, Settings row and restart flow for auto-update.
 //!
 //! All network and disk work runs on background threads that report through
 //! one channel; the UI thread only drains messages and draws.
-use eframe::egui::{self, Align2, Frame, Margin, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Sense, Vec2};
 use std::{
     path::PathBuf,
     sync::mpsc::{self, Receiver, Sender},
@@ -15,7 +15,7 @@ use super::{
     dot_loader::{LoaderPattern, dot_glyph},
     i18n::{tr, trf},
     shell::setting_row,
-    theme::{self, CONTROL_RADIUS, Icon, SMALL, STATUS_HEIGHT, colors},
+    theme::{self, colors},
 };
 use crate::updater::{self, Platform, Release, UpdateState, Updates};
 
@@ -183,6 +183,7 @@ fn dot_progress(ui: &mut egui::Ui, fraction: f32) {
 }
 
 enum Action {
+    Check,
     Update,
     Notes(String),
     Dismiss,
@@ -214,9 +215,14 @@ impl Editor {
                 ctx.request_repaint_after(wait);
             }
         } else if matches!(u.updates.state, UpdateState::Idle | UpdateState::UpToDate)
-            && u.last_check.is_some_and(|t| t.elapsed() >= RECHECK_EVERY)
+            && let Some(last) = u.last_check
         {
-            u.start_check(ctx, false);
+            let remaining = RECHECK_EVERY.saturating_sub(last.elapsed());
+            if remaining.is_zero() {
+                u.start_check(ctx, false);
+            } else {
+                ctx.request_repaint_after(remaining);
+            }
         }
         if u.updates.is_busy() {
             ctx.request_repaint_after(Duration::from_millis(100));
@@ -256,6 +262,7 @@ impl Editor {
 
     fn run_update_action(&mut self, ctx: &egui::Context, action: Action) {
         match action {
+            Action::Check => self.updater.start_check(ctx, true),
             Action::Update => self.updater.start_download(ctx),
             Action::Notes(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
             Action::Dismiss => self.updater.dismiss(),
@@ -263,113 +270,100 @@ impl Editor {
         }
     }
 
-    /// The small pill above the status bar. Draws nothing unless there is an
-    /// update to announce, a download to show or an error to report.
-    pub(super) fn update_notice(&mut self, ctx: &egui::Context) {
-        let state = self.updater.updates.state.clone();
-        if !matches!(
-            state,
-            UpdateState::Available(_)
-                | UpdateState::Downloading { .. }
-                | UpdateState::ReadyToRestart { .. }
-                | UpdateState::Error(_)
-        ) {
-            return;
-        }
-        let dirty = self.documents.iter().any(|d| d.dirty);
-        let fraction = self.updater.updates.fraction();
-        let note = self.updater.note.clone();
-        let colors = colors();
-        let mut action = None;
-        egui::Area::new(egui::Id::new("update-notice"))
-            .order(egui::Order::Foreground)
-            .anchor(
-                Align2::RIGHT_BOTTOM,
-                Vec2::new(-12.0, -(STATUS_HEIGHT + 10.0)),
-            )
-            .show(ctx, |ui| {
-                Frame::new()
-                    .fill(colors.elevated)
-                    .stroke(Stroke::new(1.0_f32, colors.border))
-                    .corner_radius(CONTROL_RADIUS)
-                    .inner_margin(Margin::symmetric(10, 6))
-                    .shadow(theme::floating_shadow(theme::active(), 12))
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().item_spacing.x = 8.0;
-                            let label =
-                                |text: String| RichText::new(text).size(SMALL).color(colors.text);
-                            match &state {
-                                UpdateState::Available(release) => {
-                                    ui.label(label(trf(
-                                        "Update available: {version}",
-                                        &[("version", release.tag.clone())],
-                                    )));
-                                    if ui.add(theme::primary("Update")).clicked() {
-                                        action = Some(Action::Update);
-                                    }
-                                    if ui.button(tr("Release notes")).clicked() {
-                                        action = Some(Action::Notes(release.html_url.clone()));
-                                    }
-                                }
-                                UpdateState::Downloading { .. } => {
-                                    dot_glyph(ui, 16.0, LoaderPattern::Orbit, colors.accent);
-                                    dot_progress(ui, fraction.unwrap_or(0.0));
-                                    ui.label(label(match fraction {
-                                        Some(f) => trf(
-                                            "Downloading {percent}%",
-                                            &[("percent", percent(f).to_string())],
-                                        ),
-                                        None => tr("Downloading").to_owned(),
-                                    }));
-                                }
-                                UpdateState::ReadyToRestart { installer, .. } => {
-                                    ui.label(label(tr("Update ready").to_owned()));
-                                    if dirty {
-                                        ui.label(
-                                            RichText::new(tr("Save your files first"))
-                                                .size(SMALL)
-                                                .color(colors.warning),
-                                        );
-                                    } else {
-                                        let text = if updater::restart_exits(installer) {
-                                            "Restart now"
-                                        } else {
-                                            "Open installer"
-                                        };
-                                        if ui.add(theme::primary(text)).clicked() {
-                                            action = Some(Action::Restart);
-                                        }
-                                    }
-                                    if let Some(note) = &note {
-                                        ui.label(theme::muted(note.clone()));
-                                    }
-                                }
-                                UpdateState::Error(message) => {
-                                    ui.label(
-                                        RichText::new(message).size(SMALL).color(colors.error),
-                                    );
-                                }
-                                _ => {}
-                            }
-                            if matches!(state, UpdateState::Available(_) | UpdateState::Error(_))
-                                && theme::icon_button_sized(
-                                    ui,
-                                    Icon::Close,
-                                    "Dismiss update",
-                                    false,
-                                    20.0,
-                                )
-                                .clicked()
-                            {
-                                action = Some(Action::Dismiss);
-                            }
-                        });
-                    });
+    /// Takes the build badge's place while there is an update to act on.
+    pub(super) fn update_title_button(&mut self, ui: &mut egui::Ui) -> bool {
+        let (label, hint, enabled, action, notes, dismiss) = match &self.updater.updates.state {
+            UpdateState::Available(release) => (
+                tr("Update").to_owned(),
+                trf(
+                    "Update available: {version}",
+                    &[("version", release.tag.clone())],
+                ),
+                true,
+                Some(Action::Update),
+                Some(release.html_url.clone()),
+                true,
+            ),
+            UpdateState::Downloading { release, .. } => (
+                self.updater.updates.fraction().map_or_else(
+                    || tr("Downloading").to_owned(),
+                    |f| {
+                        trf(
+                            "{percent}% downloaded",
+                            &[("percent", percent(f).to_string())],
+                        )
+                    },
+                ),
+                trf(
+                    "Downloading {version}.",
+                    &[("version", release.tag.clone())],
+                ),
+                false,
+                None,
+                None,
+                false,
+            ),
+            UpdateState::ReadyToRestart { release, installer } => {
+                let dirty = self.documents.iter().any(|doc| doc.dirty);
+                let label = if updater::restart_exits(installer) {
+                    "Restart to update"
+                } else {
+                    "Open installer"
+                };
+                let hint = if dirty {
+                    tr("Save your files first").to_owned()
+                } else {
+                    self.updater.note.clone().unwrap_or_else(|| {
+                        trf(
+                            "{version} is ready to install.",
+                            &[("version", release.tag.clone())],
+                        )
+                    })
+                };
+                (
+                    tr(label).to_owned(),
+                    hint,
+                    !dirty,
+                    Some(Action::Restart),
+                    None,
+                    false,
+                )
+            }
+            UpdateState::Error(message) => (
+                tr("Retry update").to_owned(),
+                message.clone(),
+                true,
+                Some(Action::Check),
+                None,
+                true,
+            ),
+            _ => return false,
+        };
+        let response = ui
+            .add_enabled(enabled, theme::primary(&label).corner_radius(12))
+            .on_hover_text(&hint)
+            .on_disabled_hover_text(&hint);
+        #[cfg(test)]
+        super::motion::record(ui, "Title bar update", response.rect);
+        let mut picked = if response.clicked() { action } else { None };
+        if dismiss {
+            response.context_menu(|ui| {
+                if let Some(url) = notes
+                    && ui.button(tr("Release notes")).clicked()
+                {
+                    ui.close();
+                    picked = Some(Action::Notes(url));
+                }
+                if ui.button(tr("Dismiss update")).clicked() {
+                    ui.close();
+                    picked = Some(Action::Dismiss);
+                }
             });
-        if let Some(action) = action {
-            self.run_update_action(ctx, action);
         }
+        if let Some(action) = picked {
+            self.run_update_action(ui.ctx(), action);
+        }
+        true
     }
 
     /// The Updates block of the Settings page.
@@ -408,6 +402,9 @@ impl Editor {
                 }
             }
             UpdateState::Downloading { .. } => {
+                if let Some(fraction) = fraction {
+                    dot_progress(ui, fraction);
+                }
                 ui.label(theme::muted(match fraction {
                     Some(f) => trf(
                         "Downloading {percent}%",
@@ -473,6 +470,40 @@ mod tests {
         updater.updates.on_check_started();
         updater.manual = true;
         updater.apply(Msg::Checked(Ok(Some(release))));
+    }
+
+    #[test]
+    fn title_control_appears_for_available_downloads_and_restarts() {
+        let ctx = egui::Context::default();
+        let mut editor = Editor::new(&ctx, None, Default::default());
+        let visible = |ctx: &egui::Context| {
+            ctx.data(|data| {
+                data.get_temp::<std::collections::HashMap<String, egui::Rect>>(egui::Id::new(
+                    "native-review-targets",
+                ))
+                .is_some_and(|targets| targets.contains_key("Title bar update"))
+            })
+        };
+        let _ = ctx.run(egui::RawInput::default(), |ctx| editor.top_bar(ctx));
+        assert!(!visible(&ctx));
+
+        let release = release(&["Covalos-Windows-x64-Setup.exe"]);
+        available(&mut editor.updater, release);
+        let _ = ctx.run(egui::RawInput::default(), |ctx| editor.top_bar(ctx));
+        assert!(visible(&ctx));
+        assert!(editor.updater.updates.on_download_started(2000));
+        editor
+            .updater
+            .apply(Msg::Downloaded(Ok(PathBuf::from("setup.exe"))));
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            ctx.data_mut(|data| {
+                data.remove::<std::collections::HashMap<String, egui::Rect>>(egui::Id::new(
+                    "native-review-targets",
+                ))
+            });
+            editor.top_bar(ctx);
+        });
+        assert!(visible(&ctx));
     }
 
     #[test]

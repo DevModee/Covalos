@@ -1,10 +1,4 @@
-//! Terminal tabs running real PowerShell processes, the TCP ports those
-//! processes open, and Cloudflare quick tunnels for a chosen port.
-//!
-//! Each command is its own `powershell.exe` process started in the tab's
-//! directory (`cd` is tracked by the tab), so a long-running dev server keeps
-//! one tab busy while other tabs stay usable. Every process joins the Covalos
-//! job object, so nothing outlives the editor.
+//! Docked and floating terminal sessions, the ports they open, and quick tunnels.
 use std::{
     collections::HashMap,
     io::{BufRead, BufReader, Read},
@@ -61,6 +55,7 @@ struct Tunnel {
 #[derive(Default)]
 pub(super) struct Terminals {
     tabs: Vec<super::pty::Shell>,
+    pub(super) floating: Vec<FloatingTerminal>,
     error: Option<String>,
     preview: Option<String>,
     busy_at: Option<Instant>,
@@ -74,6 +69,13 @@ pub(super) struct Terminals {
     confirm_tunnel: Option<u16>,
     cloudflared: Option<Option<PathBuf>>,
     focus_input: bool,
+    dock_started: bool,
+}
+
+pub(super) struct FloatingTerminal {
+    pub(super) shell: super::pty::Shell,
+    pub(super) placement: super::windows::Placement,
+    pub(super) raise: bool,
 }
 
 fn append(log: &mut String, text: &str) {
@@ -366,14 +368,18 @@ fn trycloudflare(text: &str) -> Option<String> {
 
 impl Terminals {
     pub(super) fn poll(&mut self) {
-        if !self.tabs.is_empty()
+        if (!self.tabs.is_empty() || !self.floating.is_empty())
             && self
                 .busy_at
                 .is_none_or(|t| t.elapsed() > Duration::from_millis(900))
         {
             self.busy_at = Some(Instant::now());
             let table = processes();
-            for tab in &mut self.tabs {
+            let shells = self
+                .tabs
+                .iter_mut()
+                .chain(self.floating.iter_mut().map(|window| &mut window.shell));
+            for tab in shells {
                 let Some(pid) = tab.pid() else { continue };
                 tab.busy = table
                     .iter()
@@ -382,6 +388,7 @@ impl Terminals {
             }
         }
         self.tabs.retain(|t| !t.exited());
+        self.floating.retain(|window| !window.shell.exited());
         if self.active >= self.tabs.len() {
             self.active = self.tabs.len().saturating_sub(1);
         }
@@ -410,7 +417,11 @@ impl Terminals {
     }
 
     pub(super) fn busy(&self) -> bool {
-        self.tabs.iter().any(|t| t.busy.is_some()) || !self.tunnels.is_empty()
+        self.tabs
+            .iter()
+            .chain(self.floating.iter().map(|window| &window.shell))
+            .any(|t| t.busy.is_some())
+            || !self.tunnels.is_empty()
     }
 
     fn refresh_ports(&mut self) {
@@ -419,6 +430,7 @@ impl Terminals {
         let roots: Vec<(u32, u32)> = self
             .tabs
             .iter()
+            .chain(self.floating.iter().map(|window| &window.shell))
             .filter_map(|t| t.pid().map(|p| (p, t.id)))
             .collect();
         let owner = |mut pid: u32| {
@@ -448,7 +460,7 @@ impl Terminals {
     }
 
     fn ensure_tab(&mut self, root: &Path, ctx: &egui::Context) {
-        if self.tabs.is_empty() && self.error.is_none() && self.next == 0 {
+        if !self.dock_started {
             self.open_tab(root.to_path_buf(), ctx);
         }
     }
@@ -457,9 +469,18 @@ impl Terminals {
         self.tabs.get(self.active).map(|tab| tab.cwd.as_path())
     }
 
-    pub(super) fn open_tab(&mut self, cwd: PathBuf, ctx: &egui::Context) {
+    fn spawn_shell(
+        &mut self,
+        cwd: PathBuf,
+        ctx: &egui::Context,
+    ) -> Result<super::pty::Shell, String> {
         self.next += 1;
-        match super::pty::Shell::spawn(self.next, cwd, ctx) {
+        super::pty::Shell::spawn(self.next, cwd, ctx)
+    }
+
+    pub(super) fn open_tab(&mut self, cwd: PathBuf, ctx: &egui::Context) {
+        self.dock_started = true;
+        match self.spawn_shell(cwd, ctx) {
             Ok(shell) => {
                 self.tabs.push(shell);
                 self.active = self.tabs.len() - 1;
@@ -473,15 +494,86 @@ impl Terminals {
     /// A new project closes idle shells; busy ones (servers) keep running.
     pub(super) fn workspace_changed(&mut self, _root: Option<&Path>) {
         self.tabs.retain(|t| t.busy.is_some());
+        self.floating.retain(|window| window.shell.busy.is_some());
         self.active = 0;
         self.second = None;
-        if self.tabs.is_empty() {
-            self.next = 0;
-        }
+        self.dock_started = !self.tabs.is_empty();
     }
 }
 
 impl Editor {
+    pub(super) fn open_floating_terminal(&mut self, ctx: &egui::Context) {
+        let directory = self
+            .root
+            .clone()
+            .or_else(|| self.editor_directory())
+            .or_else(|| {
+                std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+                    .map(PathBuf::from)
+                    .filter(|path| path.is_dir())
+            });
+        let Some(directory) = directory else {
+            self.error(tr("Open a project to run commands."));
+            return;
+        };
+        match self.terminals.spawn_shell(directory, ctx) {
+            Ok(shell) => self.terminals.floating.push(FloatingTerminal {
+                shell,
+                placement: Default::default(),
+                raise: true,
+            }),
+            Err(error) => self.error(error),
+        }
+    }
+
+    pub(super) fn floating_terminals(&mut self, ctx: &egui::Context) {
+        let bounds = super::windows::bounds(ctx);
+        let mut closed = None;
+        for (index, terminal) in self.terminals.floating.iter_mut().enumerate() {
+            let mut open = true;
+            let raise = std::mem::take(&mut terminal.raise);
+            let shell = &mut terminal.shell;
+            let id = egui::Id::new(("floating-terminal", shell.id));
+            let title = format!("{} · {}", tr("Terminal"), shell.title());
+            let offset = (index % 6) as f32 * 24.0;
+            let size = egui::vec2(
+                (bounds.width() * 0.45).clamp(280.0, 680.0),
+                (bounds.height() * 0.40).clamp(155.0, 420.0),
+            );
+            let window = egui::Window::new(title)
+                .id(id)
+                .open(&mut open)
+                .collapsible(false)
+                .default_size(size)
+                .default_pos(
+                    bounds.right_bottom() - size - egui::vec2(52.0 + offset, 90.0 + offset),
+                )
+                .min_size(egui::vec2(230.0, 110.0))
+                .constrain_to(bounds)
+                .frame(egui::Frame::window(&ctx.style()).fill(colors().surface));
+            let response = terminal.placement.apply(window).show(ctx, |ui| {
+                let (rect, _) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
+                shell.show(ui, rect, raise);
+                #[cfg(test)]
+                super::motion::record(ui, "Floating terminal", rect);
+            });
+            if let Some(response) = response {
+                terminal.placement.rect = Some(response.response.rect);
+                super::windows::focus_from_click(ctx, &response.response, shell.input_id());
+                if raise {
+                    ctx.move_to_top(response.response.layer_id);
+                    ctx.request_repaint();
+                }
+            }
+            if !open {
+                closed = Some(index);
+            }
+        }
+        if let Some(index) = closed {
+            self.terminals.floating.remove(index);
+        }
+    }
+
     /// Terminal section of the tools panel: tabs of interactive shells.
     pub(super) fn terminal_view(&mut self, ui: &mut Ui) {
         let Some(root) = self
@@ -607,7 +699,7 @@ impl Editor {
         }
         let focus = std::mem::take(&mut terms.focus_input);
         ui.add_space(6.0);
-        let rect = ui.available_rect_before_wrap();
+        let rect = ui.available_rect_before_wrap().intersect(ui.clip_rect());
         let active = terms.active;
         match terms.second {
             Some(second) => {

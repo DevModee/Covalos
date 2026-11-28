@@ -4,6 +4,31 @@ Notable changes per published build. Versions follow the internal build number i
 `Cargo.toml` (see [`docs/RELEASE.md`](docs/RELEASE.md)); the public name is "Beta" plus that
 number. Builds before 0.8.4 are described only in the git history.
 
+## [0.8.11] - 2026-11-28
+
+### Added
+
+- An update button in the title bar shows when a newer release is available and when it is ready to install.
+- Smooth movement for the text cursor, including mouse navigation, and optional gradual blinking.
+- Configurable shortcuts to open, move and switch between floating editors and terminals.
+
+### Changed
+
+- Provider profiles reopen with their last verified models while a fresh sign-in check runs in the background.
+- The main work area uses continuous chrome and a thin editor frame, with Source Sans 3 for reading and headings in the updated themes.
+- Prose and forms in Agent Hub use clearer headings, shorter fields and muted placeholders. The chat composer uses less space, and its permission controls have animated icon buttons with tooltips.
+- The terminal has a dedicated panel with a vertical toolbar for shells, ports, problems and logs.
+- The top project picker can show the project's icon, and the Explorer header shows its own controls.
+
+### Removed
+
+- Guided Mode and Student Mode.
+
+### Fixed
+
+- Editor text stays inside the editor above the terminal.
+- Luma opens without a flickering outer highlight, and panel resize handles are less visually prominent.
+
 ## [0.8.10] - 2026-11-26
 
 ### Added

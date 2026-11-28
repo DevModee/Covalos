@@ -77,56 +77,7 @@ pub(super) fn trf(template: &'static str, values: &[(&str, String)]) -> String {
 }
 
 const SPANISH: &[(&str, &str)] = &[
-    ("Open Guided Mode", "Abrir Modo Guiado"),
-    ("Guided Learning Studio", "Estudio de Aprendizaje Guiado"),
-    (
-        "Describe what to build or paste a repository or course link. Covalos turns it into steps you type yourself.",
-        "Describí qué querés construir o pegá un link a un repositorio o curso. Covalos lo convierte en pasos que escribís vos.",
-    ),
-    ("Learn mode", "Aprender"),
-    (
-        "Explanations per line, call flow on hover, XP and streaks",
-        "Explicación por línea, flujo de llamadas al pasar el mouse, XP y racha",
-    ),
-    ("Code only", "Solo código"),
-    (
-        "Type the code line by line, without explanations",
-        "Escribís el código línea por línea, sin explicaciones",
-    ),
-    (
-        "Code-along without explanation cards",
-        "Código paso a paso, sin tarjetas de explicación",
-    ),
-    (
-        "Explanations, call flow on hover and XP",
-        "Explicaciones, flujo de llamadas al pasar el mouse y XP",
-    ),
-    (
-        "Paste a link (e.g. aprenderust.dev, GitHub repo) or write what you want to learn…",
-        "Pegá un link (ej. aprenderust.dev, repo de GitHub) o escribí qué querés aprender…",
-    ),
-    ("Building lesson…", "Armando lección…"),
-    ("Start lesson →", "Empezar lección →"),
-    ("Quick start", "Inicio rápido"),
-    ("Learn this repo", "Aprender de este repo"),
-    ("Hands-on lab", "Lab práctico"),
-    ("Explain another way ↻", "Explicámelo de otra forma ↻"),
-    (
-        "Ask the AI to explain this block in simpler words with an analogy",
-        "Pedile a la IA que explique este bloque de otra forma, más simple y con una analogía",
-    ),
-    ("Learn hover", "Hover didáctico"),
-    (
-        "Highlight code blocks on hover in the editor to explain what they do and what calls what",
-        "Resaltar bloques de código al pasar el mouse en el editor para explicar qué hacen y qué función llama a qué",
-    ),
-    ("Call flow", "Flujo de llamadas"),
     ("Why this block", "Por qué este bloque"),
-    ("Code block", "Bloque de código"),
-    ("React hook", "hook de React"),
-    ("method call", "llamada a método"),
-    ("imported function", "función importada"),
-    ("function call", "llamada a función"),
     ("Save your changes?", "¿Guardar los cambios?"),
     (
         "This file has unsaved changes.",
@@ -180,28 +131,7 @@ const SPANISH: &[(&str, &str)] = &[
     ("Good afternoon", "Buenas tardes"),
     ("Good evening", "Buenas noches"),
     ("Continue where you left off", "Continuar donde dejaste"),
-    ("Resume Guided Mode", "Retomar Modo Guiado"),
     ("Continue", "Continuar"),
-    ("Pop out ↗", "Otra pantalla ↗"),
-    ("Dock ↙", "Acoplar ↙"),
-    (
-        "Dock Guided Mode back inside the editor window",
-        "Volver a acoplar el Modo Guiado dentro de la ventana del editor",
-    ),
-    (
-        "Open Guided Mode in its own window so you can move or maximize it on another screen",
-        "Abrir el Modo Guiado en una ventana propia para moverlo o maximizarlo en otra pantalla",
-    ),
-    (
-        "Increase Guided Mode text size",
-        "Aumentar tamaño del texto guiado",
-    ),
-    (
-        "Decrease Guided Mode text size",
-        "Reducir tamaño del texto guiado",
-    ),
-    ("Steps", "Pasos"),
-    ("Copy line", "Copiar línea"),
     ("Minimap", "Minimapa"),
     ("Code minimap", "Minimapa de código"),
     (
@@ -312,10 +242,7 @@ const SPANISH: &[(&str, &str)] = &[
     ),
     ("Interface font", "Fuente de la interfaz"),
     ("Code font", "Fuente del c\u{f3}digo"),
-    (
-        "Menus, panels and conversations",
-        "Men\u{fa}s, paneles y conversaciones",
-    ),
+    ("Menus and controls", "Men\u{fa}s y controles"),
     ("Editor and terminal", "Editor y terminal"),
     ("Reasoning", "Razonamiento"),
     ("Search models...", "Buscar modelos..."),
@@ -410,6 +337,40 @@ const SPANISH: &[(&str, &str)] = &[
     ("No key", "Sin clave"),
     ("Set key.", "Configurar clave"),
     ("Authenticated", "Autenticado"),
+    ("Last verified session", "Última sesión verificada"),
+    (
+        "Refreshing in the background.",
+        "Actualizando en segundo plano.",
+    ),
+    (
+        "Luma coordinates a team of agents",
+        "Luma coordina un equipo de agentes",
+    ),
+    (
+        "Read only · Inspect files and suggest changes",
+        "Solo lectura · Revisar archivos y sugerir cambios",
+    ),
+    (
+        "Supervised · Ask before applying changes",
+        "Supervisado · Pedir permiso antes de aplicar cambios",
+    ),
+    (
+        "Workspace edits · Edit files in this folder",
+        "Edición en la carpeta · Modificar los archivos del proyecto",
+    ),
+    (
+        "Git worktree · Isolate this conversation in its own working folder",
+        "Worktree de Git · Aislar la conversación en su propia carpeta",
+    ),
+    ("Search skills.sh", "Buscar en skills.sh"),
+    (
+        "Search skills.sh (e.g. react, rust, testing)",
+        "Ej. React, Rust o testing",
+    ),
+    (
+        "owner/repo@skill or GitHub SKILL.md URL",
+        "owner/repo@skill o URL de SKILL.md en GitHub",
+    ),
     ("Checking.", "Verificando…"),
     ("Extra", "Extra alto"),
     ("Ultra", "Ultra"),
@@ -1159,8 +1120,8 @@ const SPANISH: &[(&str, &str)] = &[
         "Sistema de diseño Nocturne · Renderer nativo en Rust (eframe/egui).",
     ),
     (
-        "Third-party assets: Lucide Icons (ISC), Material Icon Theme (MIT), Geist & IBM Plex Mono (OFL).",
-        "Recursos de terceros: Lucide Icons (ISC), Material Icon Theme (MIT), Geist e IBM Plex Mono (OFL).",
+        "Third-party assets: Lucide Icons (ISC), Material Icon Theme (MIT), Geist, Source Sans 3 & IBM Plex Mono (OFL).",
+        "Recursos de terceros: Lucide Icons (ISC), Material Icon Theme (MIT), Geist, Source Sans 3 e IBM Plex Mono (OFL).",
     ),
     ("Terminal", "Terminal"),
     ("Status", "Estado"),
@@ -1585,8 +1546,6 @@ const SPANISH: &[(&str, &str)] = &[
         "Gemini CLI chat is coming soon. Use Codex or Claude Code for now.",
         "El chat con Gemini CLI llega pronto. Por ahora usá Codex o Claude Code.",
     ),
-    ("Guided Mode", "Modo Guiado"),
-    ("Open in Guided Mode", "Abrir en Modo Guiado"),
     ("Error", "Error"),
     ("Warning", "Advertencia"),
     ("Info", "Info"),
@@ -1595,39 +1554,7 @@ const SPANISH: &[(&str, &str)] = &[
         "Not installed in node_modules. Install it with:",
         "No está instalado en node_modules. Instalalo con:",
     ),
-    (
-        "Could not read a valid guided plan from that reply.",
-        "No se pudo leer un plan guiado válido en esa respuesta.",
-    ),
-    (
-        "Ask the AI for a step-by-step lyric code-along with dependency-safe file order.",
-        "Pedile a la IA un plan paso a paso tipo lyrics sin imports rotos.",
-    ),
-    (
-        "Invalid guided file path.",
-        "Ruta de archivo guiado inválida.",
-    ),
-    ("Flexible", "Flexible"),
-    ("Strict", "Estricto"),
     ("Why?", "¿Por qué?"),
-    ("Step", "Paso"),
-    ("Target file", "Archivo objetivo"),
-    ("Open file →", "Abrir archivo →"),
-    (
-        "All guided steps completed!",
-        "¡Todos los pasos completados!",
-    ),
-    ("Step completed!", "¡Paso completado!"),
-    ("← Prev", "← Anterior"),
-    ("Skip line", "Saltar línea"),
-    ("Finish", "Finalizar"),
-    ("Next step →", "Siguiente paso →"),
-    ("Next file", "Siguiente archivo"),
-    ("Step order", "Orden de pasos"),
-    ("Natural (Just-in-Time)", "Natural (Just-in-Time)"),
-    ("Dependencies first", "Dependencias primero"),
-    ("Line matching", "Sincronización"),
-    ("Show step explanations", "Mostrar explicación de cada paso"),
     // Tools panel
     ("Reading Git…", "Leyendo Git…"),
     ("No changes to display.", "No hay cambios para mostrar."),
@@ -1675,11 +1602,7 @@ const SPANISH: &[(&str, &str)] = &[
     ("Delete conversation", "Eliminar conversación"),
     ("Go back (Alt+Left)", "Atrás (Alt+Izquierda)"),
     ("Go forward (Alt+Right)", "Adelante (Alt+Derecha)"),
-    // Editor fundamentals and Guided Mode detail
-    (
-        "Show or hide the Guided Mode window",
-        "Mostrar u ocultar la ventana de Modo Guiado",
-    ),
+    // Editor fundamentals
     ("Wrap", "Ajuste"),
     (
         "Toggle word wrap (Alt+Z)",
@@ -1713,77 +1636,6 @@ const SPANISH: &[(&str, &str)] = &[
     (
         "Show why this block is written now",
         "Mostrar por qué se escribe este bloque ahora",
-    ),
-    ("This line", "Esta línea"),
-    ("This block", "Este bloque"),
-    (
-        "Mark the current line as typed and move on",
-        "Marcar la línea actual como escrita y continuar",
-    ),
-    ("End this guided session", "Terminar esta sesión guiada"),
-    (
-        "Blank line that separates blocks for readability.",
-        "Línea en blanco que separa bloques para facilitar la lectura.",
-    ),
-    (
-        "Comment for readers; it does not run.",
-        "Comentario para quien lee; no se ejecuta.",
-    ),
-    (
-        "Imports a dependency so this file can use it.",
-        "Importa una dependencia para que este archivo pueda usarla.",
-    ),
-    (
-        "Directive or decorator that configures the code that follows.",
-        "Directiva o decorador que configura el código que sigue.",
-    ),
-    (
-        "Declares a type that describes the shape of data.",
-        "Declara un tipo que describe la forma de los datos.",
-    ),
-    (
-        "Declares a function: a named, reusable block of logic.",
-        "Declara una función: un bloque de lógica con nombre y reutilizable.",
-    ),
-    (
-        "Returns a value to whoever called this code.",
-        "Devuelve un valor a quien llamó a este código.",
-    ),
-    (
-        "Branches: runs code only when a condition holds.",
-        "Bifurca: ejecuta código solo si se cumple una condición.",
-    ),
-    (
-        "Loops over items, repeating the block for each one.",
-        "Recorre elementos y repite el bloque para cada uno.",
-    ),
-    (
-        "Closes the block opened above.",
-        "Cierra el bloque abierto arriba.",
-    ),
-    (
-        "Markup: describes an element rendered on screen.",
-        "Marcado: describe un elemento que se muestra en pantalla.",
-    ),
-    (
-        "Sets a style property or design token value.",
-        "Define una propiedad de estilo o el valor de un token de diseño.",
-    ),
-    (
-        "Exports a value so other files can import it.",
-        "Exporta un valor para que otros archivos puedan importarlo.",
-    ),
-    (
-        "Stores a value in a named variable.",
-        "Guarda un valor en una variable con nombre.",
-    ),
-    (
-        "Opens a block; the lines below belong to it.",
-        "Abre un bloque; las líneas de abajo le pertenecen.",
-    ),
-    (
-        "Statement that runs as part of this step.",
-        "Instrucción que se ejecuta como parte de este paso.",
     ),
     ("Cancelled", "Cancelada"),
     ("Skipped", "Omitida"),
@@ -2012,398 +1864,10 @@ const SPANISH: &[(&str, &str)] = &[
     ("project folder", "carpeta del proyecto"),
     ("Home", "Inicio"),
     ("Orchestrate with Luma", "Orquestar con Luma"),
-    ("Guided Mode options", "Opciones del Modo Guiado"),
-    ("Lesson", "Lección"),
-    ("Matching", "Comparación"),
-    (
-        "Ignores quote style, extra spaces and trailing semicolons",
-        "Ignora el tipo de comillas, los espacios de más y el punto y coma final",
-    ),
-    (
-        "The line must match character by character",
-        "La línea tiene que coincidir carácter por carácter",
-    ),
-    ("Learning helpers", "Ayudas para aprender"),
-    ("Step summary", "Resumen del paso"),
-    (
-        "Show why this step exists above the code",
-        "Muestra arriba del código para qué sirve este paso",
-    ),
-    ("Line explanation", "Explicación de la línea"),
-    (
-        "Explain what each part of the current line does",
-        "Explica qué hace cada parte de la línea actual",
-    ),
-    ("Text size", "Tamaño del texto"),
-    (
-        "Column {col}: you typed {found}, the line has {expected}.",
-        "Columna {col}: escribiste {found}, la línea tiene {expected}.",
-    ),
-    (
-        "The line ends here; remove the extra {found}.",
-        "La línea termina acá; borrá el {found} de más.",
-    ),
-    ("a space", "un espacio"),
-    ("a tab", "un tab"),
-    ("A number value.", "Un valor numérico."),
-    (
-        "Calls the function {name} and uses what it returns.",
-        "Llama a la función {name} y usa lo que devuelve.",
-    ),
-    (
-        "Calls the method {name} on the value before the dot.",
-        "Llama al método {name} del valor que está antes del punto.",
-    ),
-    (
-        "Reads {name} from the value before the dot.",
-        "Lee {name} del valor que está antes del punto.",
-    ),
-    ("Text value (a string).", "Un valor de texto (string)."),
-    (
-        "The module path or package name to import.",
-        "La ruta del módulo o el nombre del paquete a importar.",
-    ),
-    (
-        "The name being declared: {name}.",
-        "El nombre que se declara: {name}.",
-    ),
-    (
-        "Brings code from another module into this file.",
-        "Trae código de otro módulo a este archivo.",
-    ),
-    (
-        "Names the module the import comes from.",
-        "Indica de qué módulo viene lo importado.",
-    ),
-    (
-        "Makes this available to other files.",
-        "Lo deja disponible para otros archivos.",
-    ),
-    (
-        "The main thing a module exports.",
-        "Lo principal que exporta un módulo.",
-    ),
-    (
-        "Declares a name whose value is not reassigned.",
-        "Declara un nombre cuyo valor no se reasigna.",
-    ),
-    ("Declares a variable.", "Declara una variable."),
-    (
-        "Declares a variable (older JavaScript form).",
-        "Declara una variable (forma vieja de JavaScript).",
-    ),
-    (
-        "Allows the value to change after it is set.",
-        "Permite que el valor cambie después de asignarlo.",
-    ),
-    ("Declares a function.", "Declara una función."),
-    (
-        "Sends a value back to whoever called the function.",
-        "Devuelve un valor a quien llamó a la función.",
-    ),
-    (
-        "Marks code that can wait for slow work without blocking.",
-        "Marca código que puede esperar trabajo lento sin bloquear.",
-    ),
-    (
-        "Waits for an async result before going on.",
-        "Espera un resultado async antes de seguir.",
-    ),
-    (
-        "Runs the block only when the condition is true.",
-        "Ejecuta el bloque solo si la condición es verdadera.",
-    ),
-    (
-        "Runs when the condition before it was false.",
-        "Se ejecuta cuando la condición anterior fue falsa.",
-    ),
-    (
-        "Repeats the block for each item.",
-        "Repite el bloque por cada elemento.",
-    ),
-    (
-        "Repeats the block while the condition stays true.",
-        "Repite el bloque mientras la condición siga siendo verdadera.",
-    ),
-    (
-        "Picks a branch by comparing a value against cases.",
-        "Elige una rama comparando un valor contra casos.",
-    ),
-    (
-        "Creates an object from a class.",
-        "Crea un objeto a partir de una clase.",
-    ),
-    (
-        "Declares a class: data plus the functions that use it.",
-        "Declara una clase: datos más las funciones que los usan.",
-    ),
-    (
-        "Declares a type that groups named fields.",
-        "Declara un tipo que agrupa campos con nombre.",
-    ),
-    (
-        "Declares a type that is one of a fixed set of variants.",
-        "Declara un tipo que es una de varias variantes fijas.",
-    ),
-    (
-        "Describes the shape of a value for the type checker.",
-        "Describe la forma de un valor para el chequeo de tipos.",
-    ),
-    ("Adds methods to a type.", "Agrega métodos a un tipo."),
-    (
-        "Makes it visible outside this module.",
-        "Lo hace visible fuera de este módulo.",
-    ),
-    (
-        "Brings a path into scope so it can be used by its short name.",
-        "Trae una ruta al scope para usarla por su nombre corto.",
-    ),
-    (
-        "Raises an error that stops this code path.",
-        "Lanza un error que corta este camino del código.",
-    ),
-    (
-        "Runs code that may fail, so the error can be handled.",
-        "Ejecuta código que puede fallar para poder manejar el error.",
-    ),
-    (
-        "Handles the error raised in the try block.",
-        "Maneja el error lanzado en el bloque try.",
-    ),
-    (
-        "Gives the type of a value as text.",
-        "Da el tipo de un valor como texto.",
-    ),
-    ("Means there is no value.", "Significa que no hay valor."),
-    (
-        "A yes or no value (boolean).",
-        "Un valor de sí o no (booleano).",
-    ),
-    (
-        "Node's global object with information about the running program.",
-        "El objeto global de Node con información del programa en ejecución.",
-    ),
-    (
-        "Environment variables: settings that live outside the code.",
-        "Variables de entorno: configuración que vive fuera del código.",
-    ),
-    (
-        "The developer console, for printing messages.",
-        "La consola de desarrollo, para imprimir mensajes.",
-    ),
-    (
-        "Strict equality: same value and same type.",
-        "Igualdad estricta: mismo valor y mismo tipo.",
-    ),
-    (
-        "Strict inequality: different value or type.",
-        "Desigualdad estricta: distinto valor o tipo.",
-    ),
-    (
-        "Arrow function: parameters on the left, body on the right.",
-        "Función flecha: parámetros a la izquierda, cuerpo a la derecha.",
-    ),
-    (
-        "Optional chaining: stops if the value is null or undefined.",
-        "Encadenamiento opcional: se detiene si el valor es null o undefined.",
-    ),
-    (
-        "Uses the right side when the left is null or undefined.",
-        "Usa el lado derecho cuando el izquierdo es null o undefined.",
-    ),
-    (
-        "Both sides must be true.",
-        "Los dos lados tienen que ser verdaderos.",
-    ),
-    (
-        "Either side can be true; also gives a fallback value.",
-        "Alcanza con que un lado sea verdadero; también da un valor de respaldo.",
-    ),
-    (
-        "Path separator: reaches inside a module or type.",
-        "Separador de ruta: entra a un módulo o tipo.",
-    ),
-    (
-        "The return type comes next.",
-        "A continuación viene el tipo de retorno.",
-    ),
-    (
-        "Spreads the items of an array or object.",
-        "Expande los elementos de un array u objeto.",
-    ),
-    ("Equality comparison.", "Comparación de igualdad."),
-    ("Inequality comparison.", "Comparación de desigualdad."),
-    (
-        "Assigns the value on the right to the name on the left.",
-        "Asigna el valor de la derecha al nombre de la izquierda.",
-    ),
-    (
-        "Negates: true becomes false and the other way around.",
-        "Niega: verdadero pasa a falso y al revés.",
-    ),
-    (
-        "Returns the error early if this failed.",
-        "Devuelve el error antes si esto falló.",
-    ),
-    (
-        "Destructuring: takes named parts out of a module or object.",
-        "Desestructuración: saca partes con nombre de un módulo u objeto.",
-    ),
-    // Mode switcher
-    ("Guided", "Guiado"),
-    ("Student", "Estudiante"),
-    (
-        "Guided Mode: type code line by line from an agent's plan (Ctrl+Shift+G)",
-        "Modo Guiado: escribí el código línea por línea siguiendo el plan de un agente (Ctrl+Shift+G)",
-    ),
     (
         "Agents: sessions, providers and the side chat (Ctrl+Shift+H)",
         "Agentes: sesiones, proveedores y el chat lateral (Ctrl+Shift+H)",
     ),
-    (
-        "Student Mode: lessons, practice and progress (Ctrl+Shift+L)",
-        "Modo Estudiante: lecciones, práctica y progreso (Ctrl+Shift+L)",
-    ),
-    // Student Mode
-    ("Python from scratch", "Python desde cero"),
-    (
-        "Variables, types and conditionals",
-        "Variables, tipos y condicionales",
-    ),
-    (
-        "Lists, dictionaries and loops",
-        "Listas, diccionarios y bucles",
-    ),
-    (
-        "Functions, return values and errors",
-        "Funciones, valores de retorno y errores",
-    ),
-    ("Files, JSON and modules", "Archivos, JSON y módulos"),
-    ("Classes and objects", "Clases y objetos"),
-    ("SQLite with sqlite3", "SQLite con sqlite3"),
-    ("Guided project with tests", "Proyecto guiado con tests"),
-    ("Types and functions", "Tipos y funciones"),
-    ("Arrays and objects", "Arrays y objetos"),
-    ("Unions and error handling", "Uniones y manejo de errores"),
-    ("GROUP BY and aggregates", "GROUP BY y agregados"),
-    ("What do you want to learn?", "¿Qué querés aprender?"),
-    (
-        "Short lessons, your own code, real tests. The tutor guides; you write.",
-        "Lecciones cortas, tu propio código, tests reales. El profesor guía; vos escribís.",
-    ),
-    ("Choose a track", "Elegí una ruta"),
-    (
-        "Pick a track above to start",
-        "Elegí una ruta arriba para empezar",
-    ),
-    (
-        "Answer the tutor or ask a question",
-        "Respondé al profesor o hacé una pregunta",
-    ),
-    ("lessons", "lecciones"),
-    ("Day", "Día"),
-    ("day streak", "días de racha"),
-    ("Practice", "Práctica"),
-    ("Progress", "Progreso"),
-    ("Professional Git", "Git profesional"),
-    ("Technical English", "Inglés técnico"),
-    ("Code and correctness", "Código y correctitud"),
-    ("Autonomy", "Autonomía"),
-    ("Correctness", "Correctitud"),
-    ("Clarity", "Claridad"),
-    ("English", "Inglés"),
-    ("Average score", "Puntaje promedio"),
-    ("Longest streak", "Racha más larga"),
-    ("To review", "Para repasar"),
-    ("Sync progress now", "Sincronizar progreso ahora"),
-    ("Syncing progress", "Sincronizando progreso"),
-    ("Progress synced.", "Progreso sincronizado."),
-    (
-        "Sign in to a COVALOS account to sync.",
-        "Iniciá sesión en una cuenta COVALOS para sincronizar.",
-    ),
-    (
-        "Could not save progress.",
-        "No se pudo guardar el progreso.",
-    ),
-    ("Dismiss", "Descartar"),
-    ("Exercise", "Ejercicio"),
-    ("Bridge exercise", "Ejercicio puente"),
-    ("Run & Grade", "Ejecutar y evaluar"),
-    ("Explain this error", "Explicame este error"),
-    ("Show tip", "Ver tip"),
-    (
-        "Each hint lowers the autonomy score.",
-        "Cada pista baja el puntaje de autonomía.",
-    ),
-    ("Tests passed", "Tests aprobados"),
-    (
-        "Passed. Next lesson unlocked.",
-        "Aprobado. Siguiente lección desbloqueada.",
-    ),
-    (
-        "Bridge done. Back to the lesson exercise.",
-        "Puente listo. Volvemos al ejercicio de la lección.",
-    ),
-    ("A smaller step first.", "Primero, un paso más chico."),
-    (
-        "Under 70. Fix it and run again.",
-        "Menos de 70. Corregilo y volvé a ejecutar.",
-    ),
-    (
-        "The run took longer than 20 seconds and was stopped.",
-        "La ejecución tardó más de 20 segundos y se detuvo.",
-    ),
-    ("Branch", "Rama"),
-    ("Create branch", "Crear rama"),
-    ("Switched to", "Cambiaste a"),
-    ("Committed", "Commit creado"),
-    (
-        "Nothing to commit yet.",
-        "Todavía no hay cambios para commitear.",
-    ),
-    (
-        "Commit after each step that passes its tests.",
-        "Commiteá después de cada paso que pasa sus tests.",
-    ),
-    ("Send (Enter)", "Enviar (Enter)"),
-    ("Listening...", "Escuchando..."),
-    ("Stop listening", "Dejar de escuchar"),
-    (
-        "Microphone level (dictation is not available yet)",
-        "Nivel del micrófono (el dictado todavía no está disponible)",
-    ),
-    ("No microphone found", "No se encontró un micrófono"),
-    (
-        "Could not open the microphone",
-        "No se pudo abrir el micrófono",
-    ),
-    (
-        "Microphone input is only available on Windows for now",
-        "Por ahora el micrófono solo funciona en Windows",
-    ),
-    ("Tips", "Tips"),
-    ("Ask a quick question", "Hacé una pregunta rápida"),
-    (
-        "The tutor is unavailable.",
-        "El profesor no está disponible.",
-    ),
-    (
-        "Connect an AI in Agents to use the tutor.",
-        "Conectá una IA en Agentes para usar al profesor.",
-    ),
-    ("Student Mode tutor", "Profesor del Modo Estudiante"),
-    ("Student Mode turn", "Turno del Modo Estudiante"),
-    ("Flowchart", "Diagrama de flujo"),
-    (
-        "The tutor session was closed.",
-        "La sesión del profesor se cerró.",
-    ),
-    (
-        "The tutor did not answer. Check the session in Agents.",
-        "El profesor no respondió. Revisá la sesión en Agentes.",
-    ),
-    ("Could not save file.", "No se pudo guardar el archivo."),
     // Tray
     (
         "Keep running in the tray",
@@ -2444,6 +1908,59 @@ const SPANISH: &[(&str, &str)] = &[
     ("Downloading {percent}%", "Descargando {percent}%"),
     ("Downloading {version}.", "Descargando {version}."),
     ("Restart now", "Reiniciar ahora"),
+    ("Restart to update", "Reiniciar para actualizar"),
+    (
+        "{version} is ready to install.",
+        "{version} está lista para instalar.",
+    ),
+    ("Retry update", "Reintentar actualización"),
+    ("Dismiss update", "Descartar actualización"),
+    ("{percent}% downloaded", "{percent}% descargado"),
+    ("Window shortcuts", "Atajos de ventanas"),
+    ("Open floating terminal", "Abrir terminal flotante"),
+    (
+        "Start a shell in an internal window.",
+        "Iniciá una consola en una ventana interna.",
+    ),
+    ("Open floating editor", "Abrir editor flotante"),
+    (
+        "Choose a file for an internal editor window.",
+        "Elegí un archivo para abrirlo en una ventana interna.",
+    ),
+    ("Focus next window", "Enfocar la siguiente ventana"),
+    (
+        "Cycle through floating editors and terminals.",
+        "Alterná entre editores y terminales flotantes.",
+    ),
+    ("Move window left", "Mover ventana a la izquierda"),
+    ("Move window right", "Mover ventana a la derecha"),
+    ("Move window up", "Mover ventana hacia arriba"),
+    ("Move window down", "Mover ventana hacia abajo"),
+    (
+        "Enter a key combination with Ctrl, Alt or Shift.",
+        "Ingresá una combinación con Ctrl, Alt o Mayús.",
+    ),
+    (
+        "Another window action already uses this shortcut.",
+        "Otra acción de ventana ya usa este atajo.",
+    ),
+    (
+        "Use a combination such as Ctrl+Alt+T. Leave a field empty to disable it.",
+        "Usá una combinación como Ctrl+Alt+T. Dejá el campo vacío para desactivarla.",
+    ),
+    ("Smooth caret movement", "Movimiento suave del cursor"),
+    (
+        "Animate the caret when typing or clicking another line.",
+        "Anima el cursor al escribir o hacer clic en otra línea.",
+    ),
+    ("Caret blinking", "Parpadeo del cursor"),
+    (
+        "Choose how the text cursor blinks when idle.",
+        "Elegí cómo parpadea el cursor de texto en reposo.",
+    ),
+    ("Blink", "Parpadeo"),
+    ("Smooth fade", "Desvanecimiento suave"),
+    ("Steady", "Fijo"),
     ("Open installer", "Abrir instalador"),
     ("Release notes", "Notas de la versión"),
     ("Save your files first", "Guardá tus archivos primero"),
@@ -2457,16 +1974,6 @@ const SPANISH: &[(&str, &str)] = &[
     ),
     ("Close project", "Cerrar proyecto"),
     ("Build", "Compilación"),
-    // Student Mode tutor accounts
-    ("Tutor", "Profesor"),
-    ("Checking AI accounts", "Verificando cuentas de IA"),
-    ("Connect an AI", "Conectar una IA"),
-    (
-        "Open Agents to sign in to Claude Code, Codex or Antigravity.",
-        "Abrí Agentes para iniciar sesión en Claude Code, Codex o Antigravity.",
-    ),
-    ("Connecting to your AI", "Conectando con tu IA"),
-    ("The tutor now runs on", "Ahora el profesor usa"),
     // Gemini CLI retirement
     ("Replaced by Antigravity", "Reemplazado por Antigravity"),
     (
@@ -2507,15 +2014,11 @@ mod tests {
             include_str!("terminal.rs"),
             include_str!("preview.rs"),
             include_str!("lsp.rs"),
-            include_str!("guided.rs"),
             include_str!("luma_ui.rs"),
             include_str!("cloud_ui.rs"),
-            include_str!("modes.rs"),
-            include_str!("student/ui.rs"),
-            include_str!("student/flowchart.rs"),
-            include_str!("student_host.rs"),
             include_str!("tray.rs"),
             include_str!("update_ui.rs"),
+            include_str!("windows.rs"),
             include_str!("../editor.rs"),
         ];
         let table = spanish();

@@ -252,7 +252,22 @@ const SETTINGS_ITEMS: &[(&str, &str, SettingsSection)] = &[
         "fuente interfaz font geist ubuntu",
         SettingsSection::Appearance,
     ),
+    (
+        "Window shortcuts",
+        "atajos teclas keybindings floating terminal editor",
+        SettingsSection::WindowShortcuts,
+    ),
     ("Word wrap", "ajuste de linea wrap", SettingsSection::Editor),
+    (
+        "Smooth caret movement",
+        "cursor caret animation movimiento suave",
+        SettingsSection::Editor,
+    ),
+    (
+        "Caret blinking",
+        "cursor caret blinking parpadeo",
+        SettingsSection::Editor,
+    ),
     (
         "Code minimap",
         "minimapa mapa visor code",
@@ -341,103 +356,116 @@ impl Editor {
             .as_deref()
             .map(workspace::filename)
             .unwrap_or_else(|| tr("Projects").to_owned());
-        ui.menu_button(
-            RichText::new(label)
-                .size(BODY)
-                .color(if self.root.is_some() {
-                    colors().text
-                } else {
-                    colors().secondary
-                }),
-            |ui| {
-                ui.set_min_width(210.0);
-                if !self.preferences.recent.is_empty() {
-                    for root in self.preferences.recent.clone() {
-                        let is_active = self.root.as_ref() == Some(&root);
-                        let name = workspace::filename(&root);
-                        let badge_color = project_badge_color(&name);
-                        let initial = name
-                            .chars()
-                            .next()
-                            .unwrap_or('P')
-                            .to_ascii_uppercase()
-                            .to_string();
-                        let (row_rect, resp) = ui.allocate_exact_size(
-                            egui::vec2(ui.available_width().max(190.0), 30.0),
-                            egui::Sense::click(),
-                        );
-                        if resp.hovered() || is_active {
-                            ui.painter().rect_filled(
-                                row_rect,
-                                6,
-                                if is_active {
-                                    colors().elevated
-                                } else {
-                                    colors().hover
-                                },
-                            );
-                        }
-                        let badge = egui::Rect::from_center_size(
-                            row_rect.left_center() + egui::vec2(14.0, 0.0),
-                            egui::vec2(18.0, 18.0),
-                        );
-                        ui.painter()
-                            .rect_filled(badge, 5, badge_color.gamma_multiply(0.24));
-                        ui.painter().rect_stroke(
-                            badge,
-                            5,
-                            egui::Stroke::new(1.0_f32, badge_color.gamma_multiply(0.75)),
-                            egui::StrokeKind::Inside,
-                        );
-                        ui.painter().text(
-                            badge.center(),
-                            egui::Align2::CENTER_CENTER,
-                            initial,
-                            egui::FontId::proportional(11.0),
-                            badge_color,
-                        );
-                        ui.painter().text(
-                            row_rect.left_center() + egui::vec2(30.0, 0.0),
-                            egui::Align2::LEFT_CENTER,
-                            &name,
-                            egui::FontId::proportional(BODY),
+        let project_icon = self
+            .root
+            .as_deref()
+            .and_then(|root| super::assets::project_texture(ui.ctx(), root));
+        let has_project_icon = project_icon.is_some();
+        let texture =
+            project_icon.unwrap_or_else(|| super::assets::texture(ui.ctx(), "lucide-folder"));
+        let ratio = texture.aspect_ratio();
+        let size = egui::vec2(16.0 * ratio.min(1.0), 16.0 / ratio.max(1.0));
+        let image = egui::Image::new((texture.id(), size)).tint(if has_project_icon {
+            egui::Color32::WHITE
+        } else {
+            colors().secondary
+        });
+        let button = if ui.available_width() < 85.0 {
+            egui::Button::image(image)
+        } else {
+            egui::Button::image_and_text(image, RichText::new(&label).size(BODY)).truncate()
+        };
+        let menu = egui::containers::menu::MenuButton::from_button(button).ui(ui, |ui| {
+            ui.set_min_width(210.0);
+            if !self.preferences.recent.is_empty() {
+                for root in self.preferences.recent.clone() {
+                    let is_active = self.root.as_ref() == Some(&root);
+                    let name = workspace::filename(&root);
+                    let badge_color = project_badge_color(&name);
+                    let initial = name
+                        .chars()
+                        .next()
+                        .unwrap_or('P')
+                        .to_ascii_uppercase()
+                        .to_string();
+                    let (row_rect, resp) = ui.allocate_exact_size(
+                        egui::vec2(ui.available_width().max(190.0), 30.0),
+                        egui::Sense::click(),
+                    );
+                    if resp.hovered() || is_active {
+                        ui.painter().rect_filled(
+                            row_rect,
+                            6,
                             if is_active {
-                                colors().text
+                                colors().elevated
                             } else {
-                                colors().secondary
+                                colors().hover
                             },
                         );
+                    }
+                    let badge = egui::Rect::from_center_size(
+                        row_rect.left_center() + egui::vec2(14.0, 0.0),
+                        egui::vec2(18.0, 18.0),
+                    );
+                    ui.painter()
+                        .rect_filled(badge, 5, badge_color.gamma_multiply(0.24));
+                    ui.painter().rect_stroke(
+                        badge,
+                        5,
+                        egui::Stroke::new(1.0_f32, badge_color.gamma_multiply(0.75)),
+                        egui::StrokeKind::Inside,
+                    );
+                    ui.painter().text(
+                        badge.center(),
+                        egui::Align2::CENTER_CENTER,
+                        initial,
+                        egui::FontId::proportional(11.0),
+                        badge_color,
+                    );
+                    ui.painter().text(
+                        row_rect.left_center() + egui::vec2(30.0, 0.0),
+                        egui::Align2::LEFT_CENTER,
+                        &name,
+                        egui::FontId::proportional(BODY),
                         if is_active {
-                            ui.painter().circle_filled(
-                                row_rect.right_center() - egui::vec2(10.0, 0.0),
-                                3.0,
-                                badge_color,
-                            );
-                        }
-                        if resp.on_hover_text(root.display().to_string()).clicked() {
-                            ui.close();
-                            self.request(Pending::OpenWorkspace(root), ui.ctx());
-                        }
+                            colors().text
+                        } else {
+                            colors().secondary
+                        },
+                    );
+                    if is_active {
+                        ui.painter().circle_filled(
+                            row_rect.right_center() - egui::vec2(10.0, 0.0),
+                            3.0,
+                            badge_color,
+                        );
                     }
-                    ui.separator();
-                }
-                if ui.button(tr("Open folder…")).clicked() {
-                    ui.close();
-                    self.pick_workspace(ui.ctx());
-                }
-                if ui.button(tr("Create project…")).clicked() {
-                    ui.close();
-                    self.pick_new_project(ui.ctx());
-                }
-                if self.root.is_some() {
-                    ui.separator();
-                    if ui.button(tr("Close project")).clicked() {
+                    if resp.on_hover_text(root.display().to_string()).clicked() {
                         ui.close();
-                        self.request(Pending::CloseWorkspace, ui.ctx());
+                        self.request(Pending::OpenWorkspace(root), ui.ctx());
                     }
                 }
-            },
-        );
+                ui.separator();
+            }
+            if ui.button(tr("Open folder…")).clicked() {
+                ui.close();
+                self.pick_workspace(ui.ctx());
+            }
+            if ui.button(tr("Create project…")).clicked() {
+                ui.close();
+                self.pick_new_project(ui.ctx());
+            }
+            if self.root.is_some() {
+                ui.separator();
+                if ui.button(tr("Close project")).clicked() {
+                    ui.close();
+                    self.request(Pending::CloseWorkspace, ui.ctx());
+                }
+            }
+        });
+        menu.0
+            .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label));
+        menu.0.on_hover_text(label);
     }
 
     pub(super) fn welcome(&mut self, ui: &mut Ui) {
@@ -631,6 +659,7 @@ impl Editor {
 
     /// Project home, shown when a workspace is open and no file tab is active.
     fn project_session_home(&mut self, ui: &mut Ui, area: egui::Rect) {
+        let rounded = active().uses_oled_layout();
         let width = (area.width() - 64.0).clamp(340.0, 680.0).min(area.width());
         let left = area.center().x - width * 0.5;
         let top = ((area.height() - 480.0) * 0.28).clamp(24.0, 140.0);
@@ -656,7 +685,6 @@ impl Editor {
         let mut open_add_ai = false;
         let mut quick_action: Option<&str> = None;
         let mut open_resume_file: Option<PathBuf> = None;
-        let mut resume_guided: Option<String> = None;
 
         let project_name = self
             .root
@@ -694,15 +722,6 @@ impl Editor {
                 files
             })
             .unwrap_or_default();
-        let guided_resume = self.guided.session.as_ref().and_then(|s| {
-            let step = s.plan.steps.get(s.step_index)?;
-            Some((
-                s.plan.title.clone(),
-                s.step_index + 1,
-                s.plan.steps.len(),
-                step.path.clone(),
-            ))
-        });
         let greeting = time_of_day_greeting();
 
         ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
@@ -712,8 +731,7 @@ impl Editor {
                 .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                 .show(ui, |ui| {
                     ui.vertical_centered(|ui| {
-                        // Subtle workspace + branch context pill
-                        if !project_name.is_empty() {
+                        if rounded && !project_name.is_empty() {
                             let mut pill_text = project_name.clone();
                             if let Some((Some(branch), changes)) = &git_summary {
                                 pill_text.push_str("  ·  ");
@@ -747,212 +765,152 @@ impl Editor {
                                     });
                                 });
                             ui.add_space(10.0);
+                        } else if !rounded && let Some((Some(branch), changes)) = &git_summary {
+                            let branch = if *changes == 0 {
+                                branch.clone()
+                            } else {
+                                format!("{branch} · {changes}")
+                            };
+                            ui.label(muted(branch).monospace());
+                            ui.add_space(6.0);
                         }
                         ui.label(
                             RichText::new(tr(greeting))
-                                .size(28.0)
+                                .font(heading_font(28.0))
                                 .strong()
                                 .color(colors().text),
                         );
-                        ui.add_space(2.0);
-                        ui.label(
-                            RichText::new(tr("Where should we begin?"))
-                                .size(BODY)
-                                .color(colors().muted),
-                        );
+                        if rounded {
+                            ui.add_space(2.0);
+                            ui.label(
+                                RichText::new(tr("Where should we begin?"))
+                                    .size(BODY)
+                                    .color(colors().muted),
+                            );
+                        }
                     });
                     ui.add_space(18.0);
-                    // Prompt composer with an accent highlight along the top edge.
                     let composer = egui::Frame::new()
                         .fill(colors().surface)
-                        .corner_radius(14)
-                        .stroke(egui::Stroke::new(1.0_f32, colors().control_border))
-                        .shadow(floating_shadow(active(), 22))
-                        .inner_margin(egui::Margin::symmetric(16, 14))
-                        .show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            let prompt_id = ui.make_persistent_id("home-prompt");
-                            if ui.memory(|memory| memory.has_focus(prompt_id))
-                                && ui.input_mut(|input| {
-                                    input.consume_key(egui::Modifiers::NONE, Key::Enter)
-                                })
-                            {
-                                send_prompt_now = true;
+                        .corner_radius(if rounded { 14 } else { 8 })
+                        .stroke(egui::Stroke::new(
+                            1.0_f32,
+                            if rounded {
+                                colors().control_border
+                            } else {
+                                colors().border
+                            },
+                        ))
+                        .inner_margin(egui::Margin::symmetric(16, 14));
+                    let composer = if rounded {
+                        composer.shadow(floating_shadow(active(), 22))
+                    } else {
+                        composer
+                    };
+                    let composer = composer.show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        let prompt_id = ui.make_persistent_id("home-prompt");
+                        if ui.memory(|memory| memory.has_focus(prompt_id))
+                            && ui.input_mut(|input| {
+                                input.consume_key(egui::Modifiers::NONE, Key::Enter)
+                            })
+                        {
+                            send_prompt_now = true;
+                        }
+                        let prompt_field = ui.add(
+                            TextEdit::multiline(&mut self.chat.prompt)
+                                .id(prompt_id)
+                                .return_key(egui::KeyboardShortcut::new(
+                                    egui::Modifiers::SHIFT,
+                                    Key::Enter,
+                                ))
+                                .hint_text(super::theme::placeholder(tr(
+                                    "Ask anything. @ files, $ skills, / commands",
+                                )))
+                                .frame(false)
+                                .font(reading_font(BODY))
+                                .desired_rows(3)
+                                .desired_width(f32::INFINITY)
+                                .char_limit(12_000),
+                        );
+                        ui.add_space(8.0);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            if icon_button(ui, Icon::Add, "Open file", false).clicked() {
+                                self.pick_file();
                             }
-                            let prompt_field = ui.add(
-                                TextEdit::multiline(&mut self.chat.prompt)
-                                    .id(prompt_id)
-                                    .return_key(egui::KeyboardShortcut::new(
-                                        egui::Modifiers::SHIFT,
-                                        Key::Enter,
-                                    ))
-                                    .hint_text(tr("Ask anything. @ files, $ skills, / commands"))
-                                    .frame(false)
-                                    .desired_rows(3)
-                                    .desired_width(f32::INFINITY)
-                                    .char_limit(12_000),
-                            );
-                            ui.add_space(8.0);
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 6.0;
-                                if icon_button(ui, Icon::Add, "Open file", false).clicked() {
-                                    self.pick_file();
-                                }
-                                if icon_button(ui, Icon::Chart, "View usage", false).clicked() {
-                                    usage_open = true;
-                                }
-                                let skill_pill = egui::Button::new(
-                                    RichText::new(if auto_skill {
-                                        tr("Auto skills")
-                                    } else {
-                                        tr("Manual skills")
-                                    })
-                                    .size(SMALL)
-                                    .color(if auto_skill {
-                                        colors().accent
-                                    } else {
-                                        colors().muted
-                                    }),
-                                )
-                                .fill(if auto_skill {
-                                    colors().accent_bg
+                            if icon_button(ui, Icon::Chart, "View usage", false).clicked() {
+                                usage_open = true;
+                            }
+                            let skill_pill = egui::Button::new(
+                                RichText::new(if auto_skill {
+                                    tr("Auto skills")
                                 } else {
-                                    egui::Color32::TRANSPARENT
+                                    tr("Manual skills")
                                 })
-                                .stroke(egui::Stroke::new(1.0_f32, colors().border))
-                                .corner_radius(8);
-                                if ui
-                                    .add(skill_pill)
-                                    .on_hover_text(tr(
-                                        "Automatically attach matching enabled skills without asking.",
-                                    ))
-                                    .clicked()
-                                {
-                                    auto_skill = !auto_skill;
-                                }
-                                let guided_armed = self.guided.armed;
-                                let guided_pill = egui::Button::new(
-                                    RichText::new(tr("Guided Mode"))
-                                        .size(SMALL)
-                                        .color(if guided_armed {
-                                            colors().accent
+                                .size(SMALL)
+                                .color(if auto_skill {
+                                    colors().accent
+                                } else {
+                                    colors().muted
+                                }),
+                            )
+                            .fill(if auto_skill {
+                                colors().accent_bg
+                            } else {
+                                egui::Color32::TRANSPARENT
+                            })
+                            .stroke(egui::Stroke::new(1.0_f32, colors().border))
+                            .corner_radius(8);
+                            if ui
+                                .add(skill_pill)
+                                .on_hover_text(tr(
+                                    "Automatically attach matching enabled skills without asking.",
+                                ))
+                                .clicked()
+                            {
+                                auto_skill = !auto_skill;
+                            }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    let can_send = !self.chat.prompt.trim().is_empty();
+                                    let send_btn = egui::Button::new(
+                                        RichText::new("↑").strong().color(if can_send {
+                                            colors().canvas
                                         } else {
                                             colors().muted
                                         }),
-                                )
-                                .fill(if guided_armed {
-                                    colors().accent_bg
-                                } else {
-                                    egui::Color32::TRANSPARENT
-                                })
-                                .stroke(egui::Stroke::new(1.0_f32, colors().border))
-                                .corner_radius(8);
-                                if ui
-                                    .add(guided_pill)
-                                    .on_hover_text(tr(
-                                        "Ask the AI for a step-by-step lyric code-along with dependency-safe file order.",
-                                    ))
-                                    .clicked()
-                                {
-                                    self.guided.armed = !self.guided.armed;
-                                }
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        let can_send = !self.chat.prompt.trim().is_empty();
-                                        let send_btn = egui::Button::new(
-                                            RichText::new("↑").strong().color(if can_send {
-                                                colors().canvas
-                                            } else {
-                                                colors().muted
-                                            }),
-                                        )
-                                        .fill(if can_send {
-                                            colors().accent
-                                        } else {
-                                            colors().elevated
-                                        })
-                                        .stroke(egui::Stroke::NONE)
-                                        .corner_radius(14)
-                                        .min_size(egui::vec2(28.0, 28.0));
-                                        if ui.add_enabled(can_send, send_btn).clicked() {
-                                            send_prompt_now = true;
-                                        }
-                                        if self.hub.agents.runtime.is_some() {
-                                            let (runtime, chat) =
-                                                self.hub.agents.runtime_and_chat();
-                                            open_add_ai |= super::agent_chat::draft_picker(
-                                                ui,
-                                                runtime,
-                                                chat,
-                                                self.root.as_deref(),
-                                                prompt_field.gained_focus()
-                                                    || prompt_field.changed(),
-                                            );
-                                        } else if ui.button(tr("Manage providers")).clicked() {
-                                            open_add_ai = true;
-                                        }
-                                    },
-                                );
-                            });
+                                    )
+                                    .fill(if can_send {
+                                        colors().accent
+                                    } else {
+                                        colors().elevated
+                                    })
+                                    .stroke(egui::Stroke::NONE)
+                                    .corner_radius(14)
+                                    .min_size(egui::vec2(28.0, 28.0));
+                                    if ui.add_enabled(can_send, send_btn).clicked() {
+                                        send_prompt_now = true;
+                                    }
+                                    if self.hub.agents.runtime.is_some() {
+                                        let (runtime, chat) = self.hub.agents.runtime_and_chat();
+                                        open_add_ai |= super::agent_chat::draft_picker(
+                                            ui,
+                                            runtime,
+                                            chat,
+                                            self.root.as_deref(),
+                                            prompt_field.gained_focus() || prompt_field.changed(),
+                                        );
+                                    } else if ui.button(tr("Manage providers")).clicked() {
+                                        open_add_ai = true;
+                                    }
+                                },
+                            );
                         });
-                    ambient_top_glow(ui.painter(), composer.response.rect, 18.0);
-
-                    // Resume Guided Mode banner if a guided session is in progress
-                    if let Some((title, step_num, total_steps, path)) = &guided_resume {
-                        ui.add_space(12.0);
-                        let banner = egui::Frame::new()
-                            .fill(colors().accent_bg)
-                            .corner_radius(12)
-                            .stroke(egui::Stroke::new(
-                                1.0_f32,
-                                colors().accent.gamma_multiply(0.55),
-                            ))
-                            .inner_margin(egui::Margin::symmetric(14, 10))
-                            .show(ui, |ui| {
-                                ui.set_width(ui.available_width());
-                                ui.horizontal(|ui| {
-                                    let (ic, _) = ui.allocate_exact_size(
-                                        egui::vec2(16.0, 16.0),
-                                        egui::Sense::hover(),
-                                    );
-                                    draw_icon_sized(
-                                        ui.painter(),
-                                        ic.center(),
-                                        Icon::Sparkles,
-                                        colors().accent,
-                                        15.0,
-                                    );
-                                    ui.vertical(|ui| {
-                                        ui.label(
-                                            RichText::new(format!(
-                                                "{} · {title}",
-                                                tr("Resume Guided Mode")
-                                            ))
-                                            .size(BODY)
-                                            .strong()
-                                            .color(colors().text),
-                                        );
-                                        ui.label(
-                                            RichText::new(format!(
-                                                "{} {step_num}/{total_steps} · {path}",
-                                                tr("Step")
-                                            ))
-                                            .size(SMALL)
-                                            .color(colors().secondary),
-                                        );
-                                    });
-                                    ui.with_layout(
-                                        egui::Layout::right_to_left(egui::Align::Center),
-                                        |ui| {
-                                            if pointer(ui.add(primary(tr("Continue")))).clicked() {
-                                                resume_guided = Some(path.clone());
-                                            }
-                                        },
-                                    );
-                                });
-                            });
-                        let _ = banner;
+                    });
+                    if rounded {
+                        ambient_top_glow(ui.painter(), composer.response.rect, 18.0);
                     }
 
                     // Continue where you left off: quick file chips
@@ -1002,9 +960,17 @@ impl Editor {
                                 );
                                 ui.painter().rect(
                                     chip_rect,
-                                    9,
-                                    fill,
-                                    egui::Stroke::new(1.0_f32, stroke),
+                                    if rounded { 9 } else { 4 },
+                                    if rounded {
+                                        fill
+                                    } else {
+                                        colors().hover.gamma_multiply(hover)
+                                    },
+                                    if rounded {
+                                        egui::Stroke::new(1.0_f32, stroke)
+                                    } else {
+                                        egui::Stroke::NONE
+                                    },
                                     egui::StrokeKind::Inside,
                                 );
                                 super::assets::file(
@@ -1013,7 +979,10 @@ impl Editor {
                                     file,
                                 );
                                 ui.painter()
-                                    .with_clip_rect(chip_rect.shrink2(egui::vec2(26.0, 0.0)))
+                                    .with_clip_rect(egui::Rect::from_min_max(
+                                        chip_rect.left_top() + egui::vec2(25.0, 0.0),
+                                        chip_rect.right_bottom() - egui::vec2(8.0, 0.0),
+                                    ))
                                     .text(
                                         chip_rect.left_center() + egui::vec2(26.0, 0.0),
                                         egui::Align2::LEFT_CENTER,
@@ -1029,46 +998,49 @@ impl Editor {
                     }
 
                     ui.add_space(12.0);
-                    // Quick-start rows on a translucent card so they stay readable over the background.
-                    egui::Frame::new()
-                        .fill(colors().surface)
-                        .corner_radius(12)
-                        .stroke(egui::Stroke::new(1.0_f32, colors().border))
-                        .inner_margin(egui::Margin::symmetric(6, 6))
-                        .show(ui, |ui| {
-                            let inner_w = ui.available_width();
-                            for (icon, color, label) in [
-                                (Icon::Compare, colors().accent, "Review my changes"),
-                                (Icon::Search, colors().success, "Plan an implementation"),
-                                (Icon::Terminal, colors().warning, "Find and fix a bug"),
-                                (Icon::Book, colors().error, "Write tests for a change"),
-                            ] {
-                                let (row_rect, resp) = ui.allocate_exact_size(
-                                    egui::vec2(inner_w, 32.0),
-                                    egui::Sense::click(),
-                                );
-                                if resp.hovered() {
-                                    ui.painter().rect_filled(row_rect, 7, colors().hover);
-                                }
-                                draw_icon_sized(
-                                    ui.painter(),
-                                    row_rect.left_center() + egui::vec2(14.0, 0.0),
-                                    icon,
-                                    color,
-                                    14.0,
-                                );
-                                ui.painter().text(
-                                    row_rect.left_center() + egui::vec2(34.0, 0.0),
-                                    egui::Align2::LEFT_CENTER,
-                                    tr(label),
-                                    egui::FontId::proportional(BODY),
-                                    colors().text,
-                                );
-                                if pointer(resp).clicked() {
-                                    quick_action = Some(label);
-                                }
+                    let quick_actions = if rounded {
+                        egui::Frame::new()
+                            .fill(colors().surface)
+                            .corner_radius(12)
+                            .stroke(egui::Stroke::new(1.0_f32, colors().border))
+                            .inner_margin(egui::Margin::symmetric(6, 6))
+                    } else {
+                        egui::Frame::new()
+                    };
+                    quick_actions.show(ui, |ui| {
+                        let inner_w = ui.available_width();
+                        for (icon, color, label) in [
+                            (Icon::Compare, colors().accent, "Review my changes"),
+                            (Icon::Search, colors().success, "Plan an implementation"),
+                            (Icon::Terminal, colors().warning, "Find and fix a bug"),
+                            (Icon::Book, colors().error, "Write tests for a change"),
+                        ] {
+                            let (row_rect, resp) = ui.allocate_exact_size(
+                                egui::vec2(inner_w, 32.0),
+                                egui::Sense::click(),
+                            );
+                            if resp.hovered() {
+                                ui.painter().rect_filled(row_rect, 7, colors().hover);
                             }
-                        });
+                            draw_icon_sized(
+                                ui.painter(),
+                                row_rect.left_center() + egui::vec2(14.0, 0.0),
+                                icon,
+                                color,
+                                14.0,
+                            );
+                            ui.painter().text(
+                                row_rect.left_center() + egui::vec2(34.0, 0.0),
+                                egui::Align2::LEFT_CENTER,
+                                tr(label),
+                                egui::FontId::proportional(BODY),
+                                colors().text,
+                            );
+                            if pointer(resp).clicked() {
+                                quick_action = Some(label);
+                            }
+                        }
+                    });
                 });
         });
         ui.ctx().data_mut(|d| {
@@ -1078,10 +1050,6 @@ impl Editor {
         self.remember_chat_layout();
         if let Some(file) = open_resume_file {
             self.open_file(file);
-        }
-        if let Some(path) = resume_guided {
-            self.guided.open = true;
-            self.open_guided_file(&path);
         }
         if open_add_ai {
             self.open_providers();
@@ -1114,19 +1082,7 @@ impl Editor {
                 self.skills
                     .auto_select_for_prompt(&self.preferences.skills, &trimmed);
             }
-            let outgoing = if self.guided.armed {
-                super::guided::build_guided_prompt_with_style(
-                    &trimmed,
-                    self.preferences.guided.flow_order,
-                    self.preferences.guided.style,
-                )
-            } else {
-                trimmed
-            };
-            if let Some(session_id) = self.start_chat_from_home(ui.ctx(), &outgoing) {
-                if self.guided.armed {
-                    self.guided.watching_session = Some(session_id);
-                }
+            if self.start_chat_from_home(ui.ctx(), &trimmed).is_some() {
                 self.chat.prompt.clear();
             }
         }
@@ -1596,7 +1552,7 @@ impl Editor {
                 ui.set_width(width);
                 ui.set_height(height);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(tr("Settings")).size(LEAD).strong());
+                    ui.label(RichText::new(tr("Settings")).font(heading_font(LEAD)).strong());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if icon_button(ui, Icon::Close, "Close", false).clicked() {
                             open = false;
@@ -1611,6 +1567,7 @@ impl Editor {
                     self.preferences.brightness.to_bits(),
                 );
                 let old_fonts = (self.preferences.ubuntu_interface,self.preferences.hack_editor);
+                let rounded = active().uses_oled_layout();
                 let nav_w = 196.0;
                 let content_h = (height - 46.0).max(220.0);
                 ui.horizontal_top(|ui| {
@@ -1688,18 +1645,26 @@ impl Editor {
                         },
                     );
                     ui.add_space(6.0);
-                    // Right minimalist content column (explicit top-down layout inside a defined card).
                     let body_w = (ui.available_width() - 4.0).max(260.0);
                     ui.allocate_ui_with_layout(
                         egui::vec2(body_w, content_h),
                         egui::Layout::top_down(egui::Align::Min),
                         |ui| {
-                            egui::Frame::new()
-                                .fill(colors().inset)
-                                .corner_radius(8)
-                                .stroke(egui::Stroke::new(1.0_f32, colors().border))
-                                .inner_margin(egui::Margin::same(16))
-                                .show(ui, |ui| {
+                            let frame = egui::Frame::new().inner_margin(egui::Margin::same(16));
+                            let frame = if rounded {
+                                frame.fill(colors().inset)
+                                    .corner_radius(8)
+                                    .stroke(egui::Stroke::new(1.0_f32, colors().border))
+                            } else {
+                                let edge = ui.available_rect_before_wrap();
+                                ui.painter().vline(
+                                    edge.left(),
+                                    egui::Rangef::new(edge.top() + 4.0, edge.top() + content_h - 4.0),
+                                    egui::Stroke::new(1.0_f32, colors().border),
+                                );
+                                frame
+                            };
+                            frame.show(ui, |ui| {
                                     ui.set_min_size(egui::vec2(
                                         (body_w - 32.0).max(220.0),
                                         (content_h - 32.0).max(160.0),
@@ -1711,7 +1676,7 @@ impl Editor {
                                             ui.set_width(ui.available_width());
                                             ui.label(
                                                 RichText::new(tr(active_tab.label()))
-                                                    .size(HEADING)
+                                                    .font(heading_font(HEADING))
                                                     .strong(),
                                             );
                                             ui.add_space(12.0);
@@ -1825,7 +1790,7 @@ impl Editor {
                                     );
                                 }
                                 SettingsSection::Appearance => {
-                                    setting_row(ui, "Interface font", "Menus, panels and conversations", |ui| {
+                                    setting_row(ui, "Interface font", "Menus and controls", |ui| {
                                         egui::ComboBox::from_id_salt("interface-typeface").selected_text(if self.preferences.ubuntu_interface {"Ubuntu Light"}else{"Geist"}).show_ui(ui,|ui| {
                                             ui.selectable_value(&mut self.preferences.ubuntu_interface,false,"Geist");
                                             ui.selectable_value(&mut self.preferences.ubuntu_interface,true,"Ubuntu Light");
@@ -2169,6 +2134,19 @@ impl Editor {
                                     setting_row(ui, "Font ligatures", "Draw =>, !=, ->, <= and similar sequences as single symbols.", |ui| {
                                         checkbox(ui, &mut self.preferences.font_ligatures, tr("Enabled"));
                                     });
+                                    setting_row(ui, "Smooth caret movement", "Animate the caret when typing or clicking another line.", |ui| {
+                                        checkbox(ui, &mut self.preferences.smooth_caret, tr("Enabled"));
+                                    });
+                                    setting_row(ui, "Caret blinking", "Choose how the text cursor blinks when idle.", |ui| {
+                                        let mode = &mut self.preferences.caret_blinking;
+                                        egui::ComboBox::from_id_salt("caret-blinking")
+                                            .selected_text(tr(mode.label()))
+                                            .show_ui(ui, |ui| {
+                                                for choice in super::caret::Blinking::ALL {
+                                                    ui.selectable_value(mode, choice, tr(choice.label()));
+                                                }
+                                            });
+                                    });
                                     setting_row(ui, "Word wrap", "Wrap long lines at the editor width (Alt+Z).", |ui| {
                                         checkbox(ui, &mut self.preferences.word_wrap, tr("Enabled"));
                                     });
@@ -2253,47 +2231,9 @@ impl Editor {
                                         ))
                                         .wrap(),
                                     );
-                                    ui.add_space(12.0);
-                                    ui.separator();
-                                    ui.add_space(8.0);
-                                    ui.label(
-                                        RichText::new(tr("Guided Mode"))
-                                            .size(LEAD)
-                                            .strong()
-                                            .color(colors().text),
-                                    );
-                                    ui.add_space(4.0);
-                                    ui.horizontal(|ui| {
-                                        ui.label(secondary(tr("Step order")));
-                                        ui.selectable_value(
-                                            &mut self.preferences.guided.flow_order,
-                                            super::guided::FlowOrder::Natural,
-                                            tr("Natural (Just-in-Time)"),
-                                        );
-                                        ui.selectable_value(
-                                            &mut self.preferences.guided.flow_order,
-                                            super::guided::FlowOrder::BottomUp,
-                                            tr("Dependencies first"),
-                                        );
-                                    });
-                                    ui.horizontal(|ui| {
-                                        ui.label(secondary(tr("Line matching")));
-                                        ui.selectable_value(
-                                            &mut self.preferences.guided.match_mode,
-                                            super::guided::MatchMode::Flexible,
-                                            tr("Flexible"),
-                                        );
-                                        ui.selectable_value(
-                                            &mut self.preferences.guided.match_mode,
-                                            super::guided::MatchMode::Strict,
-                                            tr("Strict"),
-                                        );
-                                    });
-                                    checkbox(
-                                        ui,
-                                        &mut self.preferences.guided.show_why,
-                                        tr("Show step explanations"),
-                                    );
+                                }
+                                SettingsSection::WindowShortcuts => {
+                                    self.preferences.window_bindings.settings(ui);
                                 }
                                 SettingsSection::Notifications => {
                                     setting_row(
@@ -2399,7 +2339,7 @@ impl Editor {
                                                             &mut self.hub.agents.secret,
                                                         )
                                                         .password(true)
-                                                        .hint_text(tr("Paste API key"))
+                                                        .hint_text(super::theme::placeholder(tr("Paste API key")))
                                                         .desired_width(240.0),
                                                     );
                                                     if ui.add(primary(tr("Save"))).clicked() {
@@ -2452,7 +2392,7 @@ impl Editor {
                                         ui,
                                         "agent-rules",
                                         TextEdit::multiline(&mut rules_draft)
-                                            .hint_text(tr("Write strict rules for all AI models, Agent Hub, and Luma…"))
+                                            .hint_text(super::theme::placeholder(tr("Write strict rules for all AI models, Agent Hub, and Luma…")))
                                             .desired_rows(6)
                                             .desired_width(f32::INFINITY)
                                             .char_limit(24_000),
@@ -2600,7 +2540,7 @@ impl Editor {
                 ui.add_space(6.0);
                 ui.add(
                     egui::Label::new(muted(tr(
-                        "Third-party assets: Lucide Icons (ISC), Material Icon Theme (MIT), Geist & IBM Plex Mono (OFL).",
+                        "Third-party assets: Lucide Icons (ISC), Material Icon Theme (MIT), Geist, Source Sans 3 & IBM Plex Mono (OFL).",
                     )))
                     .wrap(),
                 );
@@ -2635,7 +2575,7 @@ impl Editor {
                     );
                     ui.add(
                         TextEdit::singleline(&mut self.notifications_query)
-                            .hint_text(tr("Search notifications"))
+                            .hint_text(super::theme::placeholder(tr("Search notifications")))
                             .frame(false)
                             .desired_width((ui.available_width() - 34.0).max(120.0))
                             .char_limit(120),
@@ -2780,7 +2720,9 @@ impl Editor {
                     );
                     let input = ui.add(
                         TextEdit::singleline(&mut palette.query)
-                            .hint_text(tr("Find a file, > command, @ project, ? Codex"))
+                            .hint_text(super::theme::placeholder(tr(
+                                "Find a file, > command, @ project, ? Codex",
+                            )))
                             .frame(false)
                             .desired_width((ui.available_width() - 36.0).max(120.0))
                             .char_limit(12_000),
@@ -3217,6 +3159,7 @@ enum SettingsSection {
     Appearance,
     Background,
     Editor,
+    WindowShortcuts,
     Notifications,
     Agents,
     Account,
@@ -3224,11 +3167,12 @@ enum SettingsSection {
 }
 
 impl SettingsSection {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::General,
         Self::Appearance,
         Self::Background,
         Self::Editor,
+        Self::WindowShortcuts,
         Self::Notifications,
         Self::Agents,
         Self::Account,
@@ -3241,6 +3185,7 @@ impl SettingsSection {
             Self::Appearance => "Appearance",
             Self::Background => "Background & ASCII",
             Self::Editor => "Editor",
+            Self::WindowShortcuts => "Window shortcuts",
             Self::Notifications => "Notifications",
             Self::Agents => "Agents",
             Self::Account => "COVALOS account",
@@ -3254,6 +3199,7 @@ impl SettingsSection {
             Self::Appearance => Icon::Palette,
             Self::Background => Icon::Sparkles,
             Self::Editor => Icon::Code,
+            Self::WindowShortcuts => Icon::Layers,
             Self::Notifications => Icon::Bell,
             Self::Agents => Icon::Hub,
             Self::Account => Icon::Refresh,
@@ -3266,7 +3212,10 @@ impl SettingsSection {
             Self::General => "general version language import setup shortcut",
             Self::Appearance => "appearance theme obsidian dark light scale zoom motion contrast",
             Self::Background => "background ascii dither bloom orbital luma mascot tint",
-            Self::Editor => "editor font size syntax colors density compact",
+            Self::Editor => "editor font size syntax colors density compact cursor caret blinking",
+            Self::WindowShortcuts => {
+                "shortcuts keybindings windows floating move atajos ventanas flotantes"
+            }
             Self::Notifications => "notifications quiet taskbar attention",
             Self::Agents => "agents auto buffer edits",
             Self::Account => "account cloud sync supabase sign in phone mobile remote",
@@ -3315,13 +3264,27 @@ pub(super) fn setting_row(ui: &mut Ui, title: &str, subtitle: &str, control: imp
                 ui.set_width(left_w);
                 ui.label(
                     RichText::new(tr(title))
-                        .size(BODY)
+                        .font(heading_font(BODY))
                         .color(colors().text)
                         .strong(),
                 );
                 if !subtitle.is_empty() {
                     ui.add_space(2.0);
-                    ui.add(egui::Label::new(muted(subtitle)).wrap());
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(tr(subtitle))
+                                .font(reading_font(
+                                    SMALL
+                                        + if active().uses_oled_layout() {
+                                            0.0
+                                        } else {
+                                            1.0
+                                        },
+                                ))
+                                .color(colors().muted),
+                        )
+                        .wrap(),
+                    );
                 }
             },
         );
@@ -3337,7 +3300,11 @@ pub(super) fn setting_row(ui: &mut Ui, title: &str, subtitle: &str, control: imp
 }
 
 fn home_card(ui: &mut Ui, width: f32, icon: Icon, title: &str, detail: &str) -> egui::Response {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 64.0), egui::Sense::click());
+    let rounded = active().uses_oled_layout();
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(width, if rounded { 64.0 } else { 58.0 }),
+        egui::Sense::click(),
+    );
     #[cfg(test)]
     super::motion::record(ui, format!("Home {title}"), rect);
     let hover = super::motion::state(
@@ -3352,61 +3319,71 @@ fn home_card(ui: &mut Ui, width: f32, icon: Icon, title: &str, detail: &str) -> 
         response.is_pointer_button_down_on(),
         super::motion::HOVER,
     );
-    let r = rect.translate(egui::vec2(0.0, -2.0 * hover + press * 1.5));
+    let r = if rounded {
+        rect.translate(egui::vec2(0.0, -2.0 * hover + press * 1.5))
+    } else {
+        rect
+    };
     let painter = ui.painter();
-    if hover > 0.01 {
-        painter.add(
-            egui::Shadow {
-                offset: [0, 6],
-                blur: 18,
-                spread: 0,
-                color: egui::Color32::from_black_alpha((60.0 * hover) as u8),
-            }
-            .as_shape(r, 12),
+    if rounded {
+        if hover > 0.01 {
+            painter.add(
+                egui::Shadow {
+                    offset: [0, 6],
+                    blur: 18,
+                    spread: 0,
+                    color: egui::Color32::from_black_alpha((60.0 * hover) as u8),
+                }
+                .as_shape(r, 12),
+            );
+        }
+        painter.rect(
+            r,
+            12,
+            super::motion::blend(
+                colors().surface.gamma_multiply(0.92),
+                colors().elevated,
+                hover,
+            ),
+            egui::Stroke::new(
+                1.0_f32,
+                super::motion::blend(colors().border, colors().accent.gamma_multiply(0.7), hover),
+            ),
+            egui::StrokeKind::Inside,
         );
+    } else if hover > 0.01 {
+        painter.rect_filled(r, 5, colors().hover.gamma_multiply(hover));
     }
-    painter.rect(
-        r,
-        12,
-        super::motion::blend(
-            colors().surface.gamma_multiply(0.92),
-            colors().elevated,
-            hover,
-        ),
-        egui::Stroke::new(
-            1.0_f32,
-            super::motion::blend(colors().border, colors().accent.gamma_multiply(0.7), hover),
-        ),
-        egui::StrokeKind::Inside,
-    );
     let tile = egui::Rect::from_center_size(
-        r.left_center() + egui::vec2(32.0, 0.0),
+        r.left_center() + egui::vec2(if rounded { 32.0 } else { 22.0 }, 0.0),
         egui::vec2(36.0, 36.0),
     );
-    painter.rect_filled(
-        tile,
-        10,
-        super::motion::blend(colors().inset, colors().accent_bg, hover),
-    );
+    if rounded {
+        painter.rect_filled(
+            tile,
+            10,
+            super::motion::blend(colors().inset, colors().accent_bg, hover),
+        );
+    }
     draw_icon(
         painter,
         tile.center(),
         icon,
         super::motion::blend(colors().secondary, colors().accent_hover, hover),
     );
-    let text = r.left_center() + egui::vec2(62.0, 0.0);
+    let text = r.left_center() + egui::vec2(if rounded { 62.0 } else { 46.0 }, 0.0);
     painter.text(
         text - egui::vec2(0.0, 9.0),
         egui::Align2::LEFT_CENTER,
         tr(title),
-        egui::FontId::proportional(BODY + 1.0),
+        heading_font(BODY + 1.0),
         colors().text,
     );
     painter.text(
         text + egui::vec2(0.0, 10.0),
         egui::Align2::LEFT_CENTER,
         tr(detail),
-        egui::FontId::proportional(SMALL),
+        reading_font(SMALL + if rounded { 0.0 } else { 0.5 }),
         colors().muted,
     );
     // Arrow nudges right on hover.
