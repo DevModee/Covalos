@@ -43,7 +43,12 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
         "connectors",
         "documentation",
         "detached-connectors",
+        "detached-editor",
+        "redocked-editor",
+        "luau-explorer",
     ];
+    const ENV_FILE: &str = ".env.example";
+    const ENV_BUFFER: &str = "# Local settings\nAPP_NAME=\"Covalos\"\nPORT=8080\n";
 
     struct Review {
         editor: Editor,
@@ -68,6 +73,11 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     impl Review {
+        fn editor_viewport(&self) -> egui::ViewportId {
+            let path = self.root.join(ENV_FILE).canonicalize().unwrap();
+            egui::ViewportId::from_hash_of(("native-editor", path))
+        }
+
         fn enter(&mut self, ctx: &egui::Context) {
             self.editor.palette = None;
             self.editor.settings_open = false;
@@ -230,6 +240,29 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                     );
                 }
                 32 => self.editor.detach_agent_hub(),
+                33 => {
+                    ctx.send_viewport_cmd_to(
+                        egui::ViewportId::from_hash_of("covalos-reference-window"),
+                        ViewportCommand::Close,
+                    );
+                    let path = self.root.join(ENV_FILE);
+                    std::fs::write(&path, "# Local settings\n").unwrap();
+                    self.editor.open_file(path);
+                    let index = self.editor.active.unwrap();
+                    self.editor.documents[index].text = ENV_BUFFER.into();
+                    self.editor.documents[index].update_dirty();
+                    self.editor.detach(index);
+                }
+                34 => ctx.send_viewport_cmd_to(self.editor_viewport(), ViewportCommand::Close),
+                35 => {
+                    let path = self.root.join("src/Turno.server.luau");
+                    std::fs::write(&path, "--!strict\nexport type PlayerState = { cash: number }\n\nlocal Turno = {}\nfunction Turno.sell(state: PlayerState): number\n    state.cash += 12\n    print(`Sold for {state.cash}`)\n    return state.cash\nend\n\nreturn Turno\n").unwrap();
+                    self.editor.directories.clear();
+                    self.editor.open_file(path);
+                    self.editor.sidebar_open = false;
+                    self.editor.preferences.sidebar_width = 115.0;
+                    self.editor.preferences.assistant_open = false;
+                }
                 13 | 14 => {
                     self.editor.companion.open = false;
                     self.editor.documents.clear();
@@ -371,6 +404,8 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                 (16, 6) => Some("Model picker"),
                 (20, 6) => Some("Set up Antigravity"),
                 (30, 6) => Some("Agent Hub connectors"),
+                (33, 6) => Some("Open in a separate window"),
+                (35, 6) => Some("Sidebar rail Explorer"),
                 _ => None,
             } {
                 let pos = ctx
@@ -487,6 +522,27 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                         assert!(
                             targets.is_some_and(|targets| targets.contains_key("Hub MCP servers"))
                         );
+                    }
+                    33 => {
+                        let viewport = self.editor_viewport();
+                        assert!(ctx.input(|input| input.raw.viewports.contains_key(&viewport)));
+                        assert!(self.editor.clean.floating.iter().any(|file| file.native));
+                    }
+                    34 => {
+                        let doc = &self.editor.documents[self.editor.active.unwrap()];
+                        assert!(doc.path.ends_with(ENV_FILE));
+                        assert_eq!(doc.text, ENV_BUFFER);
+                        assert!(doc.dirty);
+                        assert!(!self.editor.clean.is_floating(&doc.path));
+                        assert_eq!(
+                            std::fs::read_to_string(&doc.path).unwrap(),
+                            "# Local settings\n"
+                        );
+                    }
+                    35 => {
+                        assert!(self.editor.sidebar_visible());
+                        let doc = &self.editor.documents[self.editor.active.unwrap()];
+                        assert!(doc.path.ends_with("Turno.server.luau"));
                     }
                     _ => {}
                 }

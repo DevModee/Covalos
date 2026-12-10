@@ -77,7 +77,7 @@ try {
         'assets/icons/ui/LICENSE', 'assets/icons/ui/provenance.json',
         'assets/icons/material/LICENSE', 'assets/icons/material/provenance.json',
         'assets/icons/vscode/LICENSE', 'assets/icons/vscode/provenance.json',
-        'assets/brands/PROVENANCE.md'
+        'assets/brands/PROVENANCE.md', 'assets/licenses/two-face-syntaxes.md'
     )
     foreach ($relative in $assetNotices) {
         $source = Join-Path $repo $relative

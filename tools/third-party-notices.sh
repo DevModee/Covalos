@@ -51,7 +51,7 @@ done <<< "$packages"
 
 for asset in assets/fonts/Geist-OFL.txt assets/fonts/IBMPlexMono-OFL.txt assets/fonts/SourceSans3-OFL.txt \
   assets/icons/ui/LICENSE assets/icons/material/LICENSE assets/icons/vscode/LICENSE \
-  assets/brands/PROVENANCE.md; do
+  assets/brands/PROVENANCE.md assets/licenses/two-face-syntaxes.md; do
   if [ -f "$repo/$asset" ]; then
     cp "$repo/$asset" "$out/licenses/$(echo "$asset" | tr '/' '-')"
   fi
