@@ -265,7 +265,7 @@ impl Editor {
                         self.clean
                             .floating
                             .iter_mut()
-                            .find(|file| Some(file.input_id()) == focused)
+                            .find(|file| !file.native && Some(file.input_id()) == focused)
                             .map(|file| &mut file.placement)
                     });
                 if let Some(placement) = placement {
@@ -291,7 +291,7 @@ impl Editor {
             .clean
             .floating
             .iter()
-            .filter(|_| !self.hub_open && !self.studio_open);
+            .filter(|file| file.native || (!self.hub_open && !self.studio_open));
         let terminals = self.terminals.floating.iter();
         let targets: Vec<_> = editors
             .map(|file| (file.input_id(), Some(file.path.clone())))

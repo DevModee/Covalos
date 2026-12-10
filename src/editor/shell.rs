@@ -2292,7 +2292,7 @@ impl Editor {
                                         && let Some(rt) = self.hub.agents.runtime.as_mut()
                                     {
                                         ui.menu_button(tr("Add API key"), |ui| {
-                                            for kind in [covalos_agents::ProviderKind::ClaudeCode, covalos_agents::ProviderKind::Codex, covalos_agents::ProviderKind::Gemini] {
+                                            for kind in [covalos_agents::ProviderKind::ClaudeCode, covalos_agents::ProviderKind::Codex, covalos_agents::ProviderKind::Gemini, covalos_agents::ProviderKind::OpenRouter] {
                                                 let name = super::agent_chat::provider_name(&kind);
                                                 if ui.button(name).clicked() {
                                                     let result = super::agent_hub::new_account_id(&kind).and_then(|id| {
@@ -2376,6 +2376,9 @@ impl Editor {
                                                         self.hub.agents.secret_for = None;
                                                     }
                                                 });
+                                            }
+                                            if acc.provider == covalos_agents::ProviderKind::OpenRouter {
+                                                openrouter_settings(ui, rt, acc);
                                             }
                                         }
                                         if let Some(id) = remove_api {
@@ -3275,6 +3278,96 @@ fn format_tokens(n: u64) -> String {
     } else {
         n.to_string()
     }
+}
+
+fn openrouter_settings(
+    ui: &mut Ui,
+    runtime: &mut crate::agents_runtime::Runtime,
+    account: &covalos_agents::Account,
+) {
+    use crate::agents_runtime::Connection;
+    use covalos_agents::ProviderKind;
+
+    if runtime.program(&ProviderKind::Codex).is_none() {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(muted("OpenRouter uses the Codex CLI to run editor agents."));
+            let installing = runtime.installing.contains_key(&ProviderKind::Codex);
+            let label = if installing {
+                "Installing…"
+            } else {
+                "Install runtime"
+            };
+            if ui
+                .add_enabled(!installing, egui::Button::new(tr(label)))
+                .clicked()
+                && let Err(error) = runtime.install_provider(ProviderKind::Codex)
+            {
+                runtime.notice = Some((false, error));
+            }
+        });
+    } else {
+        let connection = runtime.connection.get(&account.id);
+        if let Some(Connection::Unknown(error)) = connection {
+            ui.colored_label(colors().error, tr(error));
+        }
+        if runtime.has_api_key(account) == Some(true)
+            && ui
+                .add_enabled(
+                    connection != Some(&Connection::Checking),
+                    egui::Button::new(tr("Check API key")),
+                )
+                .clicked()
+        {
+            runtime.refresh_connection(&account.id);
+        }
+        if let Some(warning) = runtime.catalog_warning(&account.id) {
+            ui.label(muted(tr(warning)));
+        }
+    }
+
+    ui.label(RichText::new(tr("OpenRouter fallback preset")).strong());
+    ui.label(muted("Set the model order in OpenRouter, then paste the preset here. Leave it empty to use OpenRouter Auto."));
+    let id = ui.make_persistent_id(("openrouter-preset", &account.id));
+    let mut value = ui
+        .ctx()
+        .data(|data| data.get_temp::<String>(id))
+        .unwrap_or_else(|| account.default_model.clone().unwrap_or_default());
+    ui.horizontal_wrapped(|ui| {
+        let input = text_field(
+            ui,
+            id,
+            TextEdit::singleline(&mut value)
+                .hint_text(placeholder("@preset/coding"))
+                .desired_width(185.0)
+                .char_limit(128),
+        );
+        let preset = value.trim();
+        let valid = preset.is_empty() || crate::agent_provider::openrouter_preset_valid(preset);
+        if input.changed() {
+            ui.ctx()
+                .data_mut(|data| data.insert_temp(id, value.clone()));
+        }
+        if ui
+            .add_enabled(
+                valid && preset != account.default_model.as_deref().unwrap_or(""),
+                primary("Save"),
+            )
+            .clicked()
+        {
+            let mut updated = account.clone();
+            updated.default_model = (!preset.is_empty()).then(|| preset.to_owned());
+            match runtime.update_account(updated) {
+                Ok(()) => {
+                    ui.ctx().data_mut(|data| data.remove::<String>(id));
+                }
+                Err(error) => runtime.notice = Some((false, error)),
+            }
+        }
+        ui.hyperlink_to(
+            tr("OpenRouter presets"),
+            "https://openrouter.ai/settings/presets",
+        );
+    });
 }
 
 pub(super) fn setting_row(ui: &mut Ui, title: &str, subtitle: &str, control: impl FnOnce(&mut Ui)) {

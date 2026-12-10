@@ -546,7 +546,7 @@ impl Editor {
             self.git_refresh(ui.ctx(), None);
         }
         // Two tabs: Changes and History, and GitHub (PRs and issues).
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             for (tab, label) in [
                 (SourceTab::Changes, "Changes"),
@@ -586,27 +586,33 @@ impl Editor {
     }
 
     fn github_view(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
-            for (kind, label) in [
-                (GitHubKind::PullRequests, "Pull Requests"),
-                (GitHubKind::Issues, "Issues"),
-            ] {
-                let selected = self.tools.github_kind == kind;
-                if ui.selectable_label(selected, tr(label)).clicked() && !selected {
-                    self.tools.github_kind = kind;
-                    self.github_refresh(ui.ctx());
-                }
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
+            Layout::right_to_left(Align::Center),
+            |ui| {
                 if icon_button(ui, Icon::Refresh, "Refresh changes", false).clicked() {
                     self.github_refresh(ui.ctx());
                 }
                 if self.tools.github_job.is_some() {
                     busy_indicator(ui);
                 }
-            });
-        });
+                ui.vertical(|ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 4.0;
+                        for (kind, label) in [
+                            (GitHubKind::PullRequests, "Pull Requests"),
+                            (GitHubKind::Issues, "Issues"),
+                        ] {
+                            let selected = self.tools.github_kind == kind;
+                            if ui.selectable_label(selected, tr(label)).clicked() && !selected {
+                                self.tools.github_kind = kind;
+                                self.github_refresh(ui.ctx());
+                            }
+                        }
+                    });
+                });
+            },
+        );
         ui.add_space(6.0);
         if let Some(err) = &self.tools.github_error {
             egui::Frame::new()
@@ -663,16 +669,21 @@ impl Editor {
                                     .truncate(),
                                 );
                             });
-                            ui.horizontal(|ui| {
-                                ui.label(muted(&item.author));
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
+                                Layout::right_to_left(Align::Center),
+                                |ui| {
                                     ui.label(
                                         RichText::new(&item.state)
                                             .size(11.0)
                                             .color(colors().success),
                                     );
-                                });
-                            });
+                                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                                        ui.add(egui::Label::new(muted(&item.author)).truncate())
+                                            .on_hover_text(&item.author);
+                                    });
+                                },
+                            );
                         })
                         .response
                         .interact(egui::Sense::click())
@@ -703,25 +714,60 @@ impl Editor {
             && status.branch.is_none()
             && self.tools.git_view.contains("not a git repository");
         // Branch header: branch chip, upstream drift and a refresh action.
-        ui.horizontal(|ui| {
-            let (_, mark) = ui.allocate_space(egui::vec2(18.0, 24.0));
-            draw_icon_sized(
-                ui.painter(),
-                mark.center(),
-                Icon::Git,
-                colors().accent,
-                15.0,
-            );
-            let branch = status.branch.clone().unwrap_or_else(|| {
-                if not_repository {
-                    tr("No repository").to_owned()
-                } else {
-                    "—".into()
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), ui.spacing().interact_size.y),
+            Layout::right_to_left(Align::Center),
+            |ui| {
+                let refresh = icon_button(ui, Icon::Refresh, "Refresh changes", false);
+                #[cfg(test)]
+                super::motion::record(ui, "Git refresh", refresh.rect);
+                if refresh.clicked() {
+                    self.git_refresh(ui.ctx(), None);
                 }
-            });
-            ui.add(
-                egui::Label::new(RichText::new(branch).strong().color(colors().text)).truncate(),
-            );
+                if self.tools.git.is_some() {
+                    busy_indicator(ui);
+                }
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    let (_, mark) = ui.allocate_space(egui::vec2(18.0, 24.0));
+                    draw_icon_sized(
+                        ui.painter(),
+                        mark.center(),
+                        Icon::Git,
+                        colors().accent,
+                        15.0,
+                    );
+                    let branch = status.branch.as_deref().unwrap_or(if not_repository {
+                        tr("No repository")
+                    } else {
+                        "—"
+                    });
+                    let label =
+                        egui::Label::new(RichText::new(branch).strong().color(colors().text));
+                    let title = ui
+                        .add(if not_repository {
+                            label.wrap()
+                        } else {
+                            label.truncate()
+                        })
+                        .on_hover_text(branch);
+                    #[cfg(test)]
+                    super::motion::record(ui, "Git branch", title.rect);
+                    let _ = title;
+                });
+            },
+        );
+        if not_repository {
+            ui.add_space(6.0);
+            ui.add(egui::Label::new(muted("This folder is not a Git repository.")).wrap());
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            if let Some(upstream) = &status.upstream {
+                ui.add(
+                    egui::Label::new(muted(format!("{} {upstream}", tr("Tracking")))).truncate(),
+                )
+                .on_hover_text(upstream);
+            }
             if status.ahead > 0 {
                 ui.label(
                     RichText::new(format!("↑{}", status.ahead))
@@ -736,23 +782,8 @@ impl Editor {
                         .color(colors().warning),
                 );
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if icon_button(ui, Icon::Refresh, "Refresh changes", false).clicked() {
-                    self.git_refresh(ui.ctx(), None);
-                }
-                if self.tools.git.is_some() {
-                    busy_indicator(ui);
-                }
-            });
         });
-        if let Some(upstream) = &status.upstream {
-            ui.label(muted(format!("{} {upstream}", tr("Tracking"))));
-        }
         ui.add_space(6.0);
-        if not_repository {
-            ui.label(muted("This folder is not a Git repository."));
-            return;
-        }
         // Commit composer card (commit message + Stage all + Commit button).
         let mut do_commit = false;
         egui::Frame::new()
@@ -771,15 +802,13 @@ impl Editor {
                         .char_limit(500),
                 );
                 ui.add_space(4.0);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     checkbox(ui, &mut self.tools.stage_all, tr("Stage all"));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let can_commit = !self.tools.commit_message.trim().is_empty()
-                            && self.tools.commit_job.is_none();
-                        if ui.add_enabled(can_commit, primary(tr("Commit"))).clicked() {
-                            do_commit = true;
-                        }
-                    });
+                    let can_commit = !self.tools.commit_message.trim().is_empty()
+                        && self.tools.commit_job.is_none();
+                    if ui.add_enabled(can_commit, primary(tr("Commit"))).clicked() {
+                        do_commit = true;
+                    }
                 });
             });
         if do_commit {
@@ -1496,6 +1525,32 @@ fn parse_github_items(raw: &str) -> Result<Vec<GitHubItem>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn narrow_git_header_keeps_branch_and_refresh_separate() {
+        let ctx = Context::default();
+        let mut editor = Editor::new(&ctx, None, Default::default());
+        editor.tools.git_view = "fatal: not a git repository".into();
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(140.0, 420.0),
+            )),
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| editor.git_status_view(ui));
+        });
+        let targets = ctx
+            .data(|data| {
+                data.get_temp::<std::collections::HashMap<String, egui::Rect>>(egui::Id::new(
+                    "native-review-targets",
+                ))
+            })
+            .unwrap();
+        assert!(targets["Git branch"].top() < 40.0);
+        assert!(targets["Git branch"].right() <= targets["Git refresh"].left());
+    }
 
     #[test]
     fn dock_reveals_and_hides_without_changing_the_saved_height() {

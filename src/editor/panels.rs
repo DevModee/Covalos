@@ -135,6 +135,11 @@ impl Editor {
     }
 
     pub(super) fn toggle_sidebar(&mut self) {
+        if std::mem::take(&mut self.clean.focus) {
+            self.sidebar_open = true;
+            self.sidebar_requested |= self.root.is_none();
+            return;
+        }
         if self.root.is_none() {
             self.sidebar_requested = !self.sidebar_requested;
             self.sidebar_open = self.sidebar_requested;
@@ -144,6 +149,7 @@ impl Editor {
     }
 
     pub(super) fn show_workspace_search(&mut self) {
+        self.clean.focus = false;
         self.sidebar = Sidebar::Search;
         self.sidebar_open = true;
         if self.root.is_none() {
@@ -523,11 +529,16 @@ impl Editor {
                         (Sidebar::Git, Icon::Git, "Source control"),
                         (Sidebar::Chats, Icon::History, "Conversations"),
                     ] {
-                        let shown = !self.connectors.docked()
+                        let shown = !self.clean.focus
+                            && !self.connectors.docked()
                             && !self.studio_open
                             && self.sidebar_visible()
                             && self.sidebar == tab;
-                        if icon_button(ui, icon, label, shown).clicked() {
+                        let button = icon_button(ui, icon, label, shown);
+                        #[cfg(test)]
+                        super::motion::record(ui, format!("Sidebar rail {label}"), button.rect);
+                        if button.clicked() {
+                            self.clean.focus = false;
                             self.connectors.close_docked();
                             self.studio_open = false;
                             if shown {
@@ -676,9 +687,9 @@ impl Editor {
         } else {
             0.0
         };
-        let max = (ctx.content_rect().width() - RAIL_WIDTH - MIN_EDITOR_WIDTH - assistant)
-            .clamp(180.0, 480.0);
-        let min = (110.0 * zoom).min(max);
+        let available = ctx.available_rect().width();
+        let min = (180.0 * zoom.max(1.0)).min((available - MIN_EDITOR_WIDTH).max(1.0));
+        let max = (available - MIN_EDITOR_WIDTH - assistant).clamp(min, 480.0);
         let mut collapse_sidebar = false;
         let panel = SidePanel::left("workspace")
             .default_width(self.preferences.sidebar_width.clamp(min, max))
@@ -686,45 +697,62 @@ impl Editor {
             .show_separator_line(false)
             .frame(sidebar_frame(Margin::symmetric(PANEL_PADDING, 8)));
         let panel = show_resizable_side_panel(panel, ctx, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.set_clip_rect(ui.clip_rect().intersect(ui.max_rect()));
             let mut selected = None;
             // The project switcher lives in the title bar.
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 4.0;
-                if icon_button_sized(ui, Icon::PanelLeft, "Toggle sidebar", false, 24.0).clicked() {
-                    collapse_sidebar = true;
-                }
-                let title = match self.sidebar {
-                    Sidebar::Files => "Explorer",
-                    Sidebar::Search => "Search",
-                    Sidebar::Git => "Git",
-                    Sidebar::Chats => "Conversations",
-                };
-                let heading = ui.add(
-                    egui::Label::new(RichText::new(tr(title)).strong().color(colors().secondary))
-                        .truncate()
-                        .sense(egui::Sense::click()),
-                );
-                if let Some(root) = self.root.clone() {
-                    heading.context_menu(|ui| {
-                        selected = super::files::tree_menu(ui, &root, &root, true);
-                    });
-                    if self.sidebar == Sidebar::Files {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.spacing_mut().item_spacing.x = 2.0;
-                            if icon_button_sized(ui, Icon::Refresh, "Refresh files", false, 24.0)
-                                .clicked()
-                            {
-                                self.directories.clear();
-                            }
-                            if icon_button_sized(ui, Icon::FilePlus, "New file", false, 24.0)
-                                .clicked()
-                            {
-                                self.begin_entry(super::files::EntryKind::File, root.clone(), None);
-                            }
-                        });
+            ui.allocate_ui_with_layout(
+                egui::vec2(ui.available_width(), 24.0),
+                Layout::right_to_left(Align::Center),
+                |ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    if let Some(root) = self.root.clone()
+                        && self.sidebar == Sidebar::Files
+                    {
+                        if icon_button_sized(ui, Icon::Refresh, "Refresh files", false, 24.0)
+                            .clicked()
+                        {
+                            self.directories.clear();
+                        }
+                        let new_file =
+                            icon_button_sized(ui, Icon::FilePlus, "New file", false, 24.0);
+                        #[cfg(test)]
+                        super::motion::record(ui, "Explorer new file", new_file.rect);
+                        if new_file.clicked() {
+                            self.begin_entry(super::files::EntryKind::File, root, None);
+                        }
                     }
-                }
-            });
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        if icon_button_sized(ui, Icon::PanelLeft, "Toggle sidebar", false, 24.0)
+                            .clicked()
+                        {
+                            collapse_sidebar = true;
+                        }
+                        let title = tr(match self.sidebar {
+                            Sidebar::Files => "Explorer",
+                            Sidebar::Search => "Search",
+                            Sidebar::Git => "Git",
+                            Sidebar::Chats => "Conversations",
+                        });
+                        let heading = ui
+                            .add(
+                                egui::Label::new(
+                                    RichText::new(title).strong().color(colors().secondary),
+                                )
+                                .truncate()
+                                .sense(egui::Sense::click()),
+                            )
+                            .on_hover_text(title);
+                        #[cfg(test)]
+                        super::motion::record(ui, "Sidebar heading", heading.rect);
+                        if let Some(root) = self.root.as_ref() {
+                            heading.context_menu(|ui| {
+                                selected = super::files::tree_menu(ui, root, root, true);
+                            });
+                        }
+                    });
+                },
+            );
             ui.add_space(6.0);
             if self.sidebar == Sidebar::Chats {
                 self.conversations_sidebar(ui);
@@ -779,10 +807,9 @@ impl Editor {
             }
         });
         let width = panel.response.rect.width();
-        if collapse_sidebar || (width < 140.0 * zoom && !ctx.input(|i| i.pointer.any_down())) {
+        if collapse_sidebar {
             self.toggle_sidebar();
-            self.preferences.sidebar_width = 240.0;
-        } else {
+        } else if width + 1.0 < max || self.preferences.sidebar_width <= max {
             self.preferences.sidebar_width = width;
         }
         self.explorer_rect = Some(panel.response.rect);
@@ -1060,6 +1087,7 @@ impl Editor {
             .and_then(|ext| ext.to_str())
             .unwrap_or("")
             .to_owned();
+        let syntax = super::syntax::file_language(&doc.path).to_owned();
         let caret = super::caret::Options::from_preferences(&self.preferences);
         let wrap = self.preferences.word_wrap;
         let use_ligatures = self.preferences.font_ligatures && !language.is_empty();
@@ -1092,7 +1120,7 @@ impl Editor {
                             } else {
                                 CODE_LINE_HEIGHT
                             };
-                        let mut job = if language.is_empty() || text.len() > 512 * 1024 {
+                        let mut job = if text.len() > 512 * 1024 {
                             let mut job = LayoutJob::simple(
                                 text.to_owned(),
                                 TextStyle::Monospace.resolve(ui.style()),
@@ -1107,7 +1135,7 @@ impl Editor {
                             super::syntax::highlight(
                                 ui.ctx(),
                                 text,
-                                &language,
+                                &syntax,
                                 font_size,
                                 line_height,
                             )
@@ -1535,14 +1563,13 @@ impl Editor {
     }
 
     pub(super) fn assistant_panel(&mut self, ctx: &Context) {
+        let room = ctx.available_rect().width() - MIN_EDITOR_WIDTH;
+        if room < 200.0 {
+            return;
+        }
         let max_width = (ctx.content_rect().width() * 0.30)
-            .min(
-                ctx.content_rect().width()
-                    - RAIL_WIDTH
-                    - self.preferences.sidebar_width
-                    - MIN_EDITOR_WIDTH,
-            )
-            .clamp(240.0, 520.0);
+            .clamp(200.0, 520.0)
+            .min(room);
         let id = Id::new("assistant-panel-motion");
         if self.in_session_home() {
             return;
@@ -1563,7 +1590,7 @@ impl Editor {
         if progress <= 0.001 {
             return;
         }
-        let desired = self.preferences.assistant_width.min(max_width).max(220.0);
+        let desired = self.preferences.assistant_width.clamp(200.0, max_width);
         let animating = progress < 0.999 || previous < 0.999;
         let panel = SidePanel::right("assistant")
             .default_width(desired)
@@ -1574,7 +1601,7 @@ impl Editor {
                 .exact_width((desired * progress).max(1.0))
                 .resizable(false)
         } else {
-            panel.width_range(160.0..=max_width)
+            panel.width_range(200.0..=max_width)
         };
         let result = show_resizable_side_panel(panel, ctx, |ui| {
             let avail_w = ui.available_width().max(1.0);
@@ -1592,13 +1619,8 @@ impl Editor {
             self.agent_dock(&mut content);
         });
         let width = result.response.rect.width();
-        if !animating {
-            if width < 195.0 && !ctx.input(|i| i.pointer.any_down()) {
-                self.preferences.assistant_open = false;
-                self.preferences.assistant_width = 300.0;
-            } else if width + 1.0 < max_width {
-                self.preferences.assistant_width = width;
-            }
+        if !animating && width + 1.0 < max_width {
+            self.preferences.assistant_width = width;
         }
     }
 
@@ -2335,7 +2357,7 @@ impl Editor {
             let start = target_line.saturating_sub(4);
             let end = (start + 9).min(total_lines);
             let snippet = lines[start..end].join("\n");
-            let lang = doc.path.extension().and_then(|e| e.to_str()).unwrap_or("");
+            let lang = super::syntax::file_language(&doc.path);
             let loupe_w = 340.0_f32.min((rect.width() - width - 36.0).max(180.0));
             let loupe_x = (map_rect.left() - loupe_w - 10.0).max(rect.left() + 12.0);
             let loupe_y = (pos.y - 84.0).clamp(
@@ -2801,6 +2823,58 @@ pub(super) fn parse_shortcut(text: &str) -> Option<(Modifiers, Key)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn explorer_stays_open_at_narrow_width_and_keeps_actions_clear() {
+        let root = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        let mut editor = Editor::new(&ctx, Some(root.path().to_owned()), Default::default());
+        editor.preferences.sidebar_width = 110.0;
+        editor.clean.focus = true;
+        editor.sidebar_open = false;
+        let draw = |editor: &mut Editor, events| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(680.0, 520.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                editor.activity_rail(ctx);
+                if !editor.clean.focus && editor.sidebar_visible() {
+                    editor.sidebar(ctx);
+                }
+            });
+        };
+        let rect = |name: &str| {
+            ctx.data(|data| {
+                data.get_temp::<std::collections::HashMap<String, egui::Rect>>(Id::new(
+                    "native-review-targets",
+                ))
+                .unwrap()[name]
+            })
+        };
+
+        draw(&mut editor, vec![]);
+        let pos = rect("Sidebar rail Explorer").center();
+        let mut events = vec![egui::Event::PointerMoved(pos)];
+        for pressed in [true, false] {
+            events.push(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+        }
+        draw(&mut editor, events);
+        draw(&mut editor, vec![]);
+        assert!(!editor.clean.focus);
+        assert!(editor.sidebar_visible());
+        assert!(rect("Sidebar heading").top() < 40.0);
+        assert!(rect("Sidebar heading").right() <= rect("Explorer new file").left());
+    }
 
     #[test]
     fn ctrl_d_selects_the_word_then_its_next_occurrence() {
