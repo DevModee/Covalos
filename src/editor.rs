@@ -48,6 +48,7 @@ mod ui_icons;
 mod update_ui;
 mod vde;
 mod windows;
+mod work_hub;
 
 use i18n::tr;
 use preferences::Preferences;
@@ -188,6 +189,7 @@ pub struct Editor {
     disk_conflicts: Vec<PathBuf>,
     /// VDE control plane, lateral agent worktrees and ACP handoff state.
     vde: vde::VdeState,
+    work_hub: work_hub::WorkHub,
     #[cfg(test)]
     mood_override: Option<identity::Mood>,
 }
@@ -300,6 +302,7 @@ impl Editor {
             disk_checked: None,
             disk_conflicts: Vec::new(),
             vde: vde::VdeState::default(),
+            work_hub: work_hub::WorkHub::default(),
             #[cfg(test)]
             mood_override: None,
             syntax: egui_extras::syntax_highlighting::CodeTheme::dark(

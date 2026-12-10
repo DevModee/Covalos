@@ -1383,9 +1383,7 @@ impl Editor {
     }
 
     pub(super) fn sessions_panel(&mut self, ui: &mut Ui) {
-        if self.runtime_unavailable(ui) {
-            return;
-        }
+        let runtime_available = !self.runtime_unavailable(ui);
         // Older callers (and the evidence harness) select a session by index.
         if let Some(index) = self.hub.agents.selected.take()
             && let Some(id) = self
@@ -1409,7 +1407,21 @@ impl Editor {
         );
         ui.scope_builder(egui::UiBuilder::new().max_rect(main), |ui| {
             if side == 0.0 {
-                self.approvals_strip(ui);
+                if runtime_available {
+                    self.approvals_strip(ui);
+                }
+                egui::CollapsingHeader::new("Morning Work Hub").show(ui, |ui| {
+                    ScrollArea::vertical()
+                        .id_salt("work-hub-narrow")
+                        .max_height((ui.available_height() * 0.45).min(420.0))
+                        .show(ui, |ui| {
+                            self.work_hub_panel(ui);
+                            self.lateral_agents_panel(ui);
+                        });
+                });
+            }
+            if !runtime_available {
+                return;
             }
             Frame::new()
                 .fill(ink::panel())
@@ -1429,10 +1441,17 @@ impl Editor {
                     .id_salt("agent-side")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        self.approvals_strip(ui);
+                        if runtime_available {
+                            self.approvals_strip(ui);
+                        }
                         self.lateral_agents_panel(ui);
-                        self.team_run(ui);
-                        self.context_panel(ui);
+                        egui::CollapsingHeader::new("Morning Work Hub")
+                            .default_open(true)
+                            .show(ui, |ui| self.work_hub_panel(ui));
+                        if runtime_available {
+                            self.team_run(ui);
+                            self.context_panel(ui);
+                        }
                     });
             });
         }
