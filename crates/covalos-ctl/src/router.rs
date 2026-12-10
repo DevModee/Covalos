@@ -1,5 +1,6 @@
 //! JSON-RPC 2.0 request parsing, dispatch, and response correlation.
 
+use std::io::{self, BufRead, Read, Write};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -146,4 +147,38 @@ pub(crate) fn handle_request(
 
 pub(crate) fn error_response(id: Value, error: RpcError) -> Value {
     json!({"jsonrpc": "2.0", "id": id, "error": ErrorObject::from(error)})
+}
+
+pub(crate) fn read_frame(
+    reader: &mut impl BufRead,
+    frame: &mut Vec<u8>,
+    limit: usize,
+) -> io::Result<bool> {
+    frame.clear();
+    let count = reader.take(limit as u64 + 1).read_until(b'\n', frame)?;
+    if count == 0 {
+        return Ok(false);
+    }
+    if count > limit {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Frame exceeds size limit",
+        ));
+    }
+    if frame.pop() != Some(b'\n') {
+        return Err(io::Error::new(
+            io::ErrorKind::UnexpectedEof,
+            "Incomplete frame",
+        ));
+    }
+    if frame.last() == Some(&b'\r') {
+        frame.pop();
+    }
+    Ok(true)
+}
+
+pub(crate) fn write_frame(writer: &mut impl Write, value: &Value) -> io::Result<()> {
+    serde_json::to_writer(&mut *writer, value)?;
+    writer.write_all(b"\n")?;
+    writer.flush()
 }
