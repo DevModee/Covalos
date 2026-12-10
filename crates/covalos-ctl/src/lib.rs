@@ -2,4 +2,5 @@
 
 pub mod catalog;
 pub mod ipc;
+pub mod mcp;
 pub mod router;
