@@ -67,6 +67,25 @@ impl LaunchSpec {
         Ok(spec)
     }
 
+    pub fn devin() -> io::Result<Self> {
+        match Self::devin_from_path("devin") {
+            #[cfg(windows)]
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let local = env::var_os("LOCALAPPDATA")
+                    .filter(|path| !path.is_empty())
+                    .ok_or(error)?;
+                Self::devin_from_path(PathBuf::from(local).join("devin/cli/bin/devin.exe"))
+            }
+            result => result,
+        }
+    }
+
+    pub fn devin_from_path(program: impl AsRef<Path>) -> io::Result<Self> {
+        let mut spec = Self::new(resolve_executable(program)?);
+        spec.args.push("acp".into());
+        Ok(spec)
+    }
+
     pub fn command(&self) -> io::Result<Command> {
         let path = self
             .env
@@ -177,4 +196,29 @@ fn executable(path: PathBuf) -> Option<PathBuf> {
         let candidate = PathBuf::from(candidate);
         candidate.is_file().then_some(candidate)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn devin_from_path_builds_an_acp_command() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir
+            .path()
+            .join(if cfg!(windows) { "devin.exe" } else { "devin" });
+        fs::write(&path, b"stub Devin executable")?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o700))?;
+        }
+
+        let spec = LaunchSpec::devin_from_path(&path)?;
+        let command = spec.command()?;
+        assert_eq!(command.get_program(), path.as_os_str());
+        assert_eq!(command.get_args().collect::<Vec<_>>(), ["acp"]);
+        Ok(())
+    }
 }
