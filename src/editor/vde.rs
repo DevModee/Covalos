@@ -62,9 +62,10 @@ impl Editor {
             return Err("Open a Git workspace before using lateral agent worktrees".into());
         };
         if self.vde.pool_root.as_ref() != Some(&root) || self.vde.pool.is_none() {
-            let wt_root = root.join(".covalos").join("worktrees");
-            std::fs::create_dir_all(&wt_root)
-                .map_err(|e| format!("Could not prepare worktree root: {e}"))?;
+            let (parent, name) = root.parent().zip(root.file_name()).ok_or_else(|| {
+                "The Git workspace needs a parent for lateral worktrees".to_owned()
+            })?;
+            let wt_root = parent.join(".covalos-worktrees").join(name);
             let manager = WorktreeManager::new(&root, &wt_root)
                 .map_err(|e| format!("Could not initialize worktree manager: {e}"))?;
             self.vde.pool = Some(LateralPool::new(manager, 6));
@@ -75,6 +76,12 @@ impl Editor {
             .pool
             .as_mut()
             .ok_or_else(|| "Lateral pool unavailable".into())
+    }
+
+    pub(super) fn assign_lateral(&mut self, slug: &str) -> Result<usize, String> {
+        self.ensure_lateral_pool()?
+            .assign(slug, "HEAD")
+            .map_err(|error| error.to_string())
     }
 
     fn handle_vde_command(&mut self, command: Command) -> Result<Value, RpcError> {
@@ -472,10 +479,7 @@ impl Editor {
                     && !self.vde.slug_draft.trim().is_empty()
                 {
                     let slug = self.vde.slug_draft.trim().to_owned();
-                    match self
-                        .ensure_lateral_pool()
-                        .and_then(|pool| pool.assign(&slug, "HEAD").map_err(|e| e.to_string()))
-                    {
+                    match self.assign_lateral(&slug) {
                         Ok(slot_id) => {
                             self.vde.slug_draft.clear();
                             self.vde.status_note =
@@ -636,5 +640,59 @@ impl Editor {
                 }
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::Command;
+
+    #[test]
+    fn assigning_lateral_creates_a_worktree_outside_the_workspace() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path().join("project");
+        std::fs::create_dir(&root)?;
+        for args in [
+            &["init"][..],
+            &[
+                "-c",
+                "user.name=Work Hub Test",
+                "-c",
+                "user.email=workhub@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "--allow-empty",
+                "-m",
+                "Initialize fixture",
+            ],
+        ] {
+            let result = Command::new("git").args(args).current_dir(&root).output()?;
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+        }
+        let root = root.canonicalize()?;
+        let mut editor = Editor::new(
+            &egui::Context::default(),
+            None,
+            super::super::Preferences::default(),
+        );
+        editor.root = Some(root.clone());
+        let id = editor
+            .assign_lateral("brain-project")
+            .map_err(std::io::Error::other)?;
+        let pool = editor.vde.pool.as_mut().expect("lateral pool");
+        let worktree = pool.slots()[id].worktree().expect("assigned worktree");
+        assert!(worktree.path().join(".git").is_file());
+        assert!(!worktree.path().starts_with(root));
+        assert!(worktree.branch().ends_with("brain-project"));
+        pool.transition(id, LateralStatus::Failed)
+            .map_err(std::io::Error::other)?;
+        pool.release(id).map_err(std::io::Error::other)?;
+        Ok(())
     }
 }
