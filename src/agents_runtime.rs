@@ -760,6 +760,9 @@ impl Runtime {
     pub(crate) fn redetect(&mut self) {
         let (tx, rx) = mpsc::channel();
         for spec in self.registry.iter().cloned() {
+            if spec.kind == ProviderKind::OpenRouter {
+                continue;
+            }
             let program = runtime_install::program(&self.dir.join("runtimes"), &spec.kind)
                 .or_else(|| launch::discover(&spec));
             self.detections
@@ -776,6 +779,11 @@ impl Runtime {
     }
 
     pub(crate) fn program(&self, kind: &ProviderKind) -> Option<PathBuf> {
+        let kind = if *kind == ProviderKind::OpenRouter {
+            &ProviderKind::Codex
+        } else {
+            kind
+        };
         // Detection runs in the background (version and sign-in probes); the
         // binary lookup itself is cheap, so never block a turn on it.
         runtime_install::program(&self.dir.join("runtimes"), kind).or_else(|| {
@@ -809,7 +817,10 @@ impl Runtime {
     pub(crate) fn update_account(&mut self, account: Account) -> Result<(), String> {
         let id = account.id.clone();
         let changed = self.profiles.get(&id).is_ok_and(|before| {
-            before.enabled != account.enabled || before.method != account.method
+            before.enabled != account.enabled
+                || before.method != account.method
+                || (account.provider == ProviderKind::OpenRouter
+                    && before.default_model != account.default_model)
         });
         self.profiles
             .update(account, &self.registry)
@@ -911,6 +922,11 @@ impl Runtime {
 
     pub(crate) fn save_api_key(&mut self, id: &AccountId, key: &str) -> Result<(), String> {
         let account = self.profiles.get(id).map_err(|e| e.to_string())?;
+        if account.provider == ProviderKind::OpenRouter
+            && !agent_provider::openrouter_key_valid(key.trim())
+        {
+            return Err("Enter a valid OpenRouter API key.".into());
+        }
         let credential = account
             .credential_key()
             .ok_or("This account does not use an API key.")?;
@@ -1025,6 +1041,13 @@ impl Runtime {
             return;
         }
         self.limits.remove(&account.id);
+        if account.provider == ProviderKind::OpenRouter {
+            self.limits.insert(
+                account.id.clone(),
+                Err("View credit and key limits in OpenRouter.".into()),
+            );
+            return;
+        }
         let command = match self.account_command(&account.id, &Purpose::Inspect) {
             Ok(command) => command,
             Err(error) => {
@@ -1093,6 +1116,9 @@ impl Runtime {
                     agent_provider::claude(status.expect("Claude status command"), command, key)
                 }
                 ProviderKind::Codex => agent_provider::codex(command, key),
+                ProviderKind::OpenRouter => {
+                    agent_provider::openrouter(command, account.default_model.as_deref())
+                }
                 ProviderKind::Gemini | ProviderKind::Antigravity | ProviderKind::OpenCode => {
                     agent_provider::acp_probe(command, &cwd, &account.provider, key)
                 }
@@ -1220,6 +1246,14 @@ impl Runtime {
                 .any(|entry| &entry.id == model)
         {
             return Err("This model is no longer available for the selected account.".into());
+        }
+        if account.provider == ProviderKind::OpenRouter && new.model.is_none() {
+            new.model = Some(
+                account
+                    .default_model
+                    .clone()
+                    .unwrap_or_else(|| "openrouter/auto".into()),
+            );
         }
         static NEXT_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let sequence = NEXT_SESSION.fetch_add(1, Ordering::Relaxed);
@@ -1436,7 +1470,12 @@ impl Runtime {
             .models(&account.id)
             .iter()
             .find(|model| Some(&model.id) == meta.requested_model.as_ref());
-        if meta.requested_model.is_some() && verified_model.is_none() {
+        let existing_preset = account.provider == ProviderKind::OpenRouter
+            && meta
+                .requested_model
+                .as_deref()
+                .is_some_and(agent_provider::openrouter_preset_valid);
+        if meta.requested_model.is_some() && verified_model.is_none() && !existing_preset {
             return Err("This model is no longer available for the selected account.".into());
         }
         let effort = meta.effort.clone();
@@ -1484,9 +1523,9 @@ impl Runtime {
         }
         let turn = Turn {
             resume: meta.provider_session.clone(),
-            model: verified_model
-                .filter(|_| spec.headless != Headless::Acp)
-                .map(|model| model.id.clone()),
+            model: (spec.headless != Headless::Acp)
+                .then(|| meta.requested_model.clone())
+                .flatten(),
             effort: effort.clone(),
             sandbox: match meta.preset {
                 Preset::ReadOnly => Sandbox::ReadOnly,
@@ -2176,7 +2215,9 @@ impl Runtime {
                             .iter()
                             .filter(|a| {
                                 a.enabled
-                                    && a.provider == kind
+                                    && (a.provider == kind
+                                        || (kind == ProviderKind::Codex
+                                            && a.provider == ProviderKind::OpenRouter))
                                     && !self.connection.contains_key(&a.id)
                             })
                             .map(|a| a.id.clone()),

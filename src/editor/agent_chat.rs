@@ -693,6 +693,7 @@ pub(super) fn provider_name(kind: &ProviderKind) -> &'static str {
         ProviderKind::Gemini => "Gemini CLI",
         ProviderKind::Antigravity => "Antigravity",
         ProviderKind::OpenCode => "OpenCode",
+        ProviderKind::OpenRouter => "OpenRouter",
         _ => "Custom",
     }
 }
@@ -729,6 +730,7 @@ pub(super) fn chat_accounts(runtime: &Runtime) -> Vec<Account> {
                         | ProviderKind::Codex
                         | ProviderKind::Antigravity
                         | ProviderKind::OpenCode
+                        | ProviderKind::OpenRouter
                 )
         })
         .cloned()

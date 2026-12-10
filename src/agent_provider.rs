@@ -2,7 +2,7 @@ use covalos_agents::ProviderKind;
 use covalos_engine::process::{contain, kill_tree, own_group};
 use serde_json::{Value, json};
 use std::{
-    io::{BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
@@ -34,6 +34,187 @@ pub(crate) struct Catalog {
     pub identity: Identity,
     pub models: Vec<Model>,
     pub warning: Option<String>,
+}
+
+fn openrouter_get(path: &str, key: &str) -> Result<Value, String> {
+    const RESPONSE_LIMIT: usize = 4 * 1024 * 1024;
+    let mut command = Command::new(if cfg!(windows) { "curl.exe" } else { "curl" });
+    crate::process::configure(&mut command);
+    let mut child = command
+        .args([
+            "-q",
+            "--silent",
+            "--proto",
+            "=https",
+            "--connect-timeout",
+            "8",
+            "--max-time",
+            "20",
+            "--header",
+            "@-",
+            "--write-out",
+            "\n%{http_code}",
+        ])
+        .arg(format!("https://openrouter.ai/api/v1/{path}"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| format!("Could not start the OpenRouter connection. {error}"))?;
+    let mut input = child.stdin.take().expect("piped stdin");
+    let sent = input
+        .write_all(b"Authorization: Bearer ")
+        .and_then(|()| input.write_all(key.as_bytes()))
+        .and_then(|()| input.write_all(b"\n"));
+    drop(input);
+    let mut bytes = Vec::new();
+    let read = child
+        .stdout
+        .take()
+        .expect("piped stdout")
+        .take((RESPONSE_LIMIT + 1) as u64)
+        .read_to_end(&mut bytes);
+    if read.is_err() || bytes.len() > RESPONSE_LIMIT {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("Could not read the OpenRouter response.".into());
+    }
+    let status = child
+        .wait()
+        .map_err(|_| "Could not finish the OpenRouter request.")?;
+    if !status.success() || sent.is_err() {
+        return Err("Could not reach OpenRouter. Check the connection and try again.".into());
+    }
+    let Some(index) = bytes.iter().rposition(|&byte| byte == b'\n') else {
+        return Err("Invalid OpenRouter response.".into());
+    };
+    match &bytes[index + 1..] {
+        b"200" => serde_json::from_slice(&bytes[..index])
+            .map_err(|_| "Invalid OpenRouter response.".into()),
+        b"401" | b"403" => {
+            Err("OpenRouter rejected the API key. Check that it is active and has access.".into())
+        }
+        b"429" => Err("OpenRouter rate-limited the request. Try again shortly.".into()),
+        code => Err(format!(
+            "OpenRouter returned HTTP {}.",
+            String::from_utf8_lossy(code)
+        )),
+    }
+}
+
+pub(crate) fn openrouter_key_valid(key: &str) -> bool {
+    key.starts_with("sk-or-")
+        && (12..=512).contains(&key.len())
+        && key
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+}
+
+pub(crate) fn openrouter_preset_valid(preset: &str) -> bool {
+    preset.strip_prefix("@preset/").is_some_and(|slug| {
+        !slug.is_empty()
+            && slug.len() <= 120
+            && slug
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+    })
+}
+
+fn openrouter_models(data: &Value, preset: Option<&str>) -> Vec<Model> {
+    let default = preset
+        .filter(|value| openrouter_preset_valid(value))
+        .unwrap_or("openrouter/auto");
+    let model = |id: String, name: String| Model {
+        is_default: id == default,
+        id,
+        name,
+        efforts: Vec::new(),
+        default_effort: None,
+        config: None,
+    };
+    let mut models = vec![
+        model("openrouter/auto".into(), "OpenRouter Auto".into()),
+        model("openrouter/free".into(), "OpenRouter Free".into()),
+    ];
+    if default != "openrouter/auto" {
+        models.insert(0, model(default.into(), default.into()));
+    }
+    let mut seen: std::collections::HashSet<_> =
+        models.iter().map(|model| model.id.clone()).collect();
+    let mut catalog: Vec<_> = entries(&data["data"])
+        .filter_map(|item| {
+            let id = valid_id(&item["id"])?;
+            if !id.contains('/')
+                || !id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"/-_.:".contains(&b))
+                || !entries(&item["supported_parameters"]).any(|parameter| parameter == "tools")
+                || !entries(&item["endpoints"]).any(|endpoint| endpoint == "/api/v1/responses")
+                || !seen.insert(id.clone())
+            {
+                return None;
+            }
+            let name = string(&item["name"]).unwrap_or_else(|| id.clone());
+            Some(model(id, name))
+        })
+        .collect();
+    catalog.sort_by(|left, right| left.name.cmp(&right.name));
+    models.extend(catalog);
+    models
+}
+
+#[cfg(test)]
+#[test]
+fn openrouter_catalog_keeps_auto_the_fallback_preset_and_compatible_models() {
+    let catalog = json!({"data": [
+        {"id":"vendor/agent", "name":"Coding", "supported_parameters":["tools"], "endpoints":["/api/v1/responses"]},
+        {"id":"vendor/chat-only", "supported_parameters":["tools"], "endpoints":["/api/v1/chat/completions"]},
+        {"id":"vendor/no-tools", "supported_parameters":[], "endpoints":["/api/v1/responses"]},
+        {"id":"vendor/agent", "supported_parameters":["tools"], "endpoints":["/api/v1/responses"]}
+    ]});
+    let models = openrouter_models(&catalog, Some("@preset/coding"));
+    assert_eq!(
+        models.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
+        [
+            "@preset/coding",
+            "openrouter/auto",
+            "openrouter/free",
+            "vendor/agent"
+        ]
+    );
+    assert!(models[0].is_default);
+    assert!(!models[1].is_default);
+    assert!(openrouter_models(&Value::Null, None)[0].is_default);
+    assert!(openrouter_key_valid("sk-or-v1-test-fixture"));
+    assert!(!openrouter_key_valid("sk-or-v1-test\r\nInjected: header"));
+    assert!(!openrouter_preset_valid("@preset/../ignored"));
+}
+
+pub(crate) fn openrouter(
+    command: Command,
+    preset: Option<&str>,
+) -> Result<Option<Catalog>, String> {
+    let key = command
+        .get_envs()
+        .find_map(|(name, value)| {
+            (name == "OPENROUTER_API_KEY")
+                .then_some(value)
+                .flatten()
+                .and_then(|value| value.to_str())
+        })
+        .filter(|key| openrouter_key_valid(key))
+        .ok_or("Enter a valid OpenRouter API key.")?;
+    let key_info = openrouter_get("key", key)?;
+    if !key_info["data"].is_object() {
+        return Err("OpenRouter did not confirm the API key.".into());
+    }
+    let catalog = openrouter_get("models?supported_parameters=tools", key);
+    let models = openrouter_models(catalog.as_ref().unwrap_or(&Value::Null), preset);
+    Ok(Some(Catalog {
+        models,
+        warning: catalog.err(),
+        ..Catalog::default()
+    }))
 }
 
 pub(crate) struct Protocol {
