@@ -1,24 +1,136 @@
 //! Web preview: a WebView2 child window placed over a side panel of the
 //! editor. egui draws the panel chrome (address, reload, close); the page is
 //! drawn by the system WebView2 runtime inside the panel's rectangle.
+use std::sync::mpsc::{self, Receiver, Sender};
+
+use covalos_browser_bridge::{
+    policy::{OriginDecision, OriginPolicy},
+    protocol::{
+        BrowserCommand, BrowserEvent, BrowserRequest, BrowserResponse, MAX_CONSOLE_ENTRIES,
+    },
+    shim::BRIDGE_SHIM_JS,
+};
 use eframe::egui::{self, Align, Key, Layout, Margin, RichText, SidePanel, TextEdit};
 
 use super::{Editor, theme::*};
 
-#[derive(Default)]
 pub(super) struct Preview {
     pub(super) open: bool,
-    url: String,
+    pub(super) url: String,
     address: String,
     /// Logical rectangle the page occupies, from the last frame.
     rect: Option<egui::Rect>,
     navigate: bool,
     reload: bool,
     error: Option<String>,
+    pub(super) policy: OriginPolicy,
+    pub(super) pending_origin_approval: Option<String>,
+    pub(super) last_dom: Option<serde_json::Value>,
+    pub(super) console_entries: Vec<serde_json::Value>,
+    next_request_id: u64,
+    ipc_tx: Sender<String>,
+    ipc_rx: Receiver<String>,
     #[cfg(windows)]
     view: Option<wry::WebView>,
     #[cfg(windows)]
     context: Option<wry::WebContext>,
+}
+
+impl Default for Preview {
+    fn default() -> Self {
+        let (ipc_tx, ipc_rx) = mpsc::channel();
+        Self {
+            open: false,
+            url: String::new(),
+            address: String::new(),
+            rect: None,
+            navigate: false,
+            reload: false,
+            error: None,
+            policy: OriginPolicy::new(),
+            pending_origin_approval: None,
+            last_dom: None,
+            console_entries: Vec::new(),
+            next_request_id: 1,
+            ipc_tx,
+            ipc_rx,
+            #[cfg(windows)]
+            view: None,
+            #[cfg(windows)]
+            context: None,
+        }
+    }
+}
+
+impl Preview {
+    pub(super) fn drain_ipc(&mut self) {
+        while let Ok(raw) = self.ipc_rx.try_recv() {
+            let Ok(response) = serde_json::from_str::<BrowserResponse>(&raw) else {
+                continue;
+            };
+            match response.event {
+                BrowserEvent::DomSnapshot {
+                    text,
+                    elements,
+                    truncated,
+                } => {
+                    self.last_dom = Some(serde_json::json!({
+                        "url": self.url,
+                        "text": text,
+                        "elements": elements,
+                        "truncated": truncated,
+                    }));
+                }
+                BrowserEvent::ConsoleEntry { level, message } => {
+                    if self.console_entries.len() >= MAX_CONSOLE_ENTRIES {
+                        self.console_entries.remove(0);
+                    }
+                    self.console_entries.push(serde_json::json!({
+                        "level": level,
+                        "message": message,
+                    }));
+                }
+                BrowserEvent::ActionResult { .. } => {}
+            }
+        }
+    }
+
+    pub(super) fn dispatch_command(&mut self, command: BrowserCommand) -> Result<(), String> {
+        match self.policy.check(&self.url) {
+            OriginDecision::Allowed => {}
+            OriginDecision::RequiresApproval => {
+                self.pending_origin_approval = Some(self.url.clone());
+                return Err(format!(
+                    "Origin requires user approval in the preview panel: {}",
+                    self.url
+                ));
+            }
+            OriginDecision::Blocked => {
+                return Err(format!("Blocked URL scheme or origin: {}", self.url));
+            }
+        }
+        let id = format!("req-{}", self.next_request_id);
+        self.next_request_id = self.next_request_id.wrapping_add(1);
+        let request = BrowserRequest { id, command };
+        let payload = serde_json::to_string(&request).map_err(|e| e.to_string())?;
+        #[cfg(windows)]
+        {
+            let Some(view) = &self.view else {
+                return Err("Embedded browser preview is not open".into());
+            };
+            let script = format!(
+                "window.__covalosBrowserBridge && window.__covalosBrowserBridge.dispatch({payload});"
+            );
+            view.evaluate_script(&script)
+                .map_err(|e| format!("Failed to evaluate browser bridge script: {e}"))?;
+            Ok(())
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = payload;
+            Err("Embedded browser bridge requires Windows WebView2".into())
+        }
+    }
 }
 
 impl Editor {
@@ -80,6 +192,23 @@ impl Editor {
                 });
             });
             ui.add_space(4.0);
+            if let Some(pending) = preview.pending_origin_approval.clone() {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new(format!("Agent access requested: {pending}"))
+                            .size(SMALL)
+                            .color(colors().warning),
+                    );
+                    if ui.small_button(tr("Allow once")).clicked() {
+                        preview.policy.approve(&pending);
+                        preview.pending_origin_approval = None;
+                    }
+                    if ui.small_button(tr("Deny")).clicked() {
+                        preview.pending_origin_approval = None;
+                    }
+                });
+                ui.add_space(4.0);
+            }
             let rect = ui.available_rect_before_wrap();
             ui.painter().rect_filled(rect, 6, colors().inset);
             let note = preview.error.clone().unwrap_or_else(|| {
@@ -152,9 +281,14 @@ impl Editor {
                 preview.context = Some(wry::WebContext::new(dir));
             }
             let context = preview.context.as_mut().expect("context");
+            let ipc_tx = preview.ipc_tx.clone();
             match wry::WebViewBuilder::new_with_web_context(context)
                 .with_url(&preview.url)
                 .with_bounds(bounds)
+                .with_initialization_script(BRIDGE_SHIM_JS)
+                .with_ipc_handler(move |request| {
+                    let _ = ipc_tx.send(request.into_body());
+                })
                 .build_as_child(frame)
             {
                 Ok(view) => {

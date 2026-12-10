@@ -15,6 +15,7 @@ mod process;
 mod remote_bridge;
 mod runtime_install;
 mod updater;
+mod vde_control;
 mod workspace;
 
 use eframe::egui;
@@ -42,9 +43,24 @@ fn main() -> eframe::Result {
         let args: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(library::tool_main(&args));
     }
+    if std::env::args().nth(1).as_deref() == Some("ctl") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(vde_control::ctl_main(&args));
+    }
+    if std::env::args().nth(1).as_deref() == Some("mcp") {
+        std::process::exit(vde_control::mcp_main());
+    }
     #[cfg(windows)]
     register_windows_editor();
-    let root = std::env::args_os().nth(1).map(std::path::PathBuf::from);
+    let mut automation = false;
+    let mut root = None;
+    for arg in std::env::args_os().skip(1) {
+        if arg == "--automation" {
+            automation = true;
+        } else if root.is_none() {
+            root = Some(std::path::PathBuf::from(arg));
+        }
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(brand::TITLE)
@@ -58,10 +74,11 @@ fn main() -> eframe::Result {
         editor::TITLE,
         options,
         Box::new(move |cc| {
-            Ok(Box::new(editor::Editor::from_preferences(
-                &cc.egui_ctx,
-                root,
-            )))
+            let mut app = editor::Editor::from_preferences(&cc.egui_ctx, root);
+            if automation {
+                app.enable_vde_automation(&cc.egui_ctx);
+            }
+            Ok(Box::new(app))
         }),
     )
 }
