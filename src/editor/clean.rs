@@ -3,11 +3,12 @@
 //! A floating editor is a view of the same `Document` the tab used: the same buffer, dirty
 //! state, save path and highlighter. Nothing is copied, so docking, closing, saving and
 //! exiting go through the regular editor paths and their unsaved-changes guards. Several
-//! files can float at once; "Focus" hides the side panels so the code sits on the home
-//! background, and docking animates the surface back into the tab strip.
+//! files can float at once and can move into their own native windows. "Focus" hides
+//! the side panels, and docking returns the document to the tab strip.
 use super::{Editor, Pending, theme::*};
 use eframe::egui::{
-    self, Align, CornerRadius, Id, Layout, Margin, Rect, Sense, Stroke, TextEdit, TextStyle, Ui,
+    self, Align, CornerRadius, Id, Key, Layout, Margin, Modifiers, Rect, Sense, Stroke, TextEdit,
+    TextStyle, Ui, ViewportBuilder, ViewportClass, ViewportCommand, ViewportId,
     text::{CCursor, LayoutJob},
 };
 use std::path::{Path, PathBuf};
@@ -32,6 +33,8 @@ pub(super) struct Floating {
     pub(super) path: PathBuf,
     cascade: usize,
     pub(super) placement: super::windows::Placement,
+    pub(super) native: bool,
+    save_error: Option<String>,
 }
 
 impl Floating {
@@ -41,6 +44,10 @@ impl Floating {
 
     pub(super) fn input_id(&self) -> Id {
         self.id().with("text")
+    }
+
+    fn viewport_id(&self) -> ViewportId {
+        ViewportId::from_hash_of(("native-editor", &self.path))
     }
 }
 
@@ -70,6 +77,8 @@ impl Editor {
             path: path.clone(),
             cascade,
             placement: Default::default(),
+            native: false,
+            save_error: None,
         });
         self.clean.raise = Some(path);
         if self.active == Some(index) {
@@ -84,7 +93,9 @@ impl Editor {
     pub(super) fn dock(&mut self, path: &Path, now: f64) {
         if let Some(position) = self.clean.floating.iter().position(|f| f.path == path) {
             let floating = self.clean.floating.remove(position);
-            if let Some(rect) = floating.placement.rect {
+            if !floating.native
+                && let Some(rect) = floating.placement.rect
+            {
                 self.clean.docking.push((rect, now));
             }
         }
@@ -132,11 +143,15 @@ impl Editor {
         if self.clean.floating.is_empty() {
             self.clean.focus = false;
         }
-        self.dock_ghosts(ctx, now);
+        let show_internal = !self.hub_open && !self.studio_open && !self.connectors.docked();
+        if show_internal {
+            self.dock_ghosts(ctx, now);
+        }
         let bounds = super::windows::bounds(ctx);
         let mut focused = None;
-        let mut dock = None;
+        let mut dock = Vec::new();
         let mut close = None;
+        let mut save = None;
         let raise = self.clean.raise.take();
         let mono = TextStyle::Monospace.resolve(&ctx.style());
         let compact = self.preferences.compact;
@@ -153,6 +168,55 @@ impl Editor {
                 (bounds.width() * 0.46).clamp(360.0, 760.0),
                 (bounds.height() * 0.62).clamp(240.0, 620.0),
             );
+            let wants_focus = raise.as_deref() == Some(floating.path.as_path());
+            if floating.native && !ctx.embed_viewports() {
+                let viewport = floating.viewport_id();
+                let builder = ViewportBuilder::default()
+                    .with_title(format!("{} · Covalos", workspace_name(&doc.path)))
+                    .with_icon(crate::brand::window_icon())
+                    .with_inner_size([820.0, 560.0])
+                    .with_min_inner_size([300.0, 180.0]);
+                ctx.show_viewport_immediate(viewport, builder, |ctx, class| {
+                    if class == ViewportClass::Embedded {
+                        return;
+                    }
+                    if ctx.input(|input| input.viewport().close_requested()) {
+                        dock.push(floating.path.clone());
+                        return;
+                    }
+                    if wants_focus {
+                        ctx.send_viewport_cmd(ViewportCommand::Focus);
+                        ctx.memory_mut(|memory| memory.request_focus(editor_id));
+                    }
+                    if ctx.input(|input| input.focused)
+                        && ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::S))
+                    {
+                        save = Some(index);
+                    }
+                    egui::CentralPanel::default()
+                        .frame(panel_frame(Margin::ZERO))
+                        .show(ctx, |ui| {
+                            let actions = header(ui, doc, root.as_deref(), true);
+                            if actions.dock {
+                                dock.push(floating.path.clone());
+                            }
+                            if actions.save {
+                                save = Some(index);
+                            }
+                            if let Some(message) = &floating.save_error {
+                                ui.colored_label(colors().error, message);
+                            }
+                            code_surface(ui, doc, editor_id, &mono, compact, caret_options);
+                        });
+                });
+                continue;
+            }
+            if !show_internal {
+                if wants_focus {
+                    self.clean.raise = Some(floating.path.clone());
+                }
+                continue;
+            }
             let start = bounds.center() - size / 2.0
                 + egui::vec2(28.0, 24.0) * floating.cascade as f32
                 + egui::vec2(bounds.width() * 0.08, 0.0);
@@ -185,9 +249,9 @@ impl Editor {
                         .inner_margin(Margin::ZERO),
                 );
             let response = floating.placement.apply(window).show(ctx, |ui| {
-                let header = header(ui, doc, root.as_deref());
+                let header = header(ui, doc, root.as_deref(), false);
                 if header.dock {
-                    dock = Some(floating.path.clone());
+                    dock.push(floating.path.clone());
                 }
                 if header.close {
                     close = Some(index);
@@ -195,8 +259,13 @@ impl Editor {
                 if header.focus {
                     self.clean.focus = !self.clean.focus;
                 }
+                if header.open_window {
+                    floating.native = true;
+                    self.clean.raise = Some(floating.path.clone());
+                    ctx.request_repaint();
+                }
                 let has_focus = code_surface(ui, doc, editor_id, &mono, compact, caret_options);
-                if raise.as_deref() == Some(floating.path.as_path()) {
+                if wants_focus {
                     ui.memory_mut(|m| m.request_focus(editor_id));
                 }
                 if has_focus {
@@ -206,15 +275,39 @@ impl Editor {
             if let Some(response) = response {
                 floating.placement.rect = Some(response.response.rect);
                 super::windows::focus_from_click(ctx, &response.response, editor_id);
-                if raise.as_deref() == Some(floating.path.as_path()) {
+                if wants_focus {
                     ctx.move_to_top(response.response.layer_id);
                     ctx.request_repaint();
                 }
             }
         }
+        if self.clean.floating.iter().all(|file| file.native) {
+            self.clean.focus = false;
+        }
         self.clean.focused = focused;
-        if let Some(path) = dock {
+        if let Some(index) = save {
+            self.save_document(index);
+            if let Some(file) = self
+                .clean
+                .floating
+                .iter_mut()
+                .find(|file| file.path == self.documents[index].path)
+            {
+                file.save_error = self
+                    .notice
+                    .as_ref()
+                    .and_then(|(error, message)| error.then(|| message.clone()));
+                ctx.request_repaint_of(file.viewport_id());
+            }
+        }
+        for path in dock {
+            if let Some(file) = self.clean.floating.iter().find(|file| file.path == path)
+                && let Some(state) = TextEdit::load_state(ctx, file.input_id())
+            {
+                state.store(ctx, Id::new(("document", &path)));
+            }
             self.dock(&path, now);
+            ctx.request_repaint();
         }
         if let Some(index) = close {
             self.request(Pending::CloseTab(index), ctx);
@@ -264,21 +357,25 @@ fn workspace_name(path: &Path) -> String {
     )
 }
 
+#[derive(Default)]
 struct HeaderActions {
     dock: bool,
     close: bool,
     focus: bool,
+    open_window: bool,
+    save: bool,
 }
 
 /// Discreet title strip: file icon, name, folder and dirty state on the left, dock /
 /// focus / close on the right. The strip itself only senses hover, so dragging it moves
 /// the window.
-fn header(ui: &mut Ui, doc: &crate::workspace::Document, root: Option<&Path>) -> HeaderActions {
-    let mut actions = HeaderActions {
-        dock: false,
-        close: false,
-        focus: false,
-    };
+fn header(
+    ui: &mut Ui,
+    doc: &crate::workspace::Document,
+    root: Option<&Path>,
+    native: bool,
+) -> HeaderActions {
+    let mut actions = HeaderActions::default();
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), Sense::hover());
     let painter = ui.painter_at(rect);
     super::assets::file(ui, rect.left_center() + egui::vec2(18.0, 0.0), &doc.path);
@@ -307,7 +404,15 @@ fn header(ui: &mut Ui, doc: &crate::workspace::Document, root: Option<&Path>) ->
         painter.circle_filled(egui::pos2(x + 2.0, rect.center().y), 3.5, colors().accent);
         x += 12.0;
     }
-    let buttons_left = rect.right() - 3.0 * 28.0 - 8.0;
+    let can_open_window = !native && !ui.ctx().embed_viewports();
+    let buttons = if native {
+        2.0
+    } else if can_open_window {
+        4.0
+    } else {
+        3.0
+    };
+    let buttons_left = rect.right() - buttons * 28.0 - 8.0;
     if !folder.is_empty() && x < buttons_left - 24.0 {
         painter
             .with_clip_rect(Rect::from_x_y_ranges(
@@ -331,9 +436,19 @@ fn header(ui: &mut Ui, doc: &crate::workspace::Document, root: Option<&Path>) ->
             .layout(Layout::right_to_left(Align::Center)),
     );
     ui.spacing_mut().item_spacing.x = 2.0;
-    actions.close = header_button(&mut ui, Icon::Close, "Close tab").clicked();
+    if !native {
+        actions.close = header_button(&mut ui, Icon::Close, "Close tab").clicked();
+    }
     actions.dock = header_button(&mut ui, Icon::Dock, "Dock back into tabs").clicked();
-    actions.focus = header_button(&mut ui, Icon::Focus, "Focus mode").clicked();
+    if native {
+        actions.save = header_button(&mut ui, Icon::Save, "Save").clicked();
+    } else {
+        actions.focus = header_button(&mut ui, Icon::Focus, "Focus mode").clicked();
+        if can_open_window {
+            actions.open_window =
+                header_button(&mut ui, Icon::ExternalLink, "Open in a separate window").clicked();
+        }
+    }
     painter.hline(
         rect.x_range(),
         rect.bottom() - 0.5,
@@ -361,8 +476,11 @@ fn header_button(ui: &mut Ui, icon: Icon, label: &str) -> egui::Response {
         super::motion::blend(colors().muted, colors().text, hover),
         14.0,
     );
+    #[cfg(test)]
+    super::motion::record(ui, label, response.rect);
+    let label = tr(label);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
-    response.on_hover_text(tr(label))
+    response.on_hover_text(label)
 }
 
 /// The floating editor body: same highlighter, gutter and active-line band as the docked
@@ -381,6 +499,7 @@ fn code_surface(
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_owned();
+    let syntax = super::syntax::file_language(&doc.path).to_owned();
     let line_height = mono.size
         * if compact {
             COMPACT_CODE_LINE_HEIGHT
@@ -397,7 +516,7 @@ fn code_surface(
                 let font = mono.clone();
                 let mut layouter = |ui: &Ui, buffer: &dyn egui::TextBuffer, _width: f32| {
                     let text = buffer.as_str();
-                    let mut job = if language.is_empty() || text.len() > 512 * 1024 {
+                    let mut job = if text.len() > 512 * 1024 {
                         let mut job = LayoutJob::simple(
                             text.to_owned(),
                             font.clone(),
@@ -409,7 +528,7 @@ fn code_surface(
                         }
                         job
                     } else {
-                        super::syntax::highlight(ui.ctx(), text, &language, font.size, line_height)
+                        super::syntax::highlight(ui.ctx(), text, &syntax, font.size, line_height)
                     };
                     job.wrap.max_width = f32::INFINITY;
                     ui.fonts_mut(|fonts| fonts.layout_job(job))

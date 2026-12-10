@@ -327,6 +327,28 @@ const SPANISH: &[(&str, &str)] = &[
     ("Show more", "Mostrar más"),
     ("Add API key", "Añadir clave API"),
     (
+        "OpenRouter fallback preset",
+        "Preset de respaldo de OpenRouter",
+    ),
+    ("OpenRouter presets", "Presets de OpenRouter"),
+    (
+        "OpenRouter uses the Codex CLI to run editor agents.",
+        "OpenRouter usa Codex CLI para ejecutar los agentes del editor.",
+    ),
+    (
+        "Set the model order in OpenRouter, then paste the preset here. Leave it empty to use OpenRouter Auto.",
+        "Ordená los modelos en OpenRouter y pegá el preset acá. Dejá el campo vacío para usar OpenRouter Auto.",
+    ),
+    ("Check API key", "Comprobar clave API"),
+    (
+        "Enter a valid OpenRouter API key.",
+        "Ingresá una clave API válida de OpenRouter.",
+    ),
+    (
+        "OpenRouter rejected the API key. Check that it is active and has access.",
+        "OpenRouter rechazó la clave API. Verificá que esté activa y tenga acceso.",
+    ),
+    (
         "Search & install official best-practice skills from skills.sh.",
         "Buscá e instalá skills de skills.sh.",
     ),

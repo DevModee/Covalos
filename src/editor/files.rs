@@ -238,6 +238,9 @@ impl Editor {
         let Some(mut draft) = self.entry_draft.take() else {
             return;
         };
+        if ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, Key::Escape)) {
+            return;
+        }
         let root = draft.base_directory(self.root.as_deref());
         let relative = draft.parent.strip_prefix(root).unwrap_or(Path::new(""));
         let location = if draft.source.is_some() || relative.as_os_str().is_empty() {
@@ -314,10 +317,6 @@ impl Editor {
                         );
                         #[cfg(test)]
                         super::motion::record(ui, "Entry name", input.rect);
-                        if input.has_focus() || input.lost_focus() {
-                            cancel =
-                                ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
-                        }
                         if input.changed() {
                             draft.error = None;
                         }

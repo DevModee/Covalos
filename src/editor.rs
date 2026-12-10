@@ -511,10 +511,13 @@ impl Editor {
             .focused
             .as_ref()
             .and_then(|path| self.documents.iter().position(|d| &d.path == path));
-        let Some(document) = floating
-            .or(self.active)
-            .and_then(|index| self.documents.get_mut(index))
-        else {
+        if let Some(index) = floating.or(self.active) {
+            self.save_document(index);
+        }
+    }
+
+    fn save_document(&mut self, index: usize) {
+        let Some(document) = self.documents.get_mut(index) else {
             return;
         };
         match document.save() {
@@ -1093,9 +1096,7 @@ impl Editor {
                 .frame(frame)
                 .show(ctx, |ui| self.editor_panel(ui));
         }
-        if !self.hub_open && !self.studio_open && !self.connectors.docked() {
-            self.floating_editors(ctx);
-        }
+        self.floating_editors(ctx);
         self.floating_terminals(ctx);
         if !self.studio_open {
             self.floating_agents(ctx);
