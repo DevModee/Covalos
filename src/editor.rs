@@ -46,6 +46,7 @@ mod tools;
 mod tray;
 mod ui_icons;
 mod update_ui;
+mod vde;
 mod windows;
 
 use i18n::tr;
@@ -185,6 +186,8 @@ pub struct Editor {
     disk_checked: Option<std::time::Instant>,
     /// Open files changed on disk while they had unsaved edits.
     disk_conflicts: Vec<PathBuf>,
+    /// VDE control plane, lateral agent worktrees and ACP handoff state.
+    vde: vde::VdeState,
     #[cfg(test)]
     mood_override: Option<identity::Mood>,
 }
@@ -296,6 +299,7 @@ impl Editor {
             chrome_bottom: None,
             disk_checked: None,
             disk_conflicts: Vec::new(),
+            vde: vde::VdeState::default(),
             #[cfg(test)]
             mood_override: None,
             syntax: egui_extras::syntax_highlighting::CodeTheme::dark(
@@ -1027,6 +1031,7 @@ impl Editor {
         self.update_presence();
         self.tick_updater(ctx);
         self.tick_tray(ctx);
+        self.poll_vde_control();
         if ctx.input(|input| input.viewport().close_requested()) && !self.force_close {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.close_window(ctx);

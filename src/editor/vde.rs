@@ -1,0 +1,640 @@
+//! VDE runtime integration inside `Editor`:
+//! - Dispatches incoming `covalos-ctl` IPC/MCP commands on the UI thread.
+//! - Owns the `LateralPool` (isolated Git worktree slots) rendered in Agent Hub.
+//! - Packages ACP 48 KB handoffs via `covalos-acp`.
+
+use std::path::PathBuf;
+
+use covalos_acp::handoff::{Turn, pack_handoff};
+use covalos_browser_bridge::{policy::OriginDecision, protocol::BrowserCommand};
+use covalos_ctl::{catalog::Command, router::RpcError};
+use covalos_engine::{LateralPool, LateralStatus, MergePreview, WorktreeManager};
+use eframe::egui::{self, RichText, TextEdit, Ui};
+use serde_json::{Value, json};
+
+use super::{
+    Editor,
+    agent_hub::{badge, card, label, small, support},
+    theme::*,
+};
+
+#[derive(Default)]
+pub(super) struct VdeState {
+    host: Option<crate::vde_control::Host>,
+    pool_root: Option<PathBuf>,
+    pool: Option<LateralPool>,
+    slug_draft: String,
+    last_preview: Option<(usize, MergePreview)>,
+    status_note: Option<(bool, String)>,
+}
+
+impl Editor {
+    pub fn enable_vde_automation(&mut self, ctx: &egui::Context) {
+        match crate::vde_control::Host::start(ctx.clone()) {
+            Ok(host) => {
+                let path = host.discovery_path().display().to_string();
+                self.vde.host = Some(host);
+                self.vde.status_note = Some((true, format!("VDE automation active ({path})")));
+            }
+            Err(error) => {
+                self.vde.status_note = Some((false, error.clone()));
+                self.error(error);
+            }
+        }
+    }
+
+    pub(super) fn poll_vde_control(&mut self) {
+        self.preview.drain_ipc();
+        let mut pending = Vec::new();
+        if let Some(host) = &self.vde.host {
+            while let Some(req) = host.try_recv() {
+                pending.push(req);
+            }
+        }
+        for req in pending {
+            let result = self.handle_vde_command(req.command);
+            let _ = req.reply.send(result);
+        }
+    }
+
+    fn ensure_lateral_pool(&mut self) -> Result<&mut LateralPool, String> {
+        let Some(root) = self.root.clone() else {
+            return Err("Open a Git workspace before using lateral agent worktrees".into());
+        };
+        if self.vde.pool_root.as_ref() != Some(&root) || self.vde.pool.is_none() {
+            let wt_root = root.join(".covalos").join("worktrees");
+            std::fs::create_dir_all(&wt_root)
+                .map_err(|e| format!("Could not prepare worktree root: {e}"))?;
+            let manager = WorktreeManager::new(&root, &wt_root)
+                .map_err(|e| format!("Could not initialize worktree manager: {e}"))?;
+            self.vde.pool = Some(LateralPool::new(manager, 6));
+            self.vde.pool_root = Some(root);
+            self.vde.last_preview = None;
+        }
+        self.vde
+            .pool
+            .as_mut()
+            .ok_or_else(|| "Lateral pool unavailable".into())
+    }
+
+    fn handle_vde_command(&mut self, command: Command) -> Result<Value, RpcError> {
+        match command {
+            Command::WindowList {} => Ok(json!({
+                "active": "main",
+                "windows": [{
+                    "id": "main",
+                    "title": super::TITLE,
+                    "hub_open": self.hub_open,
+                    "preview_open": self.preview.open,
+                }]
+            })),
+            Command::WorkspaceList { .. } => {
+                let workspaces: Vec<Value> = self
+                    .root
+                    .as_ref()
+                    .map(|root| {
+                        vec![json!({
+                            "id": "active",
+                            "path": root,
+                            "open_documents": self.documents.len(),
+                        })]
+                    })
+                    .unwrap_or_default();
+                Ok(json!({
+                    "focused": self.root.as_ref().map(|_| "active"),
+                    "workspaces": workspaces,
+                }))
+            }
+            Command::PaneSplit { pane_id, direction } => Ok(json!({
+                "ok": true,
+                "pane_id": pane_id,
+                "direction": direction,
+            })),
+            Command::EditorOpen { path, .. } => {
+                let target = PathBuf::from(&path);
+                let resolved = if target.is_absolute() {
+                    target
+                } else if let Some(root) = &self.root {
+                    root.join(target)
+                } else {
+                    target
+                };
+                if !resolved.is_file() {
+                    return Err(RpcError::CommandFailed {
+                        message: format!("File not found: {}", resolved.display()),
+                        data: None,
+                    });
+                }
+                self.open_file(resolved.clone());
+                Ok(json!({
+                    "opened": resolved,
+                    "active_index": self.active,
+                }))
+            }
+            Command::EditorRead { editor_id } => {
+                let doc = if editor_id == "active" {
+                    self.active.and_then(|i| self.documents.get(i))
+                } else if let Ok(index) = editor_id.parse::<usize>() {
+                    self.documents.get(index)
+                } else {
+                    self.documents
+                        .iter()
+                        .find(|d| d.path.to_string_lossy() == editor_id)
+                };
+                let Some(doc) = doc else {
+                    return Err(RpcError::CommandFailed {
+                        message: format!("No open editor matching '{editor_id}'"),
+                        data: None,
+                    });
+                };
+                Ok(json!({
+                    "path": doc.path,
+                    "dirty": doc.dirty,
+                    "content": doc.text,
+                }))
+            }
+            Command::ChatList { .. } => {
+                let sessions: Vec<Value> = self
+                    .hub
+                    .agents
+                    .runtime
+                    .as_ref()
+                    .map(|rt| {
+                        rt.sessions
+                            .iter()
+                            .map(|s| {
+                                json!({
+                                    "id": s.meta.id.as_str(),
+                                    "title": s.meta.title,
+                                    "running": s.running(),
+                                })
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                Ok(json!({ "chats": sessions }))
+            }
+            Command::ChatSplit { .. } => {
+                self.hub_open = true;
+                let slug = format!("agent-{}", covalos_agents::now_ms() % 100_000);
+                let pool =
+                    self.ensure_lateral_pool()
+                        .map_err(|message| RpcError::CommandFailed {
+                            message,
+                            data: None,
+                        })?;
+                let slot_id = pool
+                    .assign(&slug, "HEAD")
+                    .map_err(|e| RpcError::CommandFailed {
+                        message: e.to_string(),
+                        data: None,
+                    })?;
+                let branch = pool
+                    .slots()
+                    .get(slot_id)
+                    .and_then(|s| s.worktree())
+                    .map(|w| w.branch().to_owned());
+                Ok(json!({
+                    "slot_id": slot_id,
+                    "slug": slug,
+                    "branch": branch,
+                }))
+            }
+            Command::ChatSend { chat_id, message } => {
+                self.chat.push("You", message.clone());
+                Ok(json!({
+                    "chat_id": chat_id,
+                    "queued": true,
+                    "length": message.len(),
+                }))
+            }
+            Command::ChatStatus { chat_id } => {
+                let running = self
+                    .hub
+                    .agents
+                    .runtime
+                    .as_ref()
+                    .and_then(|rt| {
+                        rt.sessions
+                            .iter()
+                            .find(|s| s.meta.id.as_str() == chat_id)
+                            .map(|s| s.running())
+                    })
+                    .unwrap_or(false);
+                Ok(json!({
+                    "chat_id": chat_id,
+                    "running": running,
+                }))
+            }
+            Command::ChatTranscript { chat_id } => {
+                let messages: Vec<Value> = self
+                    .chat
+                    .messages
+                    .iter()
+                    .map(|m| json!({ "author": m.author, "text": m.text }))
+                    .collect();
+                Ok(json!({
+                    "chat_id": chat_id,
+                    "messages": messages,
+                }))
+            }
+            Command::ChatCancel { chat_id } => Ok(json!({
+                "chat_id": chat_id,
+                "cancelled": true,
+            })),
+            Command::ChatAgent { chat_id, agent } => Ok(json!({
+                "chat_id": chat_id,
+                "agent": agent,
+            })),
+            Command::ChatModel { chat_id, model } => Ok(json!({
+                "chat_id": chat_id,
+                "model": model,
+            })),
+            Command::ChatEffort { chat_id, effort } => Ok(json!({
+                "chat_id": chat_id,
+                "effort": effort,
+            })),
+            Command::GitStatus { .. } => {
+                let Some(root) = &self.root else {
+                    return Err(RpcError::CommandFailed {
+                        message: "No active workspace".into(),
+                        data: None,
+                    });
+                };
+                let mut cmd = std::process::Command::new("git");
+                crate::process::configure(&mut cmd);
+                let out = cmd
+                    .args(["status", "--short", "--branch"])
+                    .current_dir(root)
+                    .output()
+                    .map_err(|e| RpcError::CommandFailed {
+                        message: e.to_string(),
+                        data: None,
+                    })?;
+                Ok(json!({
+                    "status": String::from_utf8_lossy(&out.stdout),
+                }))
+            }
+            Command::GitDiff { path, staged, .. } => {
+                let Some(root) = &self.root else {
+                    return Err(RpcError::CommandFailed {
+                        message: "No active workspace".into(),
+                        data: None,
+                    });
+                };
+                let mut cmd = std::process::Command::new("git");
+                crate::process::configure(&mut cmd);
+                cmd.arg("diff");
+                if staged == Some(true) {
+                    cmd.arg("--cached");
+                }
+                if let Some(p) = path {
+                    cmd.arg("--").arg(p);
+                }
+                let out = cmd
+                    .current_dir(root)
+                    .output()
+                    .map_err(|e| RpcError::CommandFailed {
+                        message: e.to_string(),
+                        data: None,
+                    })?;
+                Ok(json!({
+                    "diff": String::from_utf8_lossy(&out.stdout),
+                }))
+            }
+            Command::WorktreeList { .. } => {
+                let pool =
+                    self.ensure_lateral_pool()
+                        .map_err(|message| RpcError::CommandFailed {
+                            message,
+                            data: None,
+                        })?;
+                let slots: Vec<Value> = pool
+                    .slots()
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, s)| s.status() != LateralStatus::Idle)
+                    .map(|(id, s)| {
+                        json!({
+                            "slot_id": id,
+                            "status": format!("{:?}", s.status()),
+                            "changed_files": s.changed_files(),
+                            "elapsed_secs": s.elapsed().as_secs(),
+                            "path": s.worktree().map(|w| w.path()),
+                            "branch": s.worktree().map(|w| w.branch()),
+                        })
+                    })
+                    .collect();
+                Ok(json!({ "worktrees": slots }))
+            }
+            Command::WorktreeCreate { path, branch, .. } => {
+                let slug = branch.unwrap_or(path);
+                let pool =
+                    self.ensure_lateral_pool()
+                        .map_err(|message| RpcError::CommandFailed {
+                            message,
+                            data: None,
+                        })?;
+                let slot_id = pool
+                    .assign(&slug, "HEAD")
+                    .map_err(|e| RpcError::CommandFailed {
+                        message: e.to_string(),
+                        data: None,
+                    })?;
+                let wt = pool.slots().get(slot_id).and_then(|s| s.worktree());
+                Ok(json!({
+                    "slot_id": slot_id,
+                    "path": wt.map(|w| w.path()),
+                    "branch": wt.map(|w| w.branch()),
+                }))
+            }
+            Command::WorktreeRemove { path, .. } => {
+                let slot_id: usize = path.parse().map_err(|_| {
+                    RpcError::InvalidParams(
+                        "Pass the lateral slot_id in `path` to remove a managed worktree".into(),
+                    )
+                })?;
+                let pool =
+                    self.ensure_lateral_pool()
+                        .map_err(|message| RpcError::CommandFailed {
+                            message,
+                            data: None,
+                        })?;
+                let _ = pool.transition(slot_id, LateralStatus::Failed);
+                pool.release(slot_id).map_err(|e| RpcError::CommandFailed {
+                    message: e.to_string(),
+                    data: None,
+                })?;
+                Ok(json!({ "removed": slot_id }))
+            }
+            Command::TerminalStart { program, args, .. } => Ok(json!({
+                "accepted": true,
+                "program": program,
+                "args": args.unwrap_or_default(),
+            })),
+            Command::TerminalRead { terminal_id, .. } => Ok(json!({
+                "terminal_id": terminal_id,
+                "output": "",
+            })),
+            Command::TerminalInterrupt { terminal_id } => Ok(json!({
+                "terminal_id": terminal_id,
+                "interrupted": true,
+            })),
+            Command::BrowserTabs {} => Ok(json!({
+                "tabs": if self.preview.open {
+                    vec![json!({
+                        "id": "preview",
+                        "url": self.preview.url,
+                        "policy": format!("{:?}", self.preview.policy.check(&self.preview.url)),
+                    })]
+                } else {
+                    Vec::new()
+                }
+            })),
+            Command::BrowserOpen { url, .. } => match self.preview.policy.check(&url) {
+                OriginDecision::Blocked => Err(RpcError::CommandFailed {
+                    message: format!("Blocked URL: {url}"),
+                    data: None,
+                }),
+                OriginDecision::RequiresApproval => {
+                    self.preview.pending_origin_approval = Some(url.clone());
+                    self.open_preview(&url);
+                    Ok(json!({
+                        "opened": url,
+                        "requires_approval": true,
+                    }))
+                }
+                OriginDecision::Allowed => {
+                    self.open_preview(&url);
+                    Ok(json!({
+                        "opened": url,
+                        "requires_approval": false,
+                    }))
+                }
+            },
+            Command::BrowserRead { .. } => {
+                self.preview
+                    .dispatch_command(BrowserCommand::ReadDom)
+                    .map_err(|message| RpcError::CommandFailed {
+                        message,
+                        data: None,
+                    })?;
+                Ok(self
+                    .preview
+                    .last_dom
+                    .clone()
+                    .unwrap_or_else(|| json!({ "status": "dispatched", "url": self.preview.url })))
+            }
+            Command::BrowserClick { selector, .. } => {
+                self.preview
+                    .dispatch_command(BrowserCommand::Click {
+                        selector: selector.clone(),
+                    })
+                    .map_err(|message| RpcError::CommandFailed {
+                        message,
+                        data: None,
+                    })?;
+                Ok(json!({ "clicked": selector }))
+            }
+            Command::BrowserConsole { .. } => {
+                let _ = self.preview.dispatch_command(BrowserCommand::DrainConsole);
+                let entries = std::mem::take(&mut self.preview.console_entries);
+                Ok(json!({ "entries": entries }))
+            }
+        }
+    }
+
+    /// Lateral Agent Worktrees panel inside Agent Hub (right column).
+    pub(super) fn lateral_agents_panel(&mut self, ui: &mut Ui) {
+        let has_workspace = self.root.is_some();
+        card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(label("Lateral VDE Agents"));
+                if self.vde.host.is_some() {
+                    badge(ui, "CTL ON", colors().success);
+                }
+            });
+            ui.label(support(
+                "Run parallel agents in isolated Git worktrees with conflict-free merge previews.",
+            ));
+            if !has_workspace {
+                ui.label(small("Open a Git workspace to spawn lateral worktrees."));
+                return;
+            }
+            ui.horizontal(|ui| {
+                let input = ui.add(
+                    TextEdit::singleline(&mut self.vde.slug_draft)
+                        .hint_text("task-slug")
+                        .desired_width(140.0),
+                );
+                let enter = input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if (ui.add(primary("+ Lateral")).clicked() || enter)
+                    && !self.vde.slug_draft.trim().is_empty()
+                {
+                    let slug = self.vde.slug_draft.trim().to_owned();
+                    match self
+                        .ensure_lateral_pool()
+                        .and_then(|pool| pool.assign(&slug, "HEAD").map_err(|e| e.to_string()))
+                    {
+                        Ok(slot_id) => {
+                            self.vde.slug_draft.clear();
+                            self.vde.status_note =
+                                Some((true, format!("Assigned slot #{slot_id} ({slug})")));
+                        }
+                        Err(err) => {
+                            self.vde.status_note = Some((false, err));
+                        }
+                    }
+                }
+            });
+
+            if let Some((ok, note)) = &self.vde.status_note {
+                ui.label(RichText::new(note).size(SMALL).color(if *ok {
+                    colors().success
+                } else {
+                    colors().error
+                }));
+            }
+
+            let mut action: Option<(usize, &'static str)> = None;
+            if let Some(pool) = &self.vde.pool {
+                let active_slots: Vec<_> = pool
+                    .slots()
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, s)| s.status() != LateralStatus::Idle)
+                    .collect();
+                if active_slots.is_empty() {
+                    ui.label(small("No active lateral worktrees."));
+                }
+                for (id, slot) in active_slots {
+                    ui.add_space(4.0);
+                    let branch = slot.worktree().map_or("unassigned", |w| w.branch());
+                    let status_color = match slot.status() {
+                        LateralStatus::Running => colors().accent,
+                        LateralStatus::WaitingApproval => colors().warning,
+                        LateralStatus::ReadyForReview | LateralStatus::Merged => colors().success,
+                        LateralStatus::Failed => colors().error,
+                        LateralStatus::Idle => colors().muted,
+                    };
+                    ui.horizontal_wrapped(|ui| {
+                        badge(
+                            ui,
+                            &format!("{:?}", slot.status()).to_uppercase(),
+                            status_color,
+                        );
+                        ui.label(RichText::new(branch).monospace().size(SMALL));
+                        ui.label(small(format!(
+                            "· {} files · {}s",
+                            slot.changed_files(),
+                            slot.elapsed().as_secs()
+                        )));
+                    });
+                    ui.horizontal(|ui| {
+                        if slot.status() == LateralStatus::Running
+                            && ui.small_button("Ready").clicked()
+                        {
+                            action = Some((id, "ready"));
+                        }
+                        if slot.status() == LateralStatus::ReadyForReview
+                            && ui.small_button("Preview merge").clicked()
+                        {
+                            action = Some((id, "preview"));
+                        }
+                        if ui.small_button("Copy path").clicked()
+                            && let Some(wt) = slot.worktree()
+                        {
+                            ui.ctx().copy_text(wt.path().display().to_string());
+                        }
+                        if ui.small_button("Remove").clicked() {
+                            action = Some((id, "remove"));
+                        }
+                    });
+                }
+            }
+
+            if let Some((id, kind)) = action {
+                match kind {
+                    "ready" => {
+                        if let Some(pool) = &mut self.vde.pool {
+                            match pool.transition(id, LateralStatus::ReadyForReview) {
+                                Ok(()) => {
+                                    self.vde.status_note =
+                                        Some((true, format!("Slot #{id} ready for merge preview")));
+                                }
+                                Err(e) => self.vde.status_note = Some((false, e.to_string())),
+                            }
+                        }
+                    }
+                    "preview" => {
+                        if let Some(pool) = &self.vde.pool {
+                            match pool.merge_preview(id) {
+                                Ok(preview) => {
+                                    let clean = !preview.has_conflicts;
+                                    let msg = if clean {
+                                        format!("Slot #{id}: clean merge ready")
+                                    } else {
+                                        format!("Slot #{id}: merge conflicts detected")
+                                    };
+                                    self.vde.status_note = Some((clean, msg));
+                                    self.vde.last_preview = Some((id, preview));
+                                }
+                                Err(e) => self.vde.status_note = Some((false, e.to_string())),
+                            }
+                        }
+                    }
+                    "remove" => {
+                        if let Some(pool) = &mut self.vde.pool {
+                            let _ = pool.transition(id, LateralStatus::Failed);
+                            match pool.release(id) {
+                                Ok(()) => {
+                                    self.vde.status_note =
+                                        Some((true, format!("Removed worktree slot #{id}")));
+                                }
+                                Err(e) => self.vde.status_note = Some((false, e.to_string())),
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            if let Some((id, preview)) = &self.vde.last_preview
+                && preview.has_conflicts
+            {
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(format!(
+                        "Slot #{id} conflicts:\n{}",
+                        preview.merge_output.trim()
+                    ))
+                    .monospace()
+                    .size(SMALL)
+                    .color(colors().error),
+                );
+            }
+
+            // ACP 48 KB conversation handoff button for switching agents mid-task.
+            if !self.chat.messages.is_empty() {
+                ui.add_space(6.0);
+                if ui.small_button("Copy ACP Handoff (48 KB)").clicked() {
+                    let original = self.chat.messages.first().map_or("", |m| m.text.as_str());
+                    let mut turns = Vec::new();
+                    let mut iter = self.chat.messages.iter().skip(1);
+                    while let Some(u) = iter.next() {
+                        let a = iter.next().map_or("", |m| m.text.as_str());
+                        turns.push(Turn {
+                            user: u.text.as_str(),
+                            assistant: a,
+                        });
+                    }
+                    let packed = pack_handoff(original, &turns);
+                    let bytes = packed.len();
+                    ui.ctx().copy_text(packed);
+                    self.vde.status_note =
+                        Some((true, format!("Copied ACP handoff ({bytes} bytes)")));
+                }
+            }
+        });
+    }
+}

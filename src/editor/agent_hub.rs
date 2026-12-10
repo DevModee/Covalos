@@ -888,7 +888,7 @@ mod ink {
     }
 }
 
-fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+pub(super) fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     let frame = if super::theme::active().uses_oled_layout() {
         Frame::new()
             .fill(ink::panel())
@@ -916,7 +916,7 @@ fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 }
 
 /// Metadata text: quiet but legible.
-fn small(text: impl Into<String>) -> RichText {
+pub(super) fn small(text: impl Into<String>) -> RichText {
     RichText::new(text.into())
         .size(META)
         .line_height(Some(META_LINE))
@@ -932,7 +932,7 @@ fn read(text: impl Into<String>) -> RichText {
 }
 
 /// Supporting sentence under a heading.
-fn support(text: impl Into<String>) -> RichText {
+pub(super) fn support(text: impl Into<String>) -> RichText {
     RichText::new(text.into())
         .font(reading_font(BODY + 0.5))
         .line_height(Some(19.0))
@@ -940,7 +940,7 @@ fn support(text: impl Into<String>) -> RichText {
 }
 
 /// Uppercase section label.
-fn label(text: &str) -> RichText {
+pub(super) fn label(text: &str) -> RichText {
     RichText::new(tr(text))
         .font(heading_font(LABEL + 1.0))
         .strong()
@@ -955,7 +955,7 @@ fn heading(text: impl Into<String>) -> RichText {
 }
 
 /// Small rounded tag with a tinted fill.
-fn badge(ui: &mut Ui, text: &str, color: egui::Color32) {
+pub(super) fn badge(ui: &mut Ui, text: &str, color: egui::Color32) {
     Frame::new()
         .fill(color.gamma_multiply(0.14))
         .stroke(egui::Stroke::new(1.0_f32, color.gamma_multiply(0.38)))
@@ -1430,6 +1430,7 @@ impl Editor {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         self.approvals_strip(ui);
+                        self.lateral_agents_panel(ui);
                         self.team_run(ui);
                         self.context_panel(ui);
                     });
