@@ -64,6 +64,9 @@ impl Account {
         if self.label.trim().is_empty() {
             return Err(Error::Invalid(format!("account {} needs a label", self.id)));
         }
+        if self.provider == ProviderKind::OpenRouter && self.method != ConnectionMethod::ApiKey {
+            return Err(Error::Unsupported("OpenRouter requires an API key".into()));
+        }
         match self.method {
             ConnectionMethod::SystemCli => Ok(()),
             ConnectionMethod::OfficialLogin if !spec.supports_isolated_login() => {

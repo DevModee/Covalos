@@ -10,6 +10,7 @@ pub enum ProviderKind {
     Gemini,
     Antigravity,
     OpenCode,
+    OpenRouter,
     Custom(String),
 }
 
@@ -21,6 +22,7 @@ impl ProviderKind {
             Self::Gemini => "gemini",
             Self::Antigravity => "antigravity",
             Self::OpenCode => "opencode",
+            Self::OpenRouter => "openrouter",
             Self::Custom(name) => name,
         }
     }
@@ -135,6 +137,16 @@ impl ProviderSpec {
         }
     }
 
+    pub fn openrouter() -> Self {
+        Self {
+            kind: ProviderKind::OpenRouter,
+            label: "OpenRouter".into(),
+            api_key_var: Some("OPENROUTER_API_KEY".into()),
+            login: LoginFlow::None,
+            ..Self::codex()
+        }
+    }
+
     pub fn supports_isolated_login(&self) -> bool {
         self.config_dir_var.is_some() && self.login != LoginFlow::None
     }
@@ -153,6 +165,7 @@ impl ProviderRegistry {
             ProviderSpec::gemini(),
             ProviderSpec::antigravity(),
             ProviderSpec::opencode(),
+            ProviderSpec::openrouter(),
         ];
         Self {
             specs: specs.into_iter().map(|s| (s.kind.clone(), s)).collect(),
@@ -167,7 +180,7 @@ impl ProviderRegistry {
             ));
         };
         validate_id(name)?;
-        if ["claude-code", "codex", "gemini", "antigravity", "opencode"].contains(&name.as_str()) {
+        if self.specs.keys().any(|kind| kind.key() == name) {
             return Err(Error::Duplicate(name.clone()));
         }
         if spec.executable.is_empty()
@@ -178,9 +191,6 @@ impl ProviderRegistry {
                 "executable must be a bare program name: {:?}",
                 spec.executable
             )));
-        }
-        if self.specs.contains_key(&spec.kind) {
-            return Err(Error::Duplicate(name.clone()));
         }
         self.specs.insert(spec.kind.clone(), spec);
         Ok(())
@@ -217,7 +227,13 @@ mod tests {
     #[test]
     fn builtins_are_present_and_isolation_is_explicit() {
         let registry = ProviderRegistry::builtin();
-        assert_eq!(registry.iter().count(), 5);
+        assert_eq!(registry.iter().count(), 6);
+        let openrouter = registry.get(&ProviderKind::OpenRouter).unwrap();
+        assert!(!openrouter.supports_isolated_login());
+        assert_eq!(
+            openrouter.api_key_var.as_deref(),
+            Some("OPENROUTER_API_KEY")
+        );
         assert!(
             registry
                 .get(&ProviderKind::ClaudeCode)
@@ -248,6 +264,7 @@ mod tests {
     fn custom_providers_are_validated() {
         let mut registry = ProviderRegistry::builtin();
         assert!(registry.register(custom("codex", "x")).is_err());
+        assert!(registry.register(custom("openrouter", "x")).is_err());
         assert!(registry.register(custom("local", "../bin/x")).is_err());
         assert!(registry.register(custom("local", "a b")).is_err());
         assert!(registry.register(custom("Local", "x")).is_err());

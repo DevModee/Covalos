@@ -218,7 +218,7 @@ impl Connectors {
         }
         let servers = self.servers.iter().filter(|(_, server)| server.enabled);
         match provider {
-            ProviderKind::Codex => {
+            ProviderKind::Codex | ProviderKind::OpenRouter => {
                 for (name, server) in servers {
                     for (key, value) in server.connection.codex_fields(command) {
                         command.args(["-c", &format!("mcp_servers.{name}.{key}={value}")]);

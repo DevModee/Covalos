@@ -155,6 +155,18 @@ pub fn plan(
             LoginFlow::Interactive { .. } => (Vec::new(), true),
             LoginFlow::None => return Err(Error::Unsupported(format!("{} login", spec.label))),
         },
+        Purpose::Turn(turn)
+            if spec.kind == crate::ProviderKind::OpenRouter && turn.model.is_none() =>
+        {
+            let mut turn = turn.clone();
+            turn.model = Some(
+                account
+                    .default_model
+                    .clone()
+                    .unwrap_or_else(|| "openrouter/auto".into()),
+            );
+            (turn_args(spec, &turn)?, false)
+        }
         Purpose::Turn(turn) => (turn_args(spec, turn)?, false),
     };
     let mut plan = LaunchPlan {
@@ -189,6 +201,17 @@ pub fn plan(
             plan.args
                 .splice(..0, ["-c".into(), "model_provider=\"openai\"".into()]);
         }
+    }
+    if spec.kind == crate::ProviderKind::OpenRouter {
+        plan.args.splice(..0, [
+            "-c",
+            "model_provider=\"openrouter\"",
+            "-c",
+            "model_providers.openrouter={name=\"OpenRouter\",base_url=\"https://openrouter.ai/api/v1\",wire_api=\"responses\",env_key=\"OPENROUTER_API_KEY\",requires_openai_auth=false}",
+            "-c",
+            "shell_environment_policy.exclude=[\"OPENROUTER_API_KEY\"]",
+        ].map(String::from));
+        plan.env_remove.push("OPENAI_API_KEY".into());
     }
     if account.method == ConnectionMethod::SystemCli {
         if let Some(name) = &spec.config_dir_var
@@ -456,6 +479,77 @@ mod tests {
             sandbox,
             settings: None,
         })
+    }
+
+    #[test]
+    fn openrouter_launches_codex_with_the_preset_and_an_isolated_key() {
+        let mut f = fixture();
+        let spec = ProviderSpec::openrouter();
+        let mut acc = account(ProviderKind::OpenRouter, ConnectionMethod::ApiKey);
+        acc.default_model = Some("@preset/coding".into());
+        f.credentials
+            .save(
+                &acc.credential_key().unwrap(),
+                Secret::new("sk-or-v1-test-fixture"),
+            )
+            .unwrap();
+        let launch = plan(
+            &spec,
+            &acc,
+            &f.profiles,
+            &f.credentials,
+            "codex".into(),
+            &Purpose::Turn(Turn {
+                resume: None,
+                model: None,
+                effort: None,
+                sandbox: Sandbox::ReadOnly,
+                settings: None,
+            }),
+            None,
+        )
+        .unwrap();
+        assert!(
+            launch
+                .args
+                .iter()
+                .any(|arg| arg == "model_provider=\"openrouter\"")
+        );
+        assert!(
+            launch
+                .args
+                .iter()
+                .any(|arg| arg.contains("https://openrouter.ai/api/v1"))
+        );
+        assert!(
+            launch
+                .args
+                .windows(2)
+                .any(|args| args == ["--model", "@preset/coding"])
+        );
+        assert!(
+            launch
+                .args
+                .windows(2)
+                .any(|args| args == ["--sandbox", "read-only"])
+        );
+        assert!(
+            launch
+                .args
+                .iter()
+                .any(|arg| arg == "shell_environment_policy.exclude=[\"OPENROUTER_API_KEY\"]")
+        );
+        assert!(
+            !launch
+                .args
+                .iter()
+                .any(|arg| arg.contains("sk-or-v1-test-fixture"))
+        );
+        assert_eq!(
+            launch.env_names().collect::<Vec<_>>(),
+            ["CODEX_HOME", "OPENROUTER_API_KEY"]
+        );
+        assert!(launch.removes("OPENAI_API_KEY"));
     }
 
     #[test]
