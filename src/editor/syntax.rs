@@ -1,7 +1,7 @@
 //! COVALOS syntax highlighting: syntect grammars, a semantic token classifier and curated
 //! palettes that follow the interface theme.
 //!
-//! Grammars come from syntect's bundled Sublime syntaxes. Scopes are mapped onto a small,
+//! Grammars come from Two-Face's Syntect syntax set. Scopes are mapped onto a small,
 //! stable set of semantic tokens, then a light lexical pass recovers calls, methods,
 //! properties, types and constants that the grammars leave as plain identifiers. Each UI
 //! theme owns a palette designed for hierarchy: control flow and declarations carry the
@@ -12,8 +12,10 @@ use eframe::egui::{
     text::{LayoutJob, TextFormat},
     util::cache::{ComputerMut, FrameCache},
 };
-use std::sync::OnceLock;
-use syntect::parsing::{ParseState, Scope, ScopeStack, SyntaxReference, SyntaxSet};
+use std::{path::Path, sync::OnceLock};
+use syntect::parsing::{
+    ParseState, Scope, ScopeStack, SyntaxDefinition, SyntaxReference, SyntaxSet,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Token {
@@ -313,20 +315,50 @@ impl Palette {
 
 fn syntaxes() -> &'static SyntaxSet {
     static SET: OnceLock<SyntaxSet> = OnceLock::new();
-    SET.get_or_init(SyntaxSet::load_defaults_newlines)
+    SET.get_or_init(|| {
+        let base = two_face::syntax::extra_newlines();
+        let luau = SyntaxDefinition::load_from_str(
+            include_str!("../../assets/syntaxes/Luau.sublime-syntax"),
+            true,
+            None,
+        )
+        .expect("bundled Luau syntax");
+        let mut builder = base.into_builder();
+        builder.add(luau);
+        builder.build()
+    })
 }
 
-/// Grammar for a file extension. TypeScript reuses the JavaScript grammar, which covers
-/// its expression syntax; TOML uses the lexical highlighter below.
-fn syntax_for(extension: &str) -> Option<&'static SyntaxReference> {
-    let ext = match extension {
-        "ts" | "tsx" | "mts" | "cts" | "mjs" | "cjs" | "jsx" => "js",
+/// Prefer special filenames such as Dockerfile and .gitignore over their extensions.
+pub(super) fn file_language(path: &Path) -> &str {
+    let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
+    let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("");
+    if name == ".env" || name.starts_with(".env.") || extension.eq_ignore_ascii_case("env") {
+        "dotenv"
+    } else if name.eq_ignore_ascii_case("Cargo.lock") {
+        "toml"
+    } else if syntaxes().find_syntax_by_extension(name).is_some() {
+        name
+    } else {
+        extension
+    }
+}
+
+fn syntax_for(language: &str, code: &str) -> Option<&'static SyntaxReference> {
+    let alias = match language {
+        "env" => "dotenv",
+        "mts" | "cts" => "ts",
+        "mjs" | "cjs" | "jsx" => "js",
         "jsonc" => "json",
         "csproj" | "fsproj" | "vbproj" | "props" | "targets" | "xaml" | "svg" => "xml",
         "kts" | "gradle" => "groovy",
         other => other,
     };
-    syntaxes().find_syntax_by_extension(ext)
+    let set = syntaxes();
+    set.find_syntax_by_token(alias).or_else(|| {
+        let line = code.lines().next()?;
+        set.find_syntax_by_first_line(line)
+    })
 }
 
 /// Scope rules, most specific first. A token takes the rule matched by its innermost scope.
@@ -468,7 +500,7 @@ fn classify(stack: &[Scope], cache: &mut Vec<(Scope, Token)>) -> Token {
 
 /// Refine plain identifiers that grammars leave unclassified: calls, methods, macros,
 /// properties, constants, types and namespaces.
-fn refine(spans: &mut Vec<(usize, usize, Token)>, line: &str) {
+fn refine(spans: &mut Vec<(usize, usize, Token)>, line: &str, luau: bool) {
     let bytes = line.as_bytes();
     let mut out = Vec::with_capacity(spans.len() + 4);
     for &(start, end, token) in spans.iter() {
@@ -490,12 +522,17 @@ fn refine(spans: &mut Vec<(usize, usize, Token)>, line: &str) {
             }
             let word = &line[s..i];
             let mut j = i;
-            while j < bytes.len() && bytes[j] == b' ' {
+            while matches!(bytes.get(j), Some(b' ' | b'\t')) {
                 j += 1;
             }
             let next = bytes.get(j).copied();
             let prev = line[..s].trim_end().as_bytes().last().copied();
-            let refined = if next == Some(b'!') && bytes.get(j + 1) != Some(&b'=') && i == j {
+            let annotated_type = luau
+                && prev == Some(b':')
+                && !matches!(next, Some(b'(' | b'{' | b'\'' | b'"' | b'`'));
+            let refined = if annotated_type {
+                Token::Type
+            } else if next == Some(b'!') && bytes.get(j + 1) != Some(&b'=') && i == j {
                 Token::Macro
             } else if next == Some(b'(') {
                 if prev == Some(b'.') {
@@ -559,7 +596,7 @@ fn toml_line(line: &str) -> Vec<(usize, usize, Token)> {
     let mut last = value_start;
     while i < line.len() {
         let c = bytes[i];
-        let rest = &line[i..];
+        let rest = &bytes[i..];
         let (end, token) = if c == b'"' || c == b'\'' {
             let mut j = i + 1;
             while j < line.len() && bytes[j] != c {
@@ -578,9 +615,9 @@ fn toml_line(line: &str) -> Vec<(usize, usize, Token)> {
                 j += 1;
             }
             (j, Token::Number)
-        } else if rest.starts_with("true") {
+        } else if rest.starts_with(b"true") {
             (i + 4, Token::Constant)
-        } else if rest.starts_with("false") {
+        } else if rest.starts_with(b"false") {
             (i + 5, Token::Constant)
         } else if b"[]{},".contains(&c) {
             (i + 1, Token::Punctuation)
@@ -603,6 +640,8 @@ fn toml_line(line: &str) -> Vec<(usize, usize, Token)> {
 
 /// Tokenise one document into `(byte range, token)` spans.
 pub(super) fn tokens(code: &str, language: &str) -> Vec<(usize, usize, Token)> {
+    let lower = language.to_ascii_lowercase();
+    let language = lower.as_str();
     let mut all: Vec<(usize, usize, Token)> = Vec::new();
     let mut push = |s: usize, e: usize, t: Token| {
         if let Some(last) = all.last_mut()
@@ -626,7 +665,7 @@ pub(super) fn tokens(code: &str, language: &str) -> Vec<(usize, usize, Token)> {
         }
         return all;
     }
-    let Some(syntax) = syntax_for(language) else {
+    let Some(syntax) = syntax_for(language, code) else {
         return vec![(0, code.len(), Token::Text)];
     };
     let mut state = ParseState::new(syntax);
@@ -650,7 +689,7 @@ pub(super) fn tokens(code: &str, language: &str) -> Vec<(usize, usize, Token)> {
         if cursor < line.len() {
             spans.push((cursor, line.len(), classify(stack.as_slice(), &mut cache)));
         }
-        refine(&mut spans, line);
+        refine(&mut spans, line, language == "luau");
         let script = matches!(
             language,
             "js" | "mjs" | "cjs" | "jsx" | "ts" | "tsx" | "mts" | "cts"
@@ -862,6 +901,82 @@ mod tests {
         assert!(has(&toml, "name", Token::Property), "{toml:?}");
         assert!(has(&toml, "\"covalos\"", Token::String), "{toml:?}");
         assert!(has(&toml, "true", Token::Constant), "{toml:?}");
+    }
+
+    #[test]
+    fn dotenv_profiles_use_the_same_grammar_as_env() {
+        let code = "# Comment\nAPP_NAME=\"Café # demo\"\nexport APP_PORT=8080\n";
+        for path in [".env", ".env.local", ".env.production.example", "app.env"] {
+            let language = file_language(Path::new(path));
+            let grammar = syntax_for(language, code).expect(path);
+            assert_eq!(grammar.name, "DotENV");
+            let spans = kinds(code, language);
+            assert!(has(&spans, "APP_NAME", Token::Constant), "{spans:?}");
+            assert!(has(&spans, "# Comment", Token::Comment), "{spans:?}");
+            assert!(
+                spans
+                    .iter()
+                    .any(|(text, token)| text.contains("Café # demo") && *token == Token::String),
+                "{spans:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn finds_grammars_by_special_filename_extension_and_shebang() {
+        for (path, first_line, grammar) in [
+            ("Dockerfile", "FROM alpine", "Dockerfile"),
+            ("component.vue", "<template>", "Vue Component"),
+            ("worker", "#!/usr/bin/env python3", "Python"),
+        ] {
+            let language = file_language(Path::new(path));
+            assert_eq!(syntax_for(language, first_line).expect(path).name, grammar);
+        }
+    }
+
+    #[test]
+    fn luau_colors_roblox_style_scripts_and_annotated_types() {
+        let script = "--!strict\nexport type PlayerState = { cash: number }\nlocal Turno = {}\nfunction Turno.sell(state: PlayerState): number\n    state.cash += 12\n    print(`Sold for {state.cash}`)\n    return state.cash\nend\n";
+        let language = file_language(Path::new("Turno.server.luau"));
+        let spans = kinds(script, language);
+        for (word, token) in [
+            ("export", Token::Keyword),
+            ("type", Token::Keyword),
+            ("PlayerState", Token::Type),
+            ("number", Token::Type),
+            ("+=", Token::Operator),
+            ("12", Token::Number),
+            ("return", Token::Keyword),
+        ] {
+            assert!(has(&spans, word, token), "{word}: {spans:?}");
+        }
+        assert!(
+            spans
+                .iter()
+                .any(|(text, token)| text.contains("Sold for") && *token == Token::String),
+            "{spans:?}"
+        );
+        assert!(has(&spans, "--!strict", Token::Comment), "{spans:?}");
+        assert!(
+            spans.iter().all(|(_, token)| *token != Token::Invalid),
+            "{spans:?}"
+        );
+
+        let literals = kinds(
+            "--[=[\ncomment\n]=]\nlocal s = [=[a multiline\nstring]=]\nreturn 'quoted'\n",
+            language,
+        );
+        assert!(
+            literals
+                .iter()
+                .any(|(text, token)| text.contains("comment") && *token == Token::Comment),
+            "{literals:?}"
+        );
+        assert!(
+            has(&literals, "[=[a multiline\nstring]=]", Token::String),
+            "{literals:?}"
+        );
+        assert!(has(&literals, "return", Token::Keyword), "{literals:?}");
     }
 
     #[test]

@@ -1,0 +1,99 @@
+%YAML 1.2
+---
+name: Luau
+file_extensions: [luau]
+scope: source.luau
+variables:
+  identifier: '[[:alpha:]_][[:alnum:]_]*'
+contexts:
+  main:
+    - match: '--\[(=*)\['
+      scope: comment.block.luau
+      push: block-comment
+    - match: '--.*$'
+      scope: comment.line.double-dash.luau
+    - match: '\b(export)([ \t]+)(type)([ \t]+)({{identifier}})'
+      captures:
+        1: keyword.control.luau
+        3: keyword.control.luau
+        5: entity.name.type.luau
+    - match: '\b(type)([ \t]+)({{identifier}})(?=[ \t]*(?:<|=))'
+      captures:
+        1: keyword.control.luau
+        3: entity.name.type.luau
+    - match: '\b(?:break|continue|do|else|elseif|end|for|if|in|repeat|return|then|until|while)\b'
+      scope: keyword.control.luau
+    - match: '\b(?:const|local)\b'
+      scope: storage.type.luau
+    - match: '\b(function)(?:[ \t]+({{identifier}}(?:[.:]{{identifier}})*))?'
+      captures:
+        1: storage.type.function.luau
+        2: entity.name.function.luau
+    - match: '\b(?:nil|true|false)\b'
+      scope: constant.language.luau
+    - match: '\b(?:and|not|or)\b|//=?|\.\.=|\.\.|[+*/%^-]=|[<>~=]=?|::|[-+*/%^#&|?:.]'
+      scope: keyword.operator.luau
+    - match: '\b(?:0[bB][01](?:_?[01])*|0[xX][[:xdigit:]_]+|[0-9][0-9_]*(?:\.(?!\.)[0-9_]*)?(?:[eE][+-]?[0-9_]+)?)\b'
+      scope: constant.numeric.luau
+    - match: '\b(?:CFrame|Color3|Enum|Instance|UDim2?|Vector[23])\b'
+      scope: support.type.luau
+    - match: '`'
+      scope: string.interpolated.luau
+      push: interpolated-string
+    - match: '\[(=*)\['
+      scope: string.quoted.other.luau
+      push: long-string
+    - match: '"'
+      scope: string.quoted.double.luau
+      push: double-quoted-string
+    - match: "'"
+      scope: string.quoted.single.luau
+      push: single-quoted-string
+    - match: '[(){}\[\],;]'
+      scope: punctuation.separator.luau
+
+  block-comment:
+    - meta_scope: comment.block.luau
+    - match: '\]\1\]'
+      pop: true
+
+  long-string:
+    - meta_scope: string.quoted.other.luau
+    - match: '\]\1\]'
+      pop: true
+
+  double-quoted-string:
+    - meta_scope: string.quoted.double.luau
+    - include: string-escape
+    - match: '"|(?=\n)'
+      pop: true
+
+  single-quoted-string:
+    - meta_scope: string.quoted.single.luau
+    - include: string-escape
+    - match: "'|(?=\\n)"
+      pop: true
+
+  string-escape:
+    - match: '\\(?:[\s\S])'
+      scope: constant.character.escape.luau
+
+  interpolated-string:
+    - meta_scope: string.interpolated.luau
+    - include: string-escape
+    - match: '`'
+      pop: true
+    - match: '\{'
+      scope: punctuation.section.interpolation.begin.luau
+      push: interpolation
+
+  interpolation:
+    - clear_scopes: 1
+    - meta_scope: meta.interpolation.luau
+    - match: '\}'
+      scope: punctuation.section.interpolation.end.luau
+      pop: true
+    - match: '\{'
+      scope: punctuation.section.braces.begin.luau
+      push: interpolation
+    - include: main
