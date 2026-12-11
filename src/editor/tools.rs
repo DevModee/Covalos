@@ -739,7 +739,7 @@ impl Editor {
                     let branch = status.branch.as_deref().unwrap_or(if not_repository {
                         tr("No repository")
                     } else {
-                        "—"
+                        "-"
                     });
                     let label =
                         egui::Label::new(RichText::new(branch).strong().color(colors().text));

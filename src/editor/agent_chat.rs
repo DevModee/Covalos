@@ -2297,7 +2297,7 @@ fn technical_log(ui: &mut Ui, runtime: &Runtime, session: &LiveSession) {
             let allowed = entry["allow"] == true;
             ui.label(
                 RichText::new(format!(
-                    "gate {} {} {} — {}",
+                    "gate {} {} {} · {}",
                     if allowed { "ALLOW" } else { "DENY " },
                     entry["tool"].as_str().unwrap_or_default(),
                     entry["target"].as_str().unwrap_or_default(),

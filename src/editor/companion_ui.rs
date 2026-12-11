@@ -678,7 +678,7 @@ impl Editor {
         let had_draft = !self.hub.agents.luma.draft.trim().is_empty();
         self.luma_composer(ui);
         if had_draft && self.hub.agents.luma.draft.is_empty() {
-            // User just submitted a prompt — jump to the Chat tab to watch Luma orchestrate.
+            // User just submitted a prompt - jump to the Chat tab to watch Luma orchestrate.
             active_tab = 1;
         }
         ui.ctx().data_mut(|d| d.insert_temp(tab_id, active_tab));
