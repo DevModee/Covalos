@@ -65,6 +65,13 @@ impl Editor {
         if shortcut(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::H) {
             self.toggle_agents();
         }
+        if shortcut(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::M) {
+            if self.hub_open && self.hub.work_hub_active() {
+                self.hub_open = false;
+            } else {
+                self.open_work_hub();
+            }
+        }
         if let Some((modifiers, key)) = parse_shortcut(&self.preferences.library_shortcut)
             && shortcut(modifiers, key)
         {
@@ -164,6 +171,14 @@ impl Editor {
         if self.hub_open {
             self.studio_open = false;
         }
+    }
+
+    /// Jumps straight into the Morning Work Hub view inside Agent Hub.
+    pub(super) fn open_work_hub(&mut self) {
+        self.connectors.close_docked();
+        self.hub_open = true;
+        self.studio_open = false;
+        self.hub.focus_agents("workhub");
     }
 
     pub(super) fn top_bar(&mut self, ctx: &Context) {
@@ -428,6 +443,17 @@ impl Editor {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
                         }
                         ui.add_space(8.0);
+                        let work_hub = icon_button(
+                            ui,
+                            Icon::Star,
+                            "Morning Work Hub (Ctrl+Shift+M)",
+                            self.hub_open && self.hub.work_hub_active(),
+                        );
+                        #[cfg(test)]
+                        super::motion::record(ui, "Work Hub", work_hub.rect);
+                        if work_hub.clicked() {
+                            self.open_work_hub();
+                        }
                         let agents = icon_button(
                             ui,
                             Icon::Hub,

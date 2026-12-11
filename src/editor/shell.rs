@@ -157,6 +157,7 @@ enum Action {
     Save,
     Terminal,
     AgentHub,
+    WorkHub,
     Sidebar,
     FocusMode,
     Notifications,
@@ -195,6 +196,11 @@ const ACTIONS: &[(Action, &str, PaletteCategory)] = &[
     (
         Action::AgentHub,
         "Toggle Agent Hub",
+        PaletteCategory::Navigation,
+    ),
+    (
+        Action::WorkHub,
+        "Open Morning Work Hub",
         PaletteCategory::Navigation,
     ),
     (
@@ -2977,6 +2983,7 @@ impl Editor {
                                 Selection::Action(Action::Sidebar) => "Ctrl B",
                                 Selection::Action(Action::Find) => "Ctrl F",
                                 Selection::Action(Action::Terminal) => "Ctrl `",
+                                Selection::Action(Action::WorkHub) => "Ctrl Shift M",
                                 Selection::Action(_) => "Command",
                             };
                             let response =
@@ -3012,6 +3019,7 @@ impl Editor {
                 Action::Save => self.save_active(),
                 Action::Terminal => self.preferences.tools_open = !self.preferences.tools_open,
                 Action::AgentHub => self.toggle_agents(),
+                Action::WorkHub => self.open_work_hub(),
                 Action::Sidebar => self.toggle_sidebar(),
                 Action::FocusMode => self.clean.focus = !self.clean.focus,
                 Action::Notifications => self.notifications_open = !self.notifications_open,

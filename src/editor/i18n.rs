@@ -732,9 +732,15 @@ const SPANISH: &[(&str, &str)] = &[
     ("Shared context", "Contexto compartido"),
     ("Interrupted plans", "Planes interrumpidos"),
     ("Agents", "Agentes"),
+    ("Work Hub", "Centro de trabajo"),
+    ("Full view", "Vista completa"),
     (
-        "Agents — sessions, providers and the side chat (Ctrl+Shift+A)",
-        "Agentes — sesiones, proveedores y chat lateral (Ctrl+Shift+A)",
+        "Morning Work Hub (Ctrl+Shift+M)",
+        "Centro de trabajo diario (Ctrl+Shift+M)",
+    ),
+    (
+        "Agents: sessions, providers and the side chat (Ctrl+Shift+A)",
+        "Agentes: sesiones, proveedores y chat lateral (Ctrl+Shift+A)",
     ),
     ("Explorer zoom", "Zoom del Explorador"),
     ("Toggle sidebar", "Mostrar u ocultar barra lateral"),
@@ -1126,8 +1132,8 @@ const SPANISH: &[(&str, &str)] = &[
     ("{n} h ago", "hace {n} h"),
     ("{n} min ago", "hace {n} min"),
     (
-        "{n} more — refine the search to see them",
-        "{n} más — refiná la búsqueda para verlos",
+        "{n} more · refine the search to see them",
+        "{n} más · refiná la búsqueda para verlos",
     ),
     ("{n} results", "{n} resultados"),
     ("Components", "Componentes"),
@@ -1239,6 +1245,7 @@ const SPANISH: &[(&str, &str)] = &[
     ("Save active file", "Guardar archivo activo"),
     ("Toggle terminal", "Mostrar u ocultar la terminal"),
     ("Toggle Agent Hub", "Mostrar u ocultar Agent Hub"),
+    ("Open Morning Work Hub", "Abrir el centro de trabajo diario"),
     ("Open settings", "Abrir configuración"),
     (
         "Ask Codex in this workspace",
