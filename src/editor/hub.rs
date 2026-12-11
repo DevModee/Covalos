@@ -183,6 +183,7 @@ pub(super) struct Hub {
 
 #[derive(Default, PartialEq, Eq, Hash)]
 enum HubTab {
+    WorkHub,
     Conversations,
     Accounts,
     #[default]
@@ -273,8 +274,13 @@ impl Hub {
         self.tab = match page {
             "accounts" => HubTab::Accounts,
             "rules" => HubTab::Rules,
+            "workhub" => HubTab::WorkHub,
             _ => HubTab::Sessions,
         };
+    }
+    /// Whether the dedicated Morning Work Hub page is the active tab.
+    pub(super) fn work_hub_active(&self) -> bool {
+        self.tab == HubTab::WorkHub
     }
     pub(super) fn snapshots(
         &self,
@@ -493,6 +499,17 @@ impl Editor {
                 ui.add_space(8.0);
                 ui.label(RichText::new(tr("Agent Hub")).size(HEADING).strong());
                 ui.add_space(24.0);
+                let work_hub_row = row(
+                    ui,
+                    "Work Hub",
+                    "Ctrl+Shift+M",
+                    self.hub.tab == HubTab::WorkHub,
+                );
+                #[cfg(test)]
+                super::motion::record(ui, "Work Hub", work_hub_row.rect);
+                if work_hub_row.clicked() {
+                    self.hub.tab = HubTab::WorkHub;
+                }
                 for (tab, label) in [
                     (HubTab::Sessions, "Agents"),
                     (HubTab::Accounts, "Providers"),
@@ -537,6 +554,7 @@ impl Editor {
                 let id = ui.make_persistent_id(("agent-hub-page", &self.hub.tab));
                 super::motion::enter(ui, id, super::motion::CONTROL);
                 match self.hub.tab {
+                    HubTab::WorkHub => self.work_hub_page(ui),
                     HubTab::Connectors => self.connector_panel_in_hub(ui),
                     HubTab::Accounts => self.accounts_panel(ui),
                     HubTab::Sessions => self.sessions_panel(ui),

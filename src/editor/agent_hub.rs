@@ -1411,6 +1411,9 @@ impl Editor {
                     self.approvals_strip(ui);
                 }
                 egui::CollapsingHeader::new("Morning Work Hub").show(ui, |ui| {
+                    if ui.small_button(tr("Full view")).clicked() {
+                        self.hub.focus_agents("workhub");
+                    }
                     ScrollArea::vertical()
                         .id_salt("work-hub-narrow")
                         .max_height((ui.available_height() * 0.45).min(420.0))
@@ -1447,7 +1450,12 @@ impl Editor {
                         self.lateral_agents_panel(ui);
                         egui::CollapsingHeader::new("Morning Work Hub")
                             .default_open(true)
-                            .show(ui, |ui| self.work_hub_panel(ui));
+                            .show(ui, |ui| {
+                                if ui.small_button(tr("Full view")).clicked() {
+                                    self.hub.focus_agents("workhub");
+                                }
+                                self.work_hub_panel(ui);
+                            });
                         if runtime_available {
                             self.team_run(ui);
                             self.context_panel(ui);
