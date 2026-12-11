@@ -131,7 +131,7 @@ fn capture_design_review() -> Result<(), Box<dyn std::error::Error>> {
                             .stdout(std::process::Stdio::null())
                             .spawn()
                             .expect("spawn test hook");
-                        let payload = serde_json::json!({"session_id":"native-contract-test","hook_event_name":"PermissionRequest","cwd":self.root,"tool_name":"Write","tool_input":{"file_path":"fixture-only.rs","content":"INTEGRATION TEST — no tool is executed"}});
+                        let payload = serde_json::json!({"session_id":"native-contract-test","hook_event_name":"PermissionRequest","cwd":self.root,"tool_name":"Write","tool_input":{"file_path":"fixture-only.rs","content":"INTEGRATION TEST - no tool is executed"}});
                         child
                             .stdin
                             .take()

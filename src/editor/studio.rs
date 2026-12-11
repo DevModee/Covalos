@@ -835,7 +835,7 @@ impl Editor {
         }
         if indices.len() > limit {
             ui.label(muted(trf(
-                "{n} more — refine the search to see them",
+                "{n} more · refine the search to see them",
                 &[("n", (indices.len() - limit).to_string())],
             )));
         }
@@ -1347,7 +1347,7 @@ impl Editor {
         row(
             ui,
             "License",
-            format!("{} — {}", source.license, tr(source.terms.label())),
+            format!("{} · {}", source.license, tr(source.terms.label())),
         );
         row(ui, "Pricing", format!("{:?}", source.pricing));
         row(
@@ -1469,7 +1469,7 @@ impl Editor {
             Some(Ok(item)) => {
                 ui.add(
                     egui::Label::new(muted(format!(
-                        "© {} — {}. {}",
+                        "© {} · {}. {}",
                         entry.source().name,
                         entry.source().license,
                         if terms == Terms::Open {

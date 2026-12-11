@@ -1,4 +1,4 @@
-# Covalos — Native Rust IDE with Multi-Agent AI · Alpha 0.1.0
+# Covalos - Native Rust IDE with Multi-Agent AI · Alpha 0.1.0
 
 Material para la presentación pública. **Es una versión Alpha**: usable para trabajo real, con limitaciones conocidas (abajo). Todas las capturas son de la aplicación real ejecutándose el 2026-11-20 en Windows 11, sobre un proyecto Vite + React + TypeScript (`npm create vite@latest -- --template react-ts`). Nada está simulado ni retocado.
 

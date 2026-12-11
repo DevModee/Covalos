@@ -1,4 +1,4 @@
-# AEROS — Design System Rebuild
+# AEROS - Design System Rebuild
 
 Rama `design/system-rebuild` (worktree `E:/workspace/aeros-excellence`), sobre `recovery/visual-excellence`. Renderer: eframe/egui 0.33.3 con backend OpenGL (glow). Todo lo que sigue está implementado en Rust dentro de ese renderer; no se agregó ningún runtime web.
 
@@ -7,7 +7,7 @@ Rama `design/system-rebuild` (worktree `E:/workspace/aeros-excellence`), sobre `
 | Referencia | Cómo se verificó | Qué se tomó |
 | --- | --- | --- |
 | x.com/sarthakguptadev/status/2122214682924900813 (fondo principal) | Video original (1802×1080, 10,9 s) reproducido y revisado cuadro por cuadro en el navegador integrado: 0,5 s, 3 s, 5,2 s, 6 s, 6,5 s, 7,5 s, 9,5 s | Campo de píxeles cuadrados en grilla fija con separación visible; nubes grises que derivan, cuantizadas por tramado ordenado; el cursor pinta píxeles en violeta que se apagan; el clic deja una mancha violeta y un anillo tramado que se expande y se disuelve; contenido nítido encima; fondo casi negro neutro |
-| React Bits — Pixel Blast | Demo en reactbits.dev (preview + código). Su descripción coincide con el video: "Dithered pixel clouds that drift, shimmer and light up under the cursor, with ripples" | Confirmó la técnica: ruido de valor fbm → tramado Bayer 8×8 → píxeles cuadrados; estela del puntero con decaimiento; ondas por clic |
+| React Bits - Pixel Blast | Demo en reactbits.dev (preview + código). Su descripción coincide con el video: "Dithered pixel clouds that drift, shimmer and light up under the cursor, with ripples" | Confirmó la técnica: ruido de valor fbm → tramado Bayer 8×8 → píxeles cuadrados; estela del puntero con decaimiento; ondas por clic |
 | x.com/praveenisomer/status/2123061164276101240 ("Dither + ASCII + Motion") | Video original (1920×1418, 11,4 s) en 0,9 s, 4,5 s, 8,5 s | Una forma grande y suave en movimiento lento, tramada con matriz ordenada en un solo tinte lavanda. Se adaptó como preset "Dither Bloom" |
 | x.com/seanaiux/status/2123045823877644613 (dashboards) | Video original (1920×1080, 13,4 s) en 2 s, 7 s, 11,5 s | Superficies casi negras separadas por valor, bordes de 1 px, etiquetas pequeñas en mayúsculas, iconos de línea de 16 px, filas seleccionadas con fondo redondeado de 6 px, guías punteadas en jerarquías, chips de atajos. No se convirtió AEROS en dashboard |
 | React Bits (reactbits.dev) | Catálogo completo de Backgrounds/Animations/Components/Micro revisado; Pixel Blast inspeccionado en vivo | Licencia MIT + Commons Clause. No se copió código: el shader de AEROS es una implementación propia de la técnica |
