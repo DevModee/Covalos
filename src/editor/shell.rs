@@ -3523,7 +3523,7 @@ fn home_card(ui: &mut Ui, width: f32, icon: Icon, title: &str, detail: &str) -> 
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-fn time_of_day_greeting() -> &'static str {
+pub(super) fn time_of_day_greeting() -> &'static str {
     let hour = time::OffsetDateTime::now_local()
         .map(|dt| dt.hour())
         .unwrap_or_else(|_| time::OffsetDateTime::now_utc().hour());

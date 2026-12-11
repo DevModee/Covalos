@@ -18,6 +18,8 @@ use super::{
     theme::*,
 };
 
+const LATERAL_CAPACITY: usize = 6;
+
 #[derive(Default)]
 pub(super) struct VdeState {
     host: Option<crate::vde_control::Host>,
@@ -68,7 +70,7 @@ impl Editor {
             let wt_root = parent.join(".covalos-worktrees").join(name);
             let manager = WorktreeManager::new(&root, &wt_root)
                 .map_err(|e| format!("Could not initialize worktree manager: {e}"))?;
-            self.vde.pool = Some(LateralPool::new(manager, 6));
+            self.vde.pool = Some(LateralPool::new(manager, LATERAL_CAPACITY));
             self.vde.pool_root = Some(root);
             self.vde.last_preview = None;
         }
@@ -82,6 +84,23 @@ impl Editor {
         self.ensure_lateral_pool()?
             .assign(slug, "HEAD")
             .map_err(|error| error.to_string())
+    }
+
+    /// Active lateral slots and pool capacity for the work hub summary.
+    pub(super) fn lateral_slot_summary(&self) -> (usize, usize) {
+        self.vde
+            .pool
+            .as_ref()
+            .map_or((0, LATERAL_CAPACITY), |pool| {
+                let slots = pool.slots();
+                (
+                    slots
+                        .iter()
+                        .filter(|slot| slot.status() != LateralStatus::Idle)
+                        .count(),
+                    slots.len(),
+                )
+            })
     }
 
     fn handle_vde_command(&mut self, command: Command) -> Result<Value, RpcError> {
