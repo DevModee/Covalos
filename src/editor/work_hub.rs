@@ -11,14 +11,17 @@ use std::{
     time::{Duration, Instant},
 };
 
-use covalos_acp::adapter::{LaunchSpec, resolve_executable};
+use covalos_acp::{
+    adapter::{LaunchSpec, resolve_executable},
+    handoff::pack_handoff,
+};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontId, Frame, Margin, Pos2, Rect, RichText, Sense, Shape,
     Stroke, StrokeKind, Ui, Vec2, vec2,
 };
 
 use super::{
-    Editor,
+    Editor, Pending,
     agent_hub::{badge, card, label, small, support},
     motion,
     theme::*,
@@ -30,7 +33,9 @@ const NEXT_HEADINGS: &[&str] = &["Próximos pasos", "PrÃ³ximos pasos"];
 const RECENT_LIMIT: usize = 3;
 const REFRESH_INTERVAL: Duration = Duration::from_secs(3);
 const KAIRN_SITE: &str = "https://kairn.covalos.com/";
+const ACADEMY_SITE: &str = "https://academy.covalos.com/";
 const KAIRN_INDEX: usize = 5;
+const SLUG_LIMIT: usize = 48;
 
 #[derive(Clone, Copy)]
 enum ServiceGlyph {
@@ -40,6 +45,7 @@ enum ServiceGlyph {
     HexMark,
     Prompt,
     Gem,
+    Cap,
 }
 
 const SERVICES: [(&str, ServiceGlyph); 6] = [
@@ -60,7 +66,8 @@ pub(super) struct WorkHub {
     edits: BTreeMap<PathBuf, NoteEdit>,
     services: [Option<PathBuf>; 6],
     selected_service: Option<usize>,
-    kairn_error: Option<String>,
+    academy: Option<PathBuf>,
+    launch_error: Option<String>,
     skills: Vec<AerosSkill>,
     selected_skill: Option<usize>,
     query: String,
@@ -70,6 +77,7 @@ pub(super) struct WorkHub {
 #[derive(Default)]
 struct NoteEdit {
     draft: String,
+    task: String,
     feedback: Option<Result<String, String>>,
 }
 
@@ -78,6 +86,7 @@ struct Project {
     name: String,
     recent: Vec<String>,
     next: Vec<String>,
+    workspace: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -105,6 +114,7 @@ struct Briefing {
 enum CardAction {
     Dispatch,
     OpenNote,
+    OpenWorkspace,
 }
 
 fn brain_dir() -> Option<PathBuf> {
@@ -242,16 +252,18 @@ impl Project {
             .into_iter()
             .map(|item| item.text)
             .collect();
+        let workspace = resolve_workspace(markdown);
         Self {
             path,
             name,
             recent,
             next,
+            workspace,
         }
     }
 
     /// Matches the filter pill and a case-insensitive search across the note
-    /// name, recent entries and next steps.
+    /// name, recent entries, next steps and the detected workspace path.
     fn matches(&self, filter: NoteFilter, query: &str) -> bool {
         if filter == NoteFilter::WithNextSteps && self.next.is_empty() {
             return false;
@@ -264,7 +276,113 @@ impl Project {
         found(&self.name)
             || self.recent.iter().any(|item| found(item))
             || self.next.iter().any(|item| found(item))
+            || self
+                .workspace
+                .as_ref()
+                .is_some_and(|dir| found(&dir.display().to_string()))
     }
+}
+
+/// Local drive-letter paths (`E:\Dev\...`) mentioned in a project note, in order
+/// of appearance. Fenced code blocks are skipped so examples never resolve.
+fn workspace_candidates(markdown: &str) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut fence = None;
+    for line in markdown.lines() {
+        if fenced_line(&mut fence, line) {
+            continue;
+        }
+        let bytes = line.as_bytes();
+        for (index, _) in line.match_indices(':') {
+            if index < 1
+                || index + 2 > bytes.len()
+                || !bytes[index - 1].is_ascii_alphabetic()
+                || !matches!(bytes[index + 1], b'\\' | b'/')
+            {
+                continue;
+            }
+            // The drive letter must open a new token, not sit inside a word.
+            if index >= 2 && !bytes[index - 2].is_ascii_whitespace() {
+                let boundary = bytes[index - 2];
+                if !matches!(boundary, b'(' | b'[' | b'{' | b'"' | b'\'') {
+                    continue;
+                }
+            }
+            let rest = &line[index - 1..];
+            let end = rest
+                .find(|ch: char| {
+                    ch.is_whitespace() || matches!(ch, '"' | '\'' | '<' | '>' | '|' | '*' | '`')
+                })
+                .unwrap_or(rest.len());
+            let candidate = rest[..end].trim_end_matches(|ch| {
+                matches!(ch, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']' | '}')
+            });
+            if !candidate.is_empty() {
+                found.push(PathBuf::from(candidate));
+            }
+        }
+    }
+    found
+}
+
+/// First local directory referenced by the note that exists on this machine.
+fn resolve_workspace(markdown: &str) -> Option<PathBuf> {
+    workspace_candidates(markdown)
+        .into_iter()
+        .find(|path| path.is_dir())
+}
+
+/// ACP handoff brief for a dispatched lateral: project name, the task line and
+/// the open next steps packed into the 48 KB handoff envelope.
+fn dispatch_brief(name: &str, task: &str, next: &[String]) -> String {
+    let mut brief = format!("Project: {name}\n");
+    if task.is_empty() {
+        brief.push_str("Task: continue the open next steps.\n");
+    } else {
+        brief.push_str(&format!("Task: {task}\n"));
+    }
+    if !next.is_empty() {
+        brief.push_str("Open next steps:\n");
+        for step in next.iter().take(6) {
+            brief.push_str(&format!("- {step}\n"));
+        }
+    }
+    pack_handoff(&brief, &[])
+}
+
+/// Lowercase ASCII slug for a worktree branch: alnum runs joined by dashes.
+fn slugify(text: &str) -> String {
+    let mut slug = String::with_capacity(SLUG_LIMIT);
+    for ch in text.trim().chars() {
+        let ch = if ch.is_ascii_alphanumeric() {
+            ch.to_ascii_lowercase()
+        } else {
+            '-'
+        };
+        if ch == '-' && (slug.is_empty() || slug.ends_with('-')) {
+            continue;
+        }
+        if slug.len() >= SLUG_LIMIT {
+            break;
+        }
+        slug.push(ch);
+    }
+    while slug.ends_with('-') {
+        slug.pop();
+    }
+    slug
+}
+
+/// Worktree slug for a quick dispatch: the task text when given, otherwise the
+/// project name; `None` when both produce nothing usable.
+fn task_slug(task: &str, fallback: &str) -> Option<String> {
+    let base = if task.trim().is_empty() {
+        fallback
+    } else {
+        task
+    };
+    let slug = slugify(base);
+    (!slug.is_empty()).then_some(slug)
 }
 
 fn scan_projects(dir: &Path) -> io::Result<(Vec<Project>, Option<String>)> {
@@ -452,20 +570,44 @@ fn scan_skills(dir: &Path) -> Vec<AerosSkill> {
     skills
 }
 
-fn detect_kairn() -> Option<PathBuf> {
-    resolve_executable("kairn").ok().or_else(|| {
-        let root = Path::new(r"E:\Dev\AEROS\kairn");
-        if !root.is_dir() {
-            return None;
+/// First `name` (or `name.exe`) found inside any of the given directories.
+fn detect_in_dirs(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
+    for dir in dirs {
+        for file in [format!("{name}.exe"), name.to_owned()] {
+            let path = dir.join(&file);
+            if path.is_file() {
+                return Some(path);
+            }
         }
-        ["", "bin", "target/release", "target/debug"]
-            .into_iter()
-            .flat_map(|dir| ["kairn.exe", "kairn"].map(move |name| root.join(dir).join(name)))
-            .find_map(|path| resolve_executable(path).ok())
-    })
+    }
+    None
 }
 
-fn open_kairn(path: &Path) -> io::Result<()> {
+fn detect_kairn() -> Option<PathBuf> {
+    detect_in_dirs(
+        "kairn",
+        &[
+            Path::new(r"E:\Dev\AEROS\kairn\bin"),
+            Path::new(r"E:\Dev\AEROS\kairn\target\release"),
+            Path::new(r"E:\Dev\AEROS\kairn\target\debug"),
+            Path::new(r"E:\Dev\AEROS\kairn"),
+        ],
+    )
+    .or_else(|| resolve_executable("kairn").ok())
+}
+
+fn detect_academy() -> Option<PathBuf> {
+    detect_in_dirs(
+        "covalos-academy",
+        &[
+            Path::new(r"F:\Dev\covalos-wt\target-academy-desktop\release"),
+            Path::new(r"E:\Dev\AEROS\CovalosAcademy\bin"),
+        ],
+    )
+    .or_else(|| resolve_executable("covalos-academy").ok())
+}
+
+fn launch_detached(path: &Path) -> io::Result<()> {
     let mut child = Command::new(path)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -658,6 +800,29 @@ fn paint_service_glyph(painter: &egui::Painter, rect: Rect, glyph: ServiceGlyph,
             );
         }
         ServiceGlyph::Gem => paint_gem(painter, center, s * 0.72, color),
+        ServiceGlyph::Cap => {
+            let top = center + vec2(0.0, -s * 0.55);
+            let right = center + vec2(s * 0.9, -s * 0.12);
+            let bottom = center + vec2(0.0, s * 0.3);
+            let left = center + vec2(-s * 0.9, -s * 0.12);
+            painter.add(Shape::convex_polygon(
+                vec![top, right, bottom, left],
+                color.gamma_multiply(0.16),
+                stroke,
+            ));
+            painter.add(Shape::line(
+                vec![
+                    center + vec2(-s * 0.4, s * 0.32),
+                    center + vec2(-s * 0.4, s * 0.62),
+                    center + vec2(s * 0.4, s * 0.62),
+                    center + vec2(s * 0.4, s * 0.32),
+                ],
+                stroke,
+            ));
+            let tassel = right + vec2(0.0, s * 0.55);
+            painter.line_segment([right, tassel], stroke);
+            painter.circle_filled(tassel, s * 0.1, color);
+        }
     }
 }
 
@@ -731,6 +896,83 @@ fn service_tile(
             "Click to inspect the executable"
         } else {
             "Executable not found"
+        })
+        .on_hover_cursor(CursorIcon::PointingHand)
+}
+
+/// Wide ecosystem tile: vector glyph, app name and a launch-or-get affordance.
+fn ecosystem_tile(
+    ui: &mut Ui,
+    name: &str,
+    glyph: ServiceGlyph,
+    detected: Option<&Path>,
+    site: &str,
+) -> egui::Response {
+    let palette = colors();
+    let (rect, response) = ui.allocate_exact_size(vec2(196.0, 62.0), Sense::click());
+    let ready = detected.is_some();
+    let accent = if ready {
+        palette.success
+    } else {
+        palette.muted
+    };
+    let hover = motion::state(
+        ui,
+        response.id.with("eco-hover"),
+        response.hovered(),
+        motion::HOVER,
+    );
+    let painter = ui.painter_at(rect);
+    let tile = rect.shrink(1.5);
+    painter.rect_filled(
+        tile,
+        10,
+        motion::blend(
+            palette.elevated.gamma_multiply(0.45),
+            accent.gamma_multiply(0.14),
+            hover,
+        ),
+    );
+    painter.rect_stroke(
+        tile,
+        10,
+        Stroke::new(
+            1.0_f32,
+            motion::blend(palette.border, accent, 0.15 + 0.55 * hover),
+        ),
+        StrokeKind::Inside,
+    );
+    paint_service_glyph(
+        &painter,
+        Rect::from_center_size(
+            egui::pos2(tile.left() + 26.0, tile.center().y),
+            vec2(24.0, 24.0),
+        ),
+        glyph,
+        accent,
+    );
+    painter.text(
+        egui::pos2(tile.left() + 46.0, tile.top() + 21.0),
+        Align2::LEFT_CENTER,
+        name,
+        FontId::proportional(11.5),
+        motion::blend(palette.secondary, palette.text, 0.4 + 0.6 * hover),
+    );
+    painter.text(
+        egui::pos2(tile.left() + 46.0, tile.bottom() - 20.0),
+        Align2::LEFT_CENTER,
+        if ready {
+            "INSTALLED · LAUNCH"
+        } else {
+            "MISSING · GET IT"
+        },
+        FontId::proportional(8.5),
+        accent.gamma_multiply(0.9),
+    );
+    response
+        .on_hover_text(match detected {
+            Some(path) => format!("Launch {name} from {}", path.display()),
+            None => format!("{name} was not found on this machine. Open {site}"),
         })
         .on_hover_cursor(CursorIcon::PointingHand)
 }
@@ -943,6 +1185,7 @@ impl WorkHub {
             resolve_executable("codex").ok(),
             detect_kairn(),
         ];
+        self.academy = detect_academy();
         self.skills = skills_dir().map_or_else(Vec::new, |dir| scan_skills(&dir));
         if self
             .selected_skill
@@ -998,36 +1241,58 @@ impl WorkHub {
         });
     }
 
-    fn kairn_card(&mut self, ui: &mut Ui) {
+    fn ecosystem_strip(&mut self, ui: &mut Ui) {
         card(ui, |ui| {
+            let ready = usize::from(self.services[KAIRN_INDEX].is_some())
+                + usize::from(self.academy.is_some());
             ui.horizontal(|ui| {
-                ui.label(label("Kairn Suite"));
-                if self.services[KAIRN_INDEX].is_some() {
-                    badge(ui, "INSTALLED", colors().success);
-                } else {
-                    badge(ui, "MISSING", colors().muted);
+                ui.label(label("COVALOS Ecosystem"));
+                badge(
+                    ui,
+                    &format!("{ready}/2"),
+                    if ready == 2 {
+                        colors().success
+                    } else {
+                        colors().muted
+                    },
+                );
+            });
+            ui.label(support(
+                "Desktop companions for the COVALOS suite, detected on this machine.",
+            ));
+            let mut launch: Option<Result<PathBuf, &'static str>> = None;
+            ui.horizontal_wrapped(|ui| {
+                if ecosystem_tile(
+                    ui,
+                    "Kairn Desktop",
+                    ServiceGlyph::Gem,
+                    self.services[KAIRN_INDEX].as_deref(),
+                    KAIRN_SITE,
+                )
+                .clicked()
+                {
+                    launch = Some(self.services[KAIRN_INDEX].clone().ok_or(KAIRN_SITE));
+                }
+                if ecosystem_tile(
+                    ui,
+                    "Covalos Academy",
+                    ServiceGlyph::Cap,
+                    self.academy.as_deref(),
+                    ACADEMY_SITE,
+                )
+                .clicked()
+                {
+                    launch = Some(self.academy.clone().ok_or(ACADEMY_SITE));
                 }
             });
-            match &self.services[KAIRN_INDEX] {
-                Some(path) => {
-                    ui.label(support(
-                        "The Kairn desktop companion is ready on this machine.",
-                    ));
-                    ui.label(small(path.display().to_string()));
-                    if ui.add(primary("Launch Kairn Desktop")).clicked() {
-                        self.kairn_error = open_kairn(path).err().map(|error| error.to_string());
-                    }
+            match launch {
+                Some(Ok(path)) => {
+                    self.launch_error = launch_detached(&path).err().map(|error| error.to_string());
                 }
-                None => {
-                    ui.label(small(
-                        "Kairn was not found on PATH or under E:\\Dev\\AEROS\\kairn.",
-                    ));
-                    if ui.button("Install Kairn (kairn.covalos.com)").clicked() {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(KAIRN_SITE));
-                    }
-                }
+                Some(Err(site)) => ui.ctx().open_url(egui::OpenUrl::new_tab(site)),
+                None => {}
             }
-            if let Some(error) = &self.kairn_error {
+            if let Some(error) = &self.launch_error {
                 ui.colored_label(colors().error, error);
             }
         });
@@ -1107,6 +1372,20 @@ impl WorkHub {
 }
 
 impl Editor {
+    /// Dedicated Morning Work Hub page inside Agent Hub: full body height with a
+    /// single comfortable scroll instead of the cramped embedded preview.
+    pub(super) fn work_hub_page(&mut self, ui: &mut Ui) {
+        egui::ScrollArea::vertical()
+            .id_salt("work-hub-page")
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.set_max_width(ui.available_width().min(860.0));
+                self.work_hub_panel(ui);
+                ui.add_space(8.0);
+                self.lateral_agents_panel(ui);
+            });
+    }
+
     pub(super) fn work_hub_panel(&mut self, ui: &mut Ui) {
         let reduce_motion = self.preferences.reduce_motion;
         if self
@@ -1134,7 +1413,7 @@ impl Editor {
             reduce_motion,
         );
         hub.services_grid(ui);
-        hub.kairn_card(ui);
+        hub.ecosystem_strip(ui);
         hub.skills_strip(ui);
         hub.filter_bar(ui);
 
@@ -1164,7 +1443,12 @@ impl Editor {
             if let Some(action) =
                 project_card(ui, project, edit, self.root.as_deref(), reduce_motion)
             {
-                card_action = Some((action, project.path.clone(), project.name.clone()));
+                card_action = Some((
+                    action,
+                    project.path.clone(),
+                    project.name.clone(),
+                    project.workspace.clone(),
+                ));
             }
         }
         if shown < hub.projects.len() {
@@ -1173,26 +1457,39 @@ impl Editor {
                 hub.projects.len()
             )));
         }
-        if let Some((action, path, name)) = card_action {
+        if let Some((action, path, name, workspace)) = card_action {
             match action {
                 CardAction::OpenNote => {
                     self.hub_open = false;
                     self.studio_open = false;
                     self.open_file(path);
                 }
+                CardAction::OpenWorkspace => {
+                    if let Some(dir) = workspace {
+                        self.request(Pending::OpenWorkspace(dir), ui.ctx());
+                    }
+                }
                 CardAction::Dispatch => {
-                    let slug: String = name
-                        .bytes()
-                        .take(40)
-                        .map(|byte| match byte.to_ascii_lowercase() {
-                            byte @ (b'a'..=b'z' | b'0'..=b'9') => char::from(byte),
-                            _ => '-',
-                        })
-                        .collect();
-                    let slug = format!("brain-{slug}-{}", covalos_agents::now_ms());
-                    let result = self
-                        .assign_lateral(&slug)
-                        .map(|id| format!("Assigned lateral slot #{id}."));
+                    let task = self
+                        .work_hub
+                        .edits
+                        .get(&path)
+                        .map(|edit| edit.task.trim().to_owned())
+                        .unwrap_or_default();
+                    let base = task_slug(&task, &name).unwrap_or_else(|| "project".to_owned());
+                    let slug = format!("brain-{base}-{}", covalos_agents::now_ms());
+                    let result = self.assign_lateral(&slug).map(|id| {
+                        let next = self
+                            .work_hub
+                            .projects
+                            .iter()
+                            .find(|project| project.path == path)
+                            .map_or(&[][..], |project| project.next.as_slice());
+                        let brief = dispatch_brief(&name, &task, next);
+                        let bytes = brief.len();
+                        ui.ctx().copy_text(brief);
+                        format!("Assigned lateral slot #{id} · ACP brief copied ({bytes} bytes).")
+                    });
                     self.work_hub.edits.entry(path).or_default().feedback = Some(result);
                 }
             }
@@ -1237,6 +1534,12 @@ fn project_card(
                             .hint_text(placeholder("Add a quick note"))
                             .desired_width(f32::INFINITY),
                     );
+                    ui.add(
+                        egui::TextEdit::singleline(&mut edit.task)
+                            .hint_text(placeholder("Optional task for the lateral agent"))
+                            .desired_width(f32::INFINITY)
+                            .char_limit(160),
+                    );
                     ui.horizontal_wrapped(|ui| {
                         if ui
                             .add_enabled(
@@ -1264,6 +1567,14 @@ fn project_card(
                             .clicked()
                         {
                             action = Some(CardAction::OpenNote);
+                        }
+                        if let Some(dir) = &project.workspace
+                            && ui
+                                .add(egui::Button::new("Open Workspace").small())
+                                .on_hover_text(format!("Switch the workspace to {}", dir.display()))
+                                .clicked()
+                        {
+                            action = Some(CardAction::OpenWorkspace);
                         }
                         let tooltip = workspace.map_or_else(
                             || "Open a Git workspace to assign a lateral slot.".into(),
@@ -1302,6 +1613,10 @@ fn project_card(
                     badge(ui, status, color);
                     if !project.next.is_empty() {
                         ui.label(small(format!("{} open", project.next.len())));
+                    }
+                    if let Some(dir) = &project.workspace {
+                        ui.add(egui::Label::new(small(dir.display().to_string())).truncate())
+                            .on_hover_text("Workspace detected in this note");
                     }
                 });
                 open.header_response
@@ -1462,5 +1777,98 @@ mod tests {
         assert_eq!(skills[1].name, "aeros-motion");
         assert_eq!(skills[1].description, "Motion tools.");
         Ok(())
+    }
+
+    #[test]
+    fn workspace_candidates_extract_drive_paths_and_skip_fences() {
+        let markdown = "## Notes\n- Editor lives at E:\\Dev\\AEROS\\Editor.\n\
+                        - Kairn at (E:/Dev/AEROS/kairn)\n\
+                        ~~~\nE:\\Dev\\fenced\\ignored\n~~~\n\
+                        - mirrors https://mirror.invalid/x:y\n";
+        let found = workspace_candidates(markdown);
+        assert_eq!(
+            found,
+            [
+                PathBuf::from(r"E:\Dev\AEROS\Editor"),
+                PathBuf::from(r"E:/Dev/AEROS/kairn"),
+            ]
+        );
+        assert!(workspace_candidates("no paths here").is_empty());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn resolve_workspace_picks_the_first_existing_directory() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let nested = dir.path().join("nested");
+        fs::create_dir(&nested)?;
+        let missing = dir.path().join("missing");
+        let markdown = format!(
+            "## Notes\n- Work in {} first.\n- Also {}",
+            missing.display(),
+            nested.display()
+        );
+        assert_eq!(resolve_workspace(&markdown), Some(nested));
+        assert_eq!(resolve_workspace("- E:\\definitely\\missing\\path"), None);
+        Ok(())
+    }
+
+    #[test]
+    fn task_slug_prefers_the_task_and_falls_back_to_the_project() {
+        assert_eq!(
+            task_slug("Polish the Work Hub!", "editor"),
+            Some("polish-the-work-hub".to_owned())
+        );
+        assert_eq!(
+            task_slug("   ", "Covalos Editor"),
+            Some("covalos-editor".to_owned())
+        );
+        assert_eq!(task_slug("", "  "), None);
+        assert_eq!(task_slug("---", "---"), None);
+        let long = task_slug(&"x".repeat(200), "b");
+        assert!(long.is_some_and(|slug| slug.len() <= 48));
+    }
+
+    #[test]
+    fn slugify_collapses_separators_and_trims() {
+        assert_eq!(slugify("Fix  --  theme!!"), "fix-theme");
+        assert_eq!(slugify("  Kairn  "), "kairn");
+        assert_eq!(slugify("a/b\\c:d"), "a-b-c-d");
+    }
+
+    #[test]
+    fn detect_in_dirs_finds_named_executables() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let bin = dir.path().join("bin");
+        fs::create_dir(&bin)?;
+        fs::write(bin.join("kairn.exe"), b"stub")?;
+        assert_eq!(
+            detect_in_dirs("kairn", &[bin.as_path()]),
+            Some(bin.join("kairn.exe"))
+        );
+        assert_eq!(detect_in_dirs("missing", &[bin.as_path()]), None);
+        let other = dir.path().join("other");
+        fs::create_dir(&other)?;
+        fs::write(other.join("plain"), b"stub")?;
+        assert_eq!(
+            detect_in_dirs("plain", &[bin.as_path(), other.as_path()]),
+            Some(other.join("plain"))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn dispatch_brief_packs_the_task_and_next_steps() {
+        let brief = dispatch_brief(
+            "editor",
+            "Polish hero",
+            &["Review palette".to_owned(), "Ship".to_owned()],
+        );
+        assert!(brief.contains("Project: editor"));
+        assert!(brief.contains("Task: Polish hero"));
+        assert!(brief.contains("- Review palette"));
+        assert!(brief.len() <= covalos_acp::handoff::MAX_HANDOFF_BYTES);
+        let fallback = dispatch_brief("editor", "", &[]);
+        assert!(fallback.contains("Task: continue the open next steps."));
     }
 }
