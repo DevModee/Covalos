@@ -3,12 +3,13 @@
 //! drawn by the system WebView2 runtime inside the panel's rectangle.
 use std::sync::mpsc::{self, Receiver, Sender};
 
+#[cfg(windows)]
+use covalos_browser_bridge::shim::BRIDGE_SHIM_JS;
 use covalos_browser_bridge::{
     policy::{OriginDecision, OriginPolicy},
     protocol::{
         BrowserCommand, BrowserEvent, BrowserRequest, BrowserResponse, MAX_CONSOLE_ENTRIES,
     },
-    shim::BRIDGE_SHIM_JS,
 };
 use eframe::egui::{self, Align, Key, Layout, Margin, RichText, SidePanel, TextEdit};
 
@@ -28,6 +29,7 @@ pub(super) struct Preview {
     pub(super) last_dom: Option<serde_json::Value>,
     pub(super) console_entries: Vec<serde_json::Value>,
     next_request_id: u64,
+    #[cfg_attr(not(windows), allow(dead_code))]
     ipc_tx: Sender<String>,
     ipc_rx: Receiver<String>,
     #[cfg(windows)]
