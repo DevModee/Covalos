@@ -38,7 +38,6 @@ mod pty;
 mod sessions;
 mod shell;
 mod skills;
-mod studio;
 mod syntax;
 mod terminal;
 mod theme;
@@ -158,8 +157,6 @@ pub struct Editor {
     pending_delete: Option<PathBuf>,
     syntax: egui_extras::syntax_highlighting::CodeTheme,
     clean: clean::Clean,
-    studio: studio::Studio,
-    studio_open: bool,
     nav: navigation::Navigation,
     /// Side panel opened from the activity bar while no project is open.
     sidebar_requested: bool,
@@ -274,8 +271,6 @@ impl Editor {
             entry_draft: None,
             pending_delete: None,
             clean: clean::Clean::default(),
-            studio: studio::Studio::default(),
-            studio_open: false,
             nav: navigation::Navigation::default(),
             sidebar_requested: false,
             sidebar_open: true,
@@ -354,6 +349,7 @@ impl Editor {
         self.include_project_note = false;
         self.entry_draft = None;
         self.root = Some(root.clone());
+        self.vde.reset_pool();
         self.hub_open = false;
         self.tools.workspace_changed();
         self.terminals.workspace_changed(self.root.as_deref());
@@ -396,6 +392,7 @@ impl Editor {
         self.include_project_note = false;
         self.entry_draft = None;
         self.root = None;
+        self.vde.reset_pool();
         self.hub_open = false;
         self.tools.workspace_changed();
         self.terminals.workspace_changed(None);
@@ -1031,7 +1028,7 @@ impl Editor {
         if (ctx.zoom_factor() - self.preferences.ui_scale).abs() > 0.001 {
             ctx.set_zoom_factor(self.preferences.ui_scale);
         }
-        self.update_presence();
+        self.update_presence(mood);
         self.tick_updater(ctx);
         self.tick_tray(ctx);
         self.poll_vde_control();
@@ -1068,11 +1065,6 @@ impl Editor {
             egui::CentralPanel::default()
                 .frame(workspace)
                 .show(ctx, |ui| self.connector_panel(ui));
-        } else if self.studio_open && !self.hub_open {
-            self.activity_rail(ctx);
-            egui::CentralPanel::default()
-                .frame(workspace)
-                .show(ctx, |ui| self.library_studio(ui));
         } else if self.hub_open {
             egui::CentralPanel::default()
                 .frame(workspace)
@@ -1106,9 +1098,7 @@ impl Editor {
         }
         self.floating_editors(ctx);
         self.floating_terminals(ctx);
-        if !self.studio_open {
-            self.floating_agents(ctx);
-        }
+        self.floating_agents(ctx);
         self.tunnel_modal(ctx);
         self.settings_window(ctx);
         self.about_window(ctx);
@@ -1201,81 +1191,125 @@ impl Editor {
     }
 }
 impl Editor {
-    /// Coarse, privacy-safe activity for Discord Rich Presence. Paths and file names are
-    /// never sent; the project name only with explicit opt-in.
-    fn update_presence(&mut self) {
-        let prefs = self.preferences.discord.clone();
-        let language = self
+    fn discord_snapshot(&self, mood: identity::Mood) -> discord::Snapshot {
+        let prefs = &self.preferences.discord;
+        let running_agents = self.hub.agents.runtime.as_ref().map_or(0, |runtime| {
+            runtime
+                .sessions
+                .iter()
+                .filter(|session| session.running())
+                .count()
+        }) + usize::from(self.chat.run.is_some());
+        let scene = if mood == identity::Mood::Approval {
+            discord::Scene::Approval
+        } else if running_agents > 0 {
+            discord::Scene::Agents {
+                count: running_agents,
+            }
+        } else if mood == identity::Mood::Sleeping {
+            discord::Scene::Resting
+        } else if self.hub_open && self.hub.work_hub_active() {
+            discord::Scene::WorkHub
+        } else if self.hub_open {
+            discord::Scene::Agents { count: 0 }
+        } else if self.sidebar == Sidebar::Git && self.tools.showing_diff() {
+            discord::Scene::Reviewing
+        } else if self.terminals.busy() {
+            discord::Scene::Terminal
+        } else if self.active.is_some() {
+            discord::Scene::Editing
+        } else if self.root.is_some() {
+            discord::Scene::Workspace
+        } else {
+            discord::Scene::Idle
+        };
+        let raw_language = self
             .active
             .and_then(|i| self.documents.get(i))
             .and_then(|d| d.path.extension())
             .and_then(|e| e.to_str())
-            .map(language_name);
-        let state = if !prefs.show_activity {
-            None
-        } else if self.studio_open {
-            Some("In Library Studio".to_owned())
-        } else if self.hub_open || self.chat.run.is_some() {
-            Some("Coordinating agents".to_owned())
-        } else if self.sidebar == Sidebar::Git && self.tools.showing_diff() {
-            Some("Reviewing changes".to_owned())
-        } else if let Some(language) = language.filter(|_| prefs.show_language) {
-            Some(format!("Editing {language}"))
-        } else if self.active.is_some() {
-            Some("Editing code".to_owned())
-        } else if self.root.is_some() {
-            Some("Working on a project".to_owned())
-        } else {
-            None
-        };
-        let state = match (state, self.root.as_deref().filter(|_| prefs.show_project)) {
-            (Some(state), Some(root)) => Some(format!("{state} · {}", workspace::filename(root))),
-            (state, _) => state,
-        };
-        let (language_asset, language_text) = match language.filter(|_| prefs.show_language) {
-            Some(lang) => (
-                Some(
-                    lang.to_ascii_lowercase()
-                        .replace('#', "sharp")
-                        .replace("++", "pp"),
-                ),
-                Some(lang.to_owned()),
-            ),
-            None => (None, None),
-        };
-        let activity = discord::Activity {
-            details: "Covalos · In Beta".to_owned(),
-            state,
-            started: prefs.show_elapsed.then_some(self.session_started),
+            .and_then(language_name);
+        let language = raw_language
+            .filter(|_| prefs.show_language)
+            .map(str::to_owned);
+        let language_asset = raw_language
+            .filter(|_| prefs.show_language)
+            .and_then(language_asset_key);
+        let theme_name = self.preferences.theme.name();
+        let theme = theme_name.strip_prefix("Covalos ").unwrap_or(theme_name);
+        discord::Snapshot {
+            scene,
+            language,
             language_asset,
-            language_text,
-        };
-        self.discord.update(&prefs, activity);
+            project: self
+                .root
+                .as_deref()
+                .filter(|_| prefs.show_project)
+                .map(workspace::filename),
+            theme,
+            open_files: self.documents.len(),
+            lateral_slots: self.lateral_slot_summary(),
+            started: prefs.show_elapsed.then_some(self.session_started),
+            show_activity: prefs.show_activity,
+            show_language: prefs.show_language,
+            style: prefs.style,
+            animate: prefs.animate && !self.preferences.reduce_motion,
+        }
+    }
+
+    /// Coarse, privacy-safe activity for Discord Rich Presence. Paths and file names are
+    /// never sent; the project name only with explicit opt-in.
+    fn update_presence(&mut self, mood: identity::Mood) {
+        let snapshot = self.discord_snapshot(mood);
+        self.discord.update(&self.preferences.discord, snapshot);
     }
 }
 
-fn language_name(extension: &str) -> &'static str {
+fn language_name(extension: &str) -> Option<&'static str> {
     match extension.to_ascii_lowercase().as_str() {
-        "rs" => "Rust",
-        "ts" | "tsx" | "mts" | "cts" => "TypeScript",
-        "js" | "jsx" | "mjs" | "cjs" => "JavaScript",
-        "py" => "Python",
-        "go" => "Go",
-        "java" => "Java",
-        "kt" | "kts" => "Kotlin",
-        "cs" => "C#",
-        "c" | "h" => "C",
-        "cpp" | "cc" | "hpp" => "C++",
-        "swift" => "Swift",
-        "rb" => "Ruby",
-        "php" => "PHP",
-        "html" | "htm" => "HTML",
-        "css" | "scss" => "CSS",
-        "md" => "Markdown",
-        "json" => "JSON",
-        "toml" => "TOML",
-        "yaml" | "yml" => "YAML",
-        _ => "code",
+        "rs" => Some("Rust"),
+        "ts" | "tsx" | "mts" | "cts" => Some("TypeScript"),
+        "js" | "jsx" | "mjs" | "cjs" => Some("JavaScript"),
+        "py" => Some("Python"),
+        "go" => Some("Go"),
+        "java" => Some("Java"),
+        "kt" | "kts" => Some("Kotlin"),
+        "cs" => Some("C#"),
+        "c" | "h" => Some("C"),
+        "cpp" | "cc" | "hpp" => Some("C++"),
+        "swift" => Some("Swift"),
+        "rb" => Some("Ruby"),
+        "php" => Some("PHP"),
+        "html" | "htm" => Some("HTML"),
+        "css" | "scss" => Some("CSS"),
+        "md" => Some("Markdown"),
+        "json" => Some("JSON"),
+        "toml" => Some("TOML"),
+        "yaml" | "yml" => Some("YAML"),
+        "luau" => Some("Luau"),
+        "lua" => Some("Lua"),
+        "sql" => Some("SQL"),
+        "sh" | "bash" | "zsh" => Some("Shell"),
+        "ps1" => Some("PowerShell"),
+        "wgsl" | "glsl" => Some("Shader"),
+        "vue" => Some("Vue"),
+        "svelte" => Some("Svelte"),
+        "zig" => Some("Zig"),
+        _ => None,
+    }
+}
+
+fn language_asset_key(language: &str) -> Option<String> {
+    match language {
+        "Rust" | "TypeScript" | "JavaScript" | "Python" | "Go" | "Java" | "Kotlin" | "C#" | "C"
+        | "C++" | "Swift" | "Ruby" | "PHP" | "HTML" | "CSS" | "Markdown" | "JSON" | "TOML"
+        | "YAML" => Some(
+            language
+                .to_ascii_lowercase()
+                .replace('#', "sharp")
+                .replace("++", "pp"),
+        ),
+        _ => None,
     }
 }
 

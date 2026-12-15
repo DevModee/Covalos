@@ -349,6 +349,22 @@ const SPANISH: &[(&str, &str)] = &[
         "OpenRouter rechazó la clave API. Verificá que esté activa y tenga acceso.",
     ),
     (
+        "OpenRouter did not confirm the API key.",
+        "OpenRouter no confirmó la clave API.",
+    ),
+    (
+        "OpenRouter rate-limited the request. Try again shortly.",
+        "OpenRouter limitó temporalmente la solicitud. Intentá de nuevo en un momento.",
+    ),
+    (
+        "Could not reach OpenRouter. Check the connection and try again.",
+        "No se pudo conectar con OpenRouter. Revisá tu conexión e intentá de nuevo.",
+    ),
+    (
+        "View credit and key limits in OpenRouter.",
+        "Ver créditos y límites de clave en OpenRouter.",
+    ),
+    (
         "Search & install official best-practice skills from skills.sh.",
         "Buscá e instalá skills de skills.sh.",
     ),
@@ -733,6 +749,11 @@ const SPANISH: &[(&str, &str)] = &[
     ("Interrupted plans", "Planes interrumpidos"),
     ("Agents", "Agentes"),
     ("Work Hub", "Centro de trabajo"),
+    ("Morning Work Hub", "Centro de trabajo diario"),
+    ("Connected Services", "Servicios conectados"),
+    ("COVALOS Ecosystem", "Ecosistema COVALOS"),
+    ("Installed Aeros Skills", "Skills Aeros instaladas"),
+    ("Lateral VDE Agents", "Agentes laterales VDE"),
     ("Full view", "Vista completa"),
     (
         "Morning Work Hub (Ctrl+Shift+M)",
@@ -797,10 +818,6 @@ const SPANISH: &[(&str, &str)] = &[
     ),
     ("Show again", "Mostrar de nuevo"),
     ("Visible", "Visible"),
-    (
-        "Keyboard shortcut to open Library Studio.",
-        "Atajo de teclado para abrir Library Studio.",
-    ),
     (
         "Syntax palette independent of the UI theme.",
         "Paleta de sintaxis independiente del tema de la interfaz.",
@@ -930,6 +947,10 @@ const SPANISH: &[(&str, &str)] = &[
     ("Subtle", "Sutiles"),
     ("Expressive", "Expresivas"),
     ("Discord Rich Presence", "Discord Rich Presence"),
+    ("Presence style", "Estilo de presencia"),
+    ("Dither Signal", "Señal Dither"),
+    ("Animate presence", "Animar presencia"),
+    ("Live preview", "Vista previa en vivo"),
     (
         "Show Covalos activity in Discord",
         "Mostrar la actividad de Covalos en Discord",
@@ -950,10 +971,6 @@ const SPANISH: &[(&str, &str)] = &[
         "Nunca se envían rutas, nombres de archivo, prompts ni cuentas. Solo la app local de Discord recibe el estado.",
     ),
     ("Claude · Codex · Gemini", "Claude · Codex · Gemini"),
-    ("Library Studio", "Library Studio"),
-    ("Library Studio shortcut", "Atajo de Library Studio"),
-    ("Open Library Studio", "Abrir Library Studio"),
-    ("Close Library Studio", "Cerrar Library Studio"),
     ("Accent color", "Color de acento"),
     ("Add to favorites", "Agregar a favoritos"),
     ("Remove from favorites", "Quitar de favoritos"),
@@ -965,7 +982,6 @@ const SPANISH: &[(&str, &str)] = &[
     ("Available offline", "Disponible sin conexión"),
     ("Back", "Volver"),
     ("CATEGORIES", "CATEGORÍAS"),
-    ("LIBRARY", "BIBLIOTECA"),
     ("FILTERS", "FILTROS"),
     ("Cached locally.", "Guardado en caché local."),
     ("Not stored by Covalos.", "Covalos no lo almacena."),
@@ -1019,10 +1035,6 @@ const SPANISH: &[(&str, &str)] = &[
     (
         "Loads the component source from its official registry and caches it locally (permissive license).",
         "Carga el código del componente desde su registro oficial y lo guarda en caché local (licencia permisiva).",
-    ),
-    (
-        "Loads the component source from its official registry for viewing. Covalos does not store it: the license forbids redistribution.",
-        "Carga el código del componente desde su registro oficial solo para verlo. Covalos no lo almacena: la licencia prohíbe redistribuirlo.",
     ),
     (
         "Native Covalos resource. Its implementation lives in the Covalos source tree:",

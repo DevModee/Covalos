@@ -165,7 +165,6 @@ enum Action {
     Settings,
     Detach,
     DockAll,
-    Library,
     About,
 }
 
@@ -226,11 +225,6 @@ const ACTIONS: &[(Action, &str, PaletteCategory)] = &[
         PaletteCategory::Navigation,
     ),
     (Action::DockAll, "Dock all", PaletteCategory::Navigation),
-    (
-        Action::Library,
-        "Open Library Studio",
-        PaletteCategory::Settings,
-    ),
     (Action::About, "About Covalos", PaletteCategory::Settings),
 ];
 
@@ -1789,30 +1783,6 @@ impl Editor {
                                             }
                                         },
                                     );
-                                    setting_row(
-                                        ui,
-                                        "Library Studio shortcut",
-                                        "Keyboard shortcut to open Library Studio.",
-                                        |ui| {
-                                            let valid = super::panels::parse_shortcut(
-                                                &self.preferences.library_shortcut,
-                                            )
-                                            .is_some();
-                                            text_field(
-                                                ui,
-                                                "library-shortcut",
-                                                egui::TextEdit::singleline(
-                                                    &mut self.preferences.library_shortcut,
-                                                )
-                                                .desired_width(110.0)
-                                                .text_color(if valid {
-                                                    colors().text
-                                                } else {
-                                                    colors().error
-                                                }),
-                                            );
-                                        },
-                                    );
                                 }
                                 SettingsSection::Appearance => {
                                     setting_row(ui, "Interface font", "Menus and controls", |ui| {
@@ -2383,8 +2353,10 @@ impl Editor {
                                                     }
                                                 });
                                             }
-                                            if acc.provider == covalos_agents::ProviderKind::OpenRouter {
-                                                openrouter_settings(ui, rt, acc);
+                                            if acc.provider == covalos_agents::ProviderKind::OpenRouter
+                                                && let Some(error) = openrouter_settings(ui, rt, acc)
+                                            {
+                                                self.notice = Some((true, error));
                                             }
                                         }
                                         if let Some(id) = remove_api {
@@ -2462,26 +2434,7 @@ impl Editor {
                                     });
                                 }
                                 SettingsSection::Account => self.cloud_settings(ui),
-                                SettingsSection::Integrations => {
-                                    let status = self.discord.status();
-                                    let d = &mut self.preferences.discord;
-                                    checkbox(
-                                        ui,
-                                        &mut d.enabled,
-                                        tr("Show Covalos activity in Discord"),
-                                    );
-                                    checkbox(ui, &mut d.show_activity, tr("Show current activity"));
-                                    checkbox(ui, &mut d.show_language, tr("Show language"));
-                                    checkbox(ui, &mut d.show_project, tr("Show project name"));
-                                    checkbox(ui, &mut d.show_elapsed, tr("Show session time"));
-                                    ui.label(muted(format!("{}: {}", tr("Status"), tr(status))));
-                                    ui.add(
-                                        egui::Label::new(muted(
-                                            "Paths, file names, prompts and accounts are never sent. Only the local Discord app receives the status.",
-                                        ))
-                                        .wrap(),
-                                    );
-                                }
+                                SettingsSection::Integrations => self.discord_settings(ui),
                             }
                                         });
                                 });
@@ -3038,7 +2991,6 @@ impl Editor {
                     }
                 }
                 Action::DockAll => self.dock_all(ctx.input(|i| i.time)),
-                Action::Library => self.open_library(),
                 Action::About => self.about_open = true,
             },
             Some(Selection::File(file)) => self.open_file(file),
@@ -3292,10 +3244,11 @@ fn openrouter_settings(
     ui: &mut Ui,
     runtime: &mut crate::agents_runtime::Runtime,
     account: &covalos_agents::Account,
-) {
+) -> Option<String> {
     use crate::agents_runtime::Connection;
     use covalos_agents::ProviderKind;
 
+    let mut notice_error = None;
     if runtime.program(&ProviderKind::Codex).is_none() {
         ui.horizontal_wrapped(|ui| {
             ui.label(muted("OpenRouter uses the Codex CLI to run editor agents."));
@@ -3310,7 +3263,7 @@ fn openrouter_settings(
                 .clicked()
                 && let Err(error) = runtime.install_provider(ProviderKind::Codex)
             {
-                runtime.notice = Some((false, error));
+                notice_error = Some(error);
             }
         });
     } else {
@@ -3368,7 +3321,7 @@ fn openrouter_settings(
                 Ok(()) => {
                     ui.ctx().data_mut(|data| data.remove::<String>(id));
                 }
-                Err(error) => runtime.notice = Some((false, error)),
+                Err(error) => notice_error = Some(error),
             }
         }
         ui.hyperlink_to(
@@ -3376,6 +3329,7 @@ fn openrouter_settings(
             "https://openrouter.ai/settings/presets",
         );
     });
+    notice_error
 }
 
 pub(super) fn setting_row(ui: &mut Ui, title: &str, subtitle: &str, control: impl FnOnce(&mut Ui)) {
