@@ -4,6 +4,30 @@ Notable changes per published build. Versions follow the internal build number i
 `Cargo.toml` (see [`docs/RELEASE.md`](docs/RELEASE.md)); the public name is "Beta" plus that
 number. Builds before 0.8.4 are described only in the git history.
 
+## [0.8.15] - 2026-12-15
+
+### Added
+
+- Morning Work Hub inside Agent Hub (`Ctrl+Shift+M`, top bar button and command palette) with daily briefing metrics, tool status tiles, ecosystem app detection, Aeros skill previews and quick lateral dispatch.
+- VDE control plane (`covalos ctl`, `covalos mcp` and `--automation` IPC), isolated lateral Git worktrees with conflict-free merge previews and 48 KB ACP conversation handoff.
+- Expanded syntax highlighting powered by `two-face` alongside Luau grammar support.
+- Animated Discord Rich Presence with ASCII Luma, Dither Signal and Minimal styles plus a live preview card in Settings -> Integrations.
+
+### Changed
+
+- Improved provider discovery, runtime connection handling and OpenRouter preset configuration.
+- Refined Clean Mode floating windows, shell chrome and Spanish localization coverage.
+
+### Removed
+
+- Library Studio and the `--library` component catalog CLI.
+
+### Fixed
+
+- Suppressed Windows console window flashes when running lateral worktree Git commands, ACP adapters and detached ecosystem apps.
+- Fixed the `--automation` shutdown deadlock, WebView2 origin approval timing, MCP `null` params handling, ACP handoff turn ordering and OpenRouter probe/fork validation.
+- Moved Work Hub filesystem and tool scans off the UI render thread, fixed `_brain` newest-first note ordering and kept dispatch slugs within the 64-byte identifier limit.
+
 ## [0.8.14] - 2026-11-28
 
 ### Added
