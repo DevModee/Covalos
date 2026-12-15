@@ -8,7 +8,6 @@ mod assistant;
 mod brand;
 mod cloud;
 mod editor;
-mod library;
 mod luma;
 mod paths;
 mod process;
@@ -37,11 +36,6 @@ fn main() -> eframe::Result {
             eprintln!("{} gate: {error}", brand::NAME);
         }
         return Ok(());
-    }
-    if std::env::args().nth(1).as_deref() == Some("--library") {
-        // Structured Library Studio tools for agents; prints JSON and exits.
-        let args: Vec<String> = std::env::args().skip(2).collect();
-        std::process::exit(library::tool_main(&args));
     }
     if std::env::args().nth(1).as_deref() == Some("ctl") {
         let args: Vec<String> = std::env::args().skip(2).collect();

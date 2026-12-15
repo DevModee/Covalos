@@ -46,23 +46,12 @@ pub fn config_dir() -> Option<PathBuf> {
         if let Some(legacy) = default_legacy_config_dir() {
             let _ = migrate_directory(&legacy, &current);
         }
-        // On Linux, Library Studio previously lived under XDG_CACHE_HOME/AerosEditor/library.
-        if !cfg!(windows)
-            && !cfg!(target_os = "macos")
-            && let Some(legacy_lib) = default_legacy_linux_library_dir()
-        {
-            let _ = copy_missing_tree(&legacy_lib, &current.join("library"), 0);
-        }
     });
     Some(current)
 }
 
 pub fn preferences_path() -> Option<PathBuf> {
     config_dir().map(|dir| dir.join("editor.json"))
-}
-
-pub fn library_dir() -> Option<PathBuf> {
-    config_dir().map(|dir| dir.join("library"))
 }
 
 pub fn agent_bridge_dir() -> Option<PathBuf> {
@@ -102,13 +91,6 @@ fn default_config_dir() -> Option<PathBuf> {
 
 fn default_legacy_config_dir() -> Option<PathBuf> {
     os_config_base().map(|base| base.join(LEGACY_APP_DIR))
-}
-
-fn default_legacy_linux_library_dir() -> Option<PathBuf> {
-    std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .map(|p| p.join(LEGACY_APP_DIR).join("library"))
 }
 
 /// Safely copies legacy AEROS user data into `target` once, without ever overwriting
