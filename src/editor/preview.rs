@@ -96,17 +96,24 @@ impl Preview {
     }
 
     pub(super) fn dispatch_command(&mut self, command: BrowserCommand) -> Result<(), String> {
-        match self.policy.check(&self.url) {
+        #[cfg(windows)]
+        let current_url = self
+            .view
+            .as_ref()
+            .and_then(|view| view.url().ok())
+            .unwrap_or_else(|| self.url.clone());
+        #[cfg(not(windows))]
+        let current_url = self.url.clone();
+        match self.policy.check(&current_url) {
             OriginDecision::Allowed => {}
             OriginDecision::RequiresApproval => {
-                self.pending_origin_approval = Some(self.url.clone());
+                self.pending_origin_approval = Some(current_url.clone());
                 return Err(format!(
-                    "Origin requires user approval in the preview panel: {}",
-                    self.url
+                    "Origin requires user approval in the preview panel: {current_url}"
                 ));
             }
             OriginDecision::Blocked => {
-                return Err(format!("Blocked URL scheme or origin: {}", self.url));
+                return Err(format!("Blocked URL scheme or origin: {current_url}"));
             }
         }
         let id = format!("req-{}", self.next_request_id);
@@ -201,6 +208,10 @@ impl Editor {
                     );
                     if ui.small_button(tr("Allow once")).clicked() {
                         preview.policy.approve(&pending);
+                        preview.url = pending.clone();
+                        preview.address = pending;
+                        preview.navigate = true;
+                        preview.error = None;
                         preview.pending_origin_approval = None;
                     }
                     if ui.small_button(tr("Deny")).clicked() {
@@ -242,7 +253,6 @@ impl Editor {
     #[cfg(windows)]
     pub(super) fn sync_preview(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
         let covered = self.hub_open
-            || self.studio_open
             || self.pending.is_some()
             || self.settings_open
             || self.about_open

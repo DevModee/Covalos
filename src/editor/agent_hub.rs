@@ -1410,7 +1410,7 @@ impl Editor {
                 if runtime_available {
                     self.approvals_strip(ui);
                 }
-                egui::CollapsingHeader::new("Morning Work Hub").show(ui, |ui| {
+                egui::CollapsingHeader::new(tr("Morning Work Hub")).show(ui, |ui| {
                     if ui.small_button(tr("Full view")).clicked() {
                         self.hub.focus_agents("workhub");
                     }
@@ -1448,7 +1448,7 @@ impl Editor {
                             self.approvals_strip(ui);
                         }
                         self.lateral_agents_panel(ui);
-                        egui::CollapsingHeader::new("Morning Work Hub")
+                        egui::CollapsingHeader::new(tr("Morning Work Hub"))
                             .default_open(true)
                             .show(ui, |ui| {
                                 if ui.small_button(tr("Full view")).clicked() {

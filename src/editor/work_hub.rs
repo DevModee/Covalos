@@ -31,11 +31,11 @@ const RECENT: &str = "Últimas 3 cosas";
 const RECENT_HEADINGS: &[&str] = &[RECENT, "Ãšltimas 3 cosas"];
 const NEXT_HEADINGS: &[&str] = &["Próximos pasos", "PrÃ³ximos pasos"];
 const RECENT_LIMIT: usize = 3;
-const REFRESH_INTERVAL: Duration = Duration::from_secs(3);
+const REFRESH_INTERVAL: Duration = Duration::from_secs(30);
 const KAIRN_SITE: &str = "https://kairn.covalos.com/";
 const ACADEMY_SITE: &str = "https://academy.covalos.com/";
 const KAIRN_INDEX: usize = 5;
-const SLUG_LIMIT: usize = 48;
+const SLUG_LIMIT: usize = 36;
 
 #[derive(Clone, Copy)]
 enum ServiceGlyph {
@@ -60,6 +60,8 @@ const SERVICES: [(&str, ServiceGlyph); 6] = [
 #[derive(Default)]
 pub(super) struct WorkHub {
     refreshed: Option<Instant>,
+    refreshing: bool,
+    pending_refresh: Option<std::sync::mpsc::Receiver<RefreshResult>>,
     brain: Option<PathBuf>,
     projects: Vec<Project>,
     scan_error: Option<String>,
@@ -72,6 +74,15 @@ pub(super) struct WorkHub {
     selected_skill: Option<usize>,
     query: String,
     filter: NoteFilter,
+}
+
+struct RefreshResult {
+    brain: Option<PathBuf>,
+    projects: Vec<Project>,
+    scan_error: Option<String>,
+    services: [Option<PathBuf>; 6],
+    academy: Option<PathBuf>,
+    skills: Vec<AerosSkill>,
 }
 
 #[derive(Default)]
@@ -304,7 +315,7 @@ fn workspace_candidates(markdown: &str) -> Vec<PathBuf> {
             // The drive letter must open a new token, not sit inside a word.
             if index >= 2 && !bytes[index - 2].is_ascii_whitespace() {
                 let boundary = bytes[index - 2];
-                if !matches!(boundary, b'(' | b'[' | b'{' | b'"' | b'\'') {
+                if !matches!(boundary, b'(' | b'[' | b'{' | b'"' | b'\'' | b'`' | b'<') {
                     continue;
                 }
             }
@@ -443,9 +454,42 @@ fn append_brain_item(path: &Path, item: &str) -> io::Result<()> {
     };
     if let Some(section) = markdown_section(&markdown, RECENT_HEADINGS) {
         let items = list_items(&markdown[section.clone()]);
-        let (offset, marker) = items.last().map_or_else(
+        let keep = RECENT_LIMIT.saturating_sub(1);
+        for old in items.iter().skip(keep).rev() {
+            markdown.replace_range(
+                section.start + old.bytes.start..section.start + old.bytes.end,
+                "",
+            );
+        }
+        let kept = &items[..items.len().min(keep)];
+        let ordered_delimiter = kept.first().and_then(|first| {
+            first
+                .marker
+                .strip_suffix(['.', ')'])
+                .map(|digits| &first.marker[digits.len()..])
+        });
+        if let Some(delimiter) = ordered_delimiter {
+            for (index, kept_item) in kept.iter().enumerate().rev() {
+                let line_start = section.start + kept_item.bytes.start;
+                let ws = markdown[line_start..]
+                    .bytes()
+                    .take_while(|byte| *byte == b' ' || *byte == b'\t')
+                    .count();
+                let marker_start = line_start + ws;
+                let digits_len = kept_item.marker.len().saturating_sub(delimiter.len());
+                markdown.replace_range(
+                    marker_start..marker_start + digits_len,
+                    &(index + 2).to_string(),
+                );
+            }
+        }
+        let (offset, marker) = kept.first().map_or_else(
             || (section.start, "-".to_owned()),
-            |last| (section.start + last.bytes.end, next_marker(&last.marker)),
+            |first| {
+                let marker = ordered_delimiter
+                    .map_or_else(|| first.marker.clone(), |delim| format!("1{delim}"));
+                (section.start + first.bytes.start, marker)
+            },
         );
         let prefix = if markdown[..offset].ends_with('\n') {
             ""
@@ -453,13 +497,6 @@ fn append_brain_item(path: &Path, item: &str) -> io::Result<()> {
             newline
         };
         markdown.insert_str(offset, &format!("{prefix}{marker} {item}{newline}"));
-        let discard = (items.len() + 1).saturating_sub(RECENT_LIMIT);
-        for old in items[..discard].iter().rev() {
-            markdown.replace_range(
-                section.start + old.bytes.start..section.start + old.bytes.end,
-                "",
-            );
-        }
     } else {
         if !markdown.is_empty() {
             if !markdown.ends_with('\n') {
@@ -486,16 +523,6 @@ fn append_brain_item(path: &Path, item: &str) -> io::Result<()> {
     }
     temp.persist(path)?;
     Ok(())
-}
-
-fn next_marker(marker: &str) -> String {
-    if let Some(digits) = marker.strip_suffix(['.', ')']) {
-        let number = digits.parse::<u32>().unwrap_or_default() + 1;
-        let delimiter = &marker[digits.len()..];
-        format!("{}{delimiter}", number % 1_000_000_000)
-    } else {
-        marker.to_owned()
-    }
 }
 
 fn home_dir() -> Option<PathBuf> {
@@ -608,7 +635,9 @@ fn detect_academy() -> Option<PathBuf> {
 }
 
 fn launch_detached(path: &Path) -> io::Result<()> {
-    let mut child = Command::new(path)
+    let mut command = Command::new(path);
+    crate::process::configure(&mut command);
+    let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -1168,31 +1197,70 @@ fn briefing_hero(ui: &mut Ui, stats: &Briefing, healthy: bool, reduce_motion: bo
     ui.add_space(6.0);
 }
 
+fn collect_refresh() -> RefreshResult {
+    let brain = brain_dir();
+    let (projects, scan_error) = match brain.as_deref().map(scan_projects) {
+        Some(Ok(result)) => result,
+        Some(Err(error)) => (Vec::new(), Some(format!("Could not scan _brain: {error}"))),
+        None => (Vec::new(), None),
+    };
+    let services = [
+        resolve_executable("git").ok(),
+        resolve_executable("gh").ok(),
+        resolve_executable("docker").ok(),
+        LaunchSpec::devin().ok().map(|spec| spec.program),
+        resolve_executable("codex").ok(),
+        detect_kairn(),
+    ];
+    let academy = detect_academy();
+    let skills = skills_dir().map_or_else(Vec::new, |dir| scan_skills(&dir));
+    RefreshResult {
+        brain,
+        projects,
+        scan_error,
+        services,
+        academy,
+        skills,
+    }
+}
+
 impl WorkHub {
-    fn refresh(&mut self) {
-        self.refreshed = Some(Instant::now());
-        self.brain = brain_dir();
-        (self.projects, self.scan_error) = match self.brain.as_deref().map(scan_projects) {
-            Some(Ok(result)) => result,
-            Some(Err(error)) => (Vec::new(), Some(format!("Could not scan _brain: {error}"))),
-            None => (Vec::new(), None),
+    fn poll_refresh(&mut self) {
+        let Some(rx) = &self.pending_refresh else {
+            return;
         };
-        self.services = [
-            resolve_executable("git").ok(),
-            resolve_executable("gh").ok(),
-            resolve_executable("docker").ok(),
-            LaunchSpec::devin().ok().map(|spec| spec.program),
-            resolve_executable("codex").ok(),
-            detect_kairn(),
-        ];
-        self.academy = detect_academy();
-        self.skills = skills_dir().map_or_else(Vec::new, |dir| scan_skills(&dir));
-        if self
-            .selected_skill
-            .is_some_and(|index| index >= self.skills.len())
-        {
-            self.selected_skill = None;
+        if let Ok(result) = rx.try_recv() {
+            self.brain = result.brain;
+            self.projects = result.projects;
+            self.scan_error = result.scan_error;
+            self.services = result.services;
+            self.academy = result.academy;
+            self.skills = result.skills;
+            if self
+                .selected_skill
+                .is_some_and(|index| index >= self.skills.len())
+            {
+                self.selected_skill = None;
+            }
+            self.refreshed = Some(Instant::now());
+            self.refreshing = false;
+            self.pending_refresh = None;
         }
+    }
+
+    fn trigger_refresh(&mut self, ctx: &egui::Context) {
+        if self.refreshing {
+            return;
+        }
+        self.refreshing = true;
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.pending_refresh = Some(rx);
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let result = collect_refresh();
+            let _ = tx.send(result);
+            ctx.request_repaint();
+        });
     }
 
     fn services_grid(&mut self, ui: &mut Ui) {
@@ -1365,7 +1433,7 @@ impl WorkHub {
                 }
             }
             if ui.small_button("Refresh").clicked() {
-                self.refresh();
+                self.trigger_refresh(ui.ctx());
             }
         });
     }
@@ -1388,12 +1456,13 @@ impl Editor {
 
     pub(super) fn work_hub_panel(&mut self, ui: &mut Ui) {
         let reduce_motion = self.preferences.reduce_motion;
+        self.work_hub.poll_refresh();
         if self
             .work_hub
             .refreshed
             .is_none_or(|time| time.elapsed() >= REFRESH_INTERVAL)
         {
-            self.work_hub.refresh();
+            self.work_hub.trigger_refresh(ui.ctx());
         }
         ui.ctx().request_repaint_after(REFRESH_INTERVAL);
 
@@ -1461,10 +1530,10 @@ impl Editor {
             match action {
                 CardAction::OpenNote => {
                     self.hub_open = false;
-                    self.studio_open = false;
                     self.open_file(path);
                 }
                 CardAction::OpenWorkspace => {
+                    self.hub_open = false;
                     if let Some(dir) = workspace {
                         self.request(Pending::OpenWorkspace(dir), ui.ctx());
                     }
@@ -1685,22 +1754,25 @@ mod tests {
         fs::write(
             &path,
             format!(
-                "# Project\r\n\r\n## Últimas 3 cosas\r\n1. Oldest\r\n   - Old subtask\r\n2. Older\r\n3. Previous\r\n4. Latest{next}"
+                "# Project\r\n\r\n## Últimas 3 cosas\r\n1. Latest\r\n   - Subtask\r\n2. Previous\r\n3. Older\r\n4. Oldest{next}"
             ),
         )?;
         append_brain_item(&path, "New note")?;
-        append_brain_item(&path, "Another new note")?;
+        append_brain_item(&path, "Newest note")?;
 
         let markdown = fs::read_to_string(&path)?;
         assert_eq!(
             markdown,
             format!(
-                "# Project\r\n\r\n## Últimas 3 cosas\r\n4. Latest\r\n5. New note\r\n6. Another new note\r\n{}",
+                "# Project\r\n\r\n## Últimas 3 cosas\r\n1. Newest note\r\n2. New note\r\n3. Latest\r\n   - Subtask\r\n{}",
                 next.trim_start_matches("\r\n")
             ),
         );
         let project = Project::parse(path, &markdown);
-        assert_eq!(project.recent, ["Latest", "New note", "Another new note"]);
+        assert_eq!(
+            project.recent,
+            ["Newest note", "New note", "Latest\n- Subtask"]
+        );
         assert_eq!(project.next, ["Keep this task"]);
         Ok(())
     }
@@ -1783,6 +1855,7 @@ mod tests {
     fn workspace_candidates_extract_drive_paths_and_skip_fences() {
         let markdown = "## Notes\n- Editor lives at E:\\Dev\\AEROS\\Editor.\n\
                         - Kairn at (E:/Dev/AEROS/kairn)\n\
+                        - Web at `E:\\Dev\\AEROS\\Covalos-web`\n\
                         ~~~\nE:\\Dev\\fenced\\ignored\n~~~\n\
                         - mirrors https://mirror.invalid/x:y\n";
         let found = workspace_candidates(markdown);
@@ -1791,6 +1864,7 @@ mod tests {
             [
                 PathBuf::from(r"E:\Dev\AEROS\Editor"),
                 PathBuf::from(r"E:/Dev/AEROS/kairn"),
+                PathBuf::from(r"E:\Dev\AEROS\Covalos-web"),
             ]
         );
         assert!(workspace_candidates("no paths here").is_empty());

@@ -30,6 +30,14 @@ pub(super) struct VdeState {
     status_note: Option<(bool, String)>,
 }
 
+impl VdeState {
+    pub(super) fn reset_pool(&mut self) {
+        self.pool = None;
+        self.pool_root = None;
+        self.last_preview = None;
+    }
+}
+
 impl Editor {
     pub fn enable_vde_automation(&mut self, ctx: &egui::Context) {
         match crate::vde_control::Host::start(ctx.clone()) {
@@ -297,6 +305,12 @@ impl Editor {
                         message: e.to_string(),
                         data: None,
                     })?;
+                if !out.status.success() {
+                    return Err(RpcError::CommandFailed {
+                        message: String::from_utf8_lossy(&out.stderr).trim().to_owned(),
+                        data: None,
+                    });
+                }
                 Ok(json!({
                     "status": String::from_utf8_lossy(&out.stdout),
                 }))
@@ -324,6 +338,12 @@ impl Editor {
                         message: e.to_string(),
                         data: None,
                     })?;
+                if !out.status.success() {
+                    return Err(RpcError::CommandFailed {
+                        message: String::from_utf8_lossy(&out.stderr).trim().to_owned(),
+                        data: None,
+                    });
+                }
                 Ok(json!({
                     "diff": String::from_utf8_lossy(&out.stdout),
                 }))
@@ -386,11 +406,18 @@ impl Editor {
                             message,
                             data: None,
                         })?;
-                let _ = pool.transition(slot_id, LateralStatus::Failed);
-                pool.release(slot_id).map_err(|e| RpcError::CommandFailed {
-                    message: e.to_string(),
+                release_lateral_slot(pool, slot_id).map_err(|message| RpcError::CommandFailed {
+                    message,
                     data: None,
                 })?;
+                if self
+                    .vde
+                    .last_preview
+                    .as_ref()
+                    .is_some_and(|(preview_id, _)| *preview_id == slot_id)
+                {
+                    self.vde.last_preview = None;
+                }
                 Ok(json!({ "removed": slot_id }))
             }
             Command::TerminalStart { program, args, .. } => Ok(json!({
@@ -424,7 +451,7 @@ impl Editor {
                 }),
                 OriginDecision::RequiresApproval => {
                     self.preview.pending_origin_approval = Some(url.clone());
-                    self.open_preview(&url);
+                    self.preview.open = true;
                     Ok(json!({
                         "opened": url,
                         "requires_approval": true,
@@ -608,13 +635,20 @@ impl Editor {
                     }
                     "remove" => {
                         if let Some(pool) = &mut self.vde.pool {
-                            let _ = pool.transition(id, LateralStatus::Failed);
-                            match pool.release(id) {
+                            match release_lateral_slot(pool, id) {
                                 Ok(()) => {
+                                    if self
+                                        .vde
+                                        .last_preview
+                                        .as_ref()
+                                        .is_some_and(|(preview_id, _)| *preview_id == id)
+                                    {
+                                        self.vde.last_preview = None;
+                                    }
                                     self.vde.status_note =
                                         Some((true, format!("Removed worktree slot #{id}")));
                                 }
-                                Err(e) => self.vde.status_note = Some((false, e.to_string())),
+                                Err(e) => self.vde.status_note = Some((false, e)),
                             }
                         }
                     }
@@ -641,17 +675,7 @@ impl Editor {
             if !self.chat.messages.is_empty() {
                 ui.add_space(6.0);
                 if ui.small_button("Copy ACP Handoff (48 KB)").clicked() {
-                    let original = self.chat.messages.first().map_or("", |m| m.text.as_str());
-                    let mut turns = Vec::new();
-                    let mut iter = self.chat.messages.iter().skip(1);
-                    while let Some(u) = iter.next() {
-                        let a = iter.next().map_or("", |m| m.text.as_str());
-                        turns.push(Turn {
-                            user: u.text.as_str(),
-                            assistant: a,
-                        });
-                    }
-                    let packed = pack_handoff(original, &turns);
+                    let packed = build_acp_handoff(&self.chat.messages);
                     let bytes = packed.len();
                     ui.ctx().copy_text(packed);
                     self.vde.status_note =
@@ -660,6 +684,75 @@ impl Editor {
             }
         });
     }
+}
+
+fn release_lateral_slot(pool: &mut LateralPool, id: usize) -> Result<(), String> {
+    let status = pool
+        .slots()
+        .get(id)
+        .map(|slot| slot.status())
+        .ok_or_else(|| format!("lateral slot {id} not found"))?;
+    if matches!(
+        status,
+        LateralStatus::Running | LateralStatus::WaitingApproval
+    ) {
+        pool.heartbeat(id).map_err(|e| e.to_string())?;
+    }
+    if let Some(slot) = pool.slots().get(id)
+        && slot.changed_files() > 0
+        && !matches!(status, LateralStatus::Failed | LateralStatus::Merged)
+    {
+        return Err(
+            "Worktree has uncommitted changes; commit or discard them before removing.".into(),
+        );
+    }
+    if !matches!(status, LateralStatus::Failed | LateralStatus::Merged) {
+        pool.transition(id, LateralStatus::Failed)
+            .map_err(|e| e.to_string())?;
+    }
+    pool.release(id).map_err(|e| e.to_string())
+}
+
+fn build_acp_handoff(messages: &[super::hub::Message]) -> String {
+    let mut original_user: Option<&str> = None;
+    let mut initial_assistant: Vec<&str> = Vec::new();
+    let mut turns: Vec<(String, String)> = Vec::new();
+
+    for message in messages {
+        if matches!(message.author, "System" | "Error") {
+            continue;
+        }
+        if message.author == "You" {
+            if original_user.is_none() {
+                original_user = Some(message.text.as_str());
+            } else {
+                turns.push((message.text.clone(), String::new()));
+            }
+        } else if let Some((_, assistant)) = turns.last_mut() {
+            if !assistant.is_empty() {
+                assistant.push_str("\n\n");
+            }
+            assistant.push_str(&message.text);
+        } else if original_user.is_some() {
+            initial_assistant.push(message.text.as_str());
+        }
+    }
+
+    let original = match (original_user, initial_assistant.is_empty()) {
+        (Some(user), false) => format!("{user}\n\nAssistant:\n{}", initial_assistant.join("\n\n")),
+        (Some(user), true) => user.to_owned(),
+        (None, _) => messages
+            .first()
+            .map_or_else(String::new, |m| m.text.clone()),
+    };
+    let turn_refs: Vec<Turn<'_>> = turns
+        .iter()
+        .map(|(user, assistant)| Turn {
+            user: user.as_str(),
+            assistant: assistant.as_str(),
+        })
+        .collect();
+    pack_handoff(&original, &turn_refs)
 }
 
 #[cfg(test)]
@@ -713,5 +806,35 @@ mod tests {
             .map_err(std::io::Error::other)?;
         pool.release(id).map_err(std::io::Error::other)?;
         Ok(())
+    }
+
+    #[test]
+    fn acp_handoff_preserves_user_and_assistant_roles() {
+        let messages = vec![
+            super::super::hub::Message {
+                author: "You",
+                text: "First ask".into(),
+            },
+            super::super::hub::Message {
+                author: "Codex",
+                text: "First reply".into(),
+            },
+            super::super::hub::Message {
+                author: "System",
+                text: "Ignored notice".into(),
+            },
+            super::super::hub::Message {
+                author: "You",
+                text: "Second ask".into(),
+            },
+            super::super::hub::Message {
+                author: "Codex",
+                text: "Second reply".into(),
+            },
+        ];
+        let packed = build_acp_handoff(&messages);
+        assert!(packed.contains("Original user prompt:\nFirst ask\n\nAssistant:\nFirst reply"));
+        assert!(packed.contains("\n\nUser:\nSecond ask\nAssistant:\nSecond reply"));
+        assert!(!packed.contains("Ignored notice"));
     }
 }
