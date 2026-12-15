@@ -61,11 +61,12 @@ try {
     $previousConfig = $env:COVALOS_CONFIG_DIR
     try {
         $env:COVALOS_CONFIG_DIR = $probeDir
-        $probe = Start-Process -FilePath (Join-Path $stage 'covalos.exe') -ArgumentList '--library','sources' -WorkingDirectory $stage -WindowStyle Hidden -RedirectStandardOutput (Join-Path $probeDir 'sources.json') -PassThru
+        $probe = Start-Process -FilePath (Join-Path $stage 'covalos.exe') -ArgumentList 'ctl','tools' -WorkingDirectory $stage -WindowStyle Hidden -RedirectStandardOutput (Join-Path $probeDir 'tools.json') -PassThru
         $null = $probe.Handle
         if (-not $probe.WaitForExit(15000)) { $probe.Kill(); throw 'The staged application timed out at startup.' }
+        $probe.WaitForExit()
         if ($probe.ExitCode -ne 0) { throw "The staged application failed at startup with exit code $($probe.ExitCode)." }
-        Get-Content -LiteralPath (Join-Path $probeDir 'sources.json') -Raw | ConvertFrom-Json | Out-Null
+        Get-Content -LiteralPath (Join-Path $probeDir 'tools.json') -Raw | ConvertFrom-Json | Out-Null
     } finally {
         $env:COVALOS_CONFIG_DIR = $previousConfig
     }

@@ -46,9 +46,7 @@ the [changelog](CHANGELOG.md), and the [build and test instructions](CONTRIBUTIN
 
 ![Ctrl+P matching a project file, a Settings section and a command](assets/screenshots/command-search.png)
 
-| Floating editors | Library Studio |
-| :---: | :---: |
-| ![Editor tabs detached into floating windows](assets/screenshots/clean-code-floating.png) | ![Library Studio catalog](assets/screenshots/library-studio.png) |
+![Editor tabs detached into floating windows](assets/screenshots/clean-code-floating.png)
 
 The editor, Luma and command search captures come from `capture_site_screens` in `src/editor/visual_tests.rs`, which renders the real application over a fixture project (agent sessions are fixtures; no CLI is called). To regenerate them on Windows:
 
@@ -140,14 +138,6 @@ Luma lives in the Notch at the top of the window.
 - Floating editors: any tab can be detached into a floating window that shares the same
   buffer, dirty state and save path.
 
-### Library Studio
-
-- Local component catalog synced with ETags from 10 registries, plus link-only sources.
-- Respects source licenses: permissive sources are cached, non-redistributable ones keep only
-  metadata, commercial ones are link-only.
-- Shows the exact commands and affected files before installing, backs up touched files and
-  supports rollback. Also available as a JSON CLI (`--library`) for scripts and agents.
-
 ### Account and sync (optional)
 
 Signing in to a COVALOS account enables Cloud Config Sync: theme, fonts, density, pinned
@@ -175,7 +165,7 @@ that looks like a secret is dropped before upload. The editor works fully withou
 | `Ctrl+B` | Toggle Explorer |
 | `` Ctrl+` `` | Toggle terminal |
 | `Ctrl+Shift+A` | Toggle agent panel |
-| `Ctrl+Shift+L` | Library Studio (configurable) |
+| `Ctrl+Shift+M` | Morning Work Hub |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `Alt` (hold) | Peek the minimap |
 | `Alt+Left` / `Alt+Right` | Back / forward |

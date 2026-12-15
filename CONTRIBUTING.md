@@ -11,9 +11,8 @@ All platforms:
 - Rust stable, installed with [rustup](https://rustup.rs). The crate uses edition 2024, so
   Rust 1.85 or newer. `rustfmt` and `clippy` components (`rustup component add rustfmt clippy`).
 - A GPU and driver with OpenGL 3.3.
-- Optional, for features that call out to other tools: `git`, `node`/`npm` (Library Studio
-  installs), `gh` (GitHub tab), and the agent CLIs you want to use (`claude`, `codex`,
-  `gemini`).
+- Optional, for features that call out to other tools: `git`, `gh` (GitHub tab), and the
+  agent CLIs you want to use (`claude`, `codex`, `devin`).
 
 ### Windows
 
@@ -99,7 +98,7 @@ rather than the test.
 | Path | What lives there |
 | --- | --- |
 | `src/main.rs`, `src/editor.rs` | Entry point, app state and the frame loop |
-| `src/editor/` | UI modules: shell, panels, themes, Luma Notch, Agent Hub, terminal, LSP, Library Studio |
+| `src/editor/` | UI modules: shell, panels, themes, Luma Notch, Agent Hub, Morning Work Hub, terminal, LSP |
 | `src/luma.rs` | Luma's decisions (effort rating, staffing); the runtime carries them out |
 | `src/agents_runtime.rs`, `src/agent_provider.rs` | Agent sessions and provider CLIs |
 | `crates/covalos-agents` | Provider-neutral agent types: accounts, permissions, sessions, worktrees |

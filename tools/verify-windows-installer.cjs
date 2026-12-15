@@ -64,9 +64,9 @@ const check = (name, condition) => { assert(condition, name); report.tests.push(
       const parameter = key.includes('Background') ? '%V' : '%1';
       check('Quoted context command: ' + key.split('Classes\\')[1], command.includes('"' + installedExe + '" "' + parameter + '"'));
     }
-    const libraryOutput = await execute(installedExe, ['--library', 'sources'], { env: { ...process.env, COVALOS_CONFIG_DIR: profileDir, AEROS_CONFIG_DIR: profileDir } });
-    const sources = JSON.parse(libraryOutput);
-    check('Installed Library Studio CLI executes and returns JSON', !!sources && typeof sources === 'object');
+    const toolsOutput = await execute(installedExe, ['ctl', 'tools'], { env: { ...process.env, COVALOS_CONFIG_DIR: profileDir, AEROS_CONFIG_DIR: profileDir } });
+    const tools = JSON.parse(toolsOutput);
+    check('Installed control-plane CLI (ctl tools) executes and returns JSON', Array.isArray(tools) && tools.length > 0);
     const installedHash = await hash(installedExe);
     await fs.writeFile(path.join(appDir, 'user-created-file.txt'), 'must survive uninstall');
     await execute(installer, [...setupArgs, '/LOG=' + path.join(evidenceDir, 'reinstall.log')]);
