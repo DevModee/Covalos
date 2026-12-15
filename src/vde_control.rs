@@ -29,8 +29,10 @@ pub struct IncomingRequest {
 
 /// Live automation server owned by `Editor` when launched with `--automation`.
 pub struct Host {
-    _server: IpcServer,
+    // Drop `rx` before `_server` so any worker blocked in `ChannelBridge::handle`
+    // wakes up immediately with `Disconnected` instead of timing out on shutdown.
     rx: Receiver<IncomingRequest>,
+    _server: IpcServer,
     discovery_path: PathBuf,
 }
 

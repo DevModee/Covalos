@@ -1239,7 +1239,13 @@ impl Runtime {
         if !account.enabled {
             return Err("Provider account is disabled.".into());
         }
+        let existing_preset = account.provider == ProviderKind::OpenRouter
+            && new
+                .model
+                .as_deref()
+                .is_some_and(agent_provider::openrouter_preset_valid);
         if let Some(model) = &new.model
+            && !existing_preset
             && !self
                 .models(&account.id)
                 .iter()
@@ -1252,6 +1258,7 @@ impl Runtime {
                 account
                     .default_model
                     .clone()
+                    .filter(|model| !model.trim().is_empty())
                     .unwrap_or_else(|| "openrouter/auto".into()),
             );
         }

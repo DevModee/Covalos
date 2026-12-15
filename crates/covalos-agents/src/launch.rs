@@ -163,6 +163,7 @@ pub fn plan(
                 account
                     .default_model
                     .clone()
+                    .filter(|model| !model.trim().is_empty())
                     .unwrap_or_else(|| "openrouter/auto".into()),
             );
             (turn_args(spec, &turn)?, false)
@@ -203,14 +204,16 @@ pub fn plan(
         }
     }
     if spec.kind == crate::ProviderKind::OpenRouter {
-        plan.args.splice(..0, [
-            "-c",
-            "model_provider=\"openrouter\"",
-            "-c",
-            "model_providers.openrouter={name=\"OpenRouter\",base_url=\"https://openrouter.ai/api/v1\",wire_api=\"responses\",env_key=\"OPENROUTER_API_KEY\",requires_openai_auth=false}",
-            "-c",
-            "shell_environment_policy.exclude=[\"OPENROUTER_API_KEY\"]",
-        ].map(String::from));
+        if matches!(purpose, Purpose::Turn(_)) {
+            plan.args.splice(..0, [
+                "-c",
+                "model_provider=\"openrouter\"",
+                "-c",
+                "model_providers.openrouter={name=\"OpenRouter\",base_url=\"https://openrouter.ai/api/v1\",wire_api=\"responses\",env_key=\"OPENROUTER_API_KEY\",requires_openai_auth=false}",
+                "-c",
+                "shell_environment_policy.exclude=[\"OPENROUTER_API_KEY\"]",
+            ].map(String::from));
+        }
         plan.env_remove.push("OPENAI_API_KEY".into());
     }
     if account.method == ConnectionMethod::SystemCli {
