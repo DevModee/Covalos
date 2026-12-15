@@ -72,15 +72,6 @@ impl Editor {
                 self.open_work_hub();
             }
         }
-        if let Some((modifiers, key)) = parse_shortcut(&self.preferences.library_shortcut)
-            && shortcut(modifiers, key)
-        {
-            if self.studio_open {
-                self.studio_open = false;
-            } else {
-                self.open_library();
-            }
-        }
         if shortcut(Modifiers::COMMAND, Key::B) {
             self.toggle_sidebar();
         }
@@ -168,16 +159,12 @@ impl Editor {
     pub(super) fn toggle_agents(&mut self) {
         self.connectors.close_docked();
         self.hub_open = !self.hub_open;
-        if self.hub_open {
-            self.studio_open = false;
-        }
     }
 
     /// Jumps straight into the Morning Work Hub view inside Agent Hub.
     pub(super) fn open_work_hub(&mut self) {
         self.connectors.close_docked();
         self.hub_open = true;
-        self.studio_open = false;
         self.hub.focus_agents("workhub");
     }
 
@@ -220,11 +207,6 @@ impl Editor {
                         }
                         ui.add_space(10.0);
                         ui.menu_button(tr("File"), |ui| {
-                            if ui.button(tr("Library Studio")).clicked() {
-                                ui.close();
-                                self.open_library();
-                            }
-                            ui.separator();
                             if ui.button(tr("Open folder…")).clicked() {
                                 ui.close();
                                 self.pick_workspace(ctx);
@@ -452,7 +434,11 @@ impl Editor {
                         #[cfg(test)]
                         super::motion::record(ui, "Work Hub", work_hub.rect);
                         if work_hub.clicked() {
-                            self.open_work_hub();
+                            if self.hub_open && self.hub.work_hub_active() {
+                                self.hub_open = false;
+                            } else {
+                                self.open_work_hub();
+                            }
                         }
                         let agents = icon_button(
                             ui,
@@ -557,7 +543,6 @@ impl Editor {
                     ] {
                         let shown = !self.clean.focus
                             && !self.connectors.docked()
-                            && !self.studio_open
                             && self.sidebar_visible()
                             && self.sidebar == tab;
                         let button = icon_button(ui, icon, label, shown);
@@ -566,7 +551,6 @@ impl Editor {
                         if button.clicked() {
                             self.clean.focus = false;
                             self.connectors.close_docked();
-                            self.studio_open = false;
                             if shown {
                                 self.toggle_sidebar();
                             } else {
@@ -594,7 +578,6 @@ impl Editor {
                     {
                         self.connectors.close_docked();
                         self.hub_open = false;
-                        self.studio_open = false;
                         self.preferences.assistant_open = !self.preferences.assistant_open;
                     }
                     if icon_button(ui, Icon::Connectors, "Connectors", self.connectors.docked())
@@ -603,7 +586,7 @@ impl Editor {
                         self.toggle_connectors(ctx);
                     }
                 });
-                // Bottom cluster: terminal, notifications, library studio, and settings.
+                // Bottom cluster: terminal, notifications, and settings.
                 ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.y = 4.0;
                     if icon_button(ui, Icon::Settings, "Settings", self.settings_open).clicked() {
@@ -624,15 +607,6 @@ impl Editor {
                             for item in &mut self.notifications {
                                 item.unread = false;
                             }
-                        }
-                    }
-                    if icon_button(ui, Icon::Library, "Library Studio", self.studio_open).clicked()
-                    {
-                        self.connectors.close_docked();
-                        if self.studio_open {
-                            self.studio_open = false;
-                        } else {
-                            self.open_library();
                         }
                     }
                     if icon_button(ui, Icon::Terminal, "Terminal", self.preferences.tools_open)
@@ -2152,7 +2126,6 @@ fn crumb(ui: &mut Ui, text: &str, current: bool) -> egui::Response {
 impl Editor {
     /// Opens the Explorer on the active file, expanding each folder above it.
     fn reveal_in_explorer(&mut self, ctx: &Context, path: &Path) {
-        self.studio_open = false;
         self.sidebar = Sidebar::Files;
         self.sidebar_open = true;
         let Some(root) = self.root.clone() else {
@@ -2827,23 +2800,6 @@ fn version_badge(ui: &mut Ui) -> egui::Response {
     painter.galley(rect.center() - galley.size() * 0.5, galley, colors().muted);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
     response.on_hover_text(crate::brand::RELEASE)
-}
-
-/// Parse a shortcut such as "Ctrl+Shift+L" (Ctrl/Cmd map to the platform command key).
-pub(super) fn parse_shortcut(text: &str) -> Option<(Modifiers, Key)> {
-    let mut modifiers = Modifiers::NONE;
-    let mut key = None;
-    for part in text.split('+').map(str::trim).filter(|p| !p.is_empty()) {
-        match part.to_ascii_lowercase().as_str() {
-            "ctrl" | "cmd" | "command" => modifiers = modifiers.plus(Modifiers::COMMAND),
-            "shift" => modifiers = modifiers.plus(Modifiers::SHIFT),
-            "alt" | "option" => modifiers = modifiers.plus(Modifiers::ALT),
-            other => {
-                key = Key::from_name(&other.to_ascii_uppercase()).or_else(|| Key::from_name(other))
-            }
-        }
-    }
-    key.map(|k| (modifiers, k))
 }
 
 #[cfg(test)]

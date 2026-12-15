@@ -259,7 +259,7 @@ impl Editor {
                     .find(|term| Some(term.shell.input_id()) == focused)
                     .map(|term| &mut term.placement)
                     .or_else(|| {
-                        if self.hub_open || self.studio_open {
+                        if self.hub_open {
                             return None;
                         }
                         self.clean
@@ -278,7 +278,6 @@ impl Editor {
     fn open_floating_document(&mut self, path: PathBuf) {
         if let Some(index) = self.load_file(path) {
             self.hub_open = false;
-            self.studio_open = false;
             let path = self.documents[index].path.clone();
             if !self.raise_floating(&path) {
                 self.detach(index);
@@ -291,7 +290,7 @@ impl Editor {
             .clean
             .floating
             .iter()
-            .filter(|file| file.native || (!self.hub_open && !self.studio_open));
+            .filter(|file| file.native || !self.hub_open);
         let terminals = self.terminals.floating.iter();
         let targets: Vec<_> = editors
             .map(|file| (file.input_id(), Some(file.path.clone())))

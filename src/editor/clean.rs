@@ -143,7 +143,7 @@ impl Editor {
         if self.clean.floating.is_empty() {
             self.clean.focus = false;
         }
-        let show_internal = !self.hub_open && !self.studio_open && !self.connectors.docked();
+        let show_internal = !self.hub_open && !self.connectors.docked();
         if show_internal {
             self.dock_ghosts(ctx, now);
         }
@@ -178,6 +178,8 @@ impl Editor {
                     .with_min_inner_size([300.0, 180.0]);
                 ctx.show_viewport_immediate(viewport, builder, |ctx, class| {
                     if class == ViewportClass::Embedded {
+                        floating.native = false;
+                        ctx.request_repaint();
                         return;
                     }
                     if ctx.input(|input| input.viewport().close_requested()) {

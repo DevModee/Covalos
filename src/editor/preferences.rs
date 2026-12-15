@@ -22,8 +22,6 @@ pub(super) struct Preferences {
     pub(super) motion: f32,
     /// Global surface clarity for dark themes (0.0 darkest .. 1.0 brightest).
     pub(super) brightness: f32,
-    /// Shortcut that opens Library Studio, e.g. "Ctrl+Shift+L".
-    pub(super) library_shortcut: String,
     pub(super) window_bindings: super::windows::Bindings,
     /// Explorer zoom, independent from the editor font size and the interface scale.
     pub(super) explorer_zoom: f32,
@@ -99,7 +97,6 @@ impl Default for Preferences {
             syntax: super::syntax::SyntaxStyle::Auto,
             motion: 1.0,
             brightness: 0.35,
-            library_shortcut: "Ctrl+Shift+L".into(),
             window_bindings: Default::default(),
             explorer_zoom: 1.0,
             ui_scale: 1.0,

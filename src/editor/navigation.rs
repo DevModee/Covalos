@@ -12,7 +12,6 @@ const LIMIT: usize = 64;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Place {
     hub: bool,
-    studio: bool,
     file: Option<PathBuf>,
     chat: Option<String>,
 }
@@ -54,7 +53,6 @@ impl Editor {
     fn place(&self) -> Place {
         Place {
             hub: self.hub_open,
-            studio: self.studio_open,
             file: self
                 .active
                 .and_then(|index| self.documents.get(index))
@@ -65,7 +63,6 @@ impl Editor {
 
     fn go_to(&mut self, place: Place) {
         self.hub_open = place.hub;
-        self.studio_open = place.studio;
         if let Some(path) = &place.file
             && let Some(index) = self.documents.iter().position(|doc| &doc.path == path)
         {
@@ -137,8 +134,6 @@ impl Editor {
         } else if !self.hub.agents.chat.detached.is_empty() {
             self.hub.agents.chat.detached.pop();
             self.remember_chat_layout();
-        } else if self.studio_open {
-            self.studio_open = false;
         } else if self.hub_open {
             self.hub_open = false;
         }
@@ -152,7 +147,6 @@ mod tests {
     fn at(file: &str) -> Place {
         Place {
             hub: false,
-            studio: false,
             file: Some(PathBuf::from(file)),
             chat: None,
         }
