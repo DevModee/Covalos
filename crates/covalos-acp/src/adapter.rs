@@ -99,7 +99,7 @@ impl LaunchSpec {
     }
 
     fn set_provider_executable(&mut self, key: &str, name: &str) -> io::Result<()> {
-        let executable = match env::var_os(key) {
+        let executable = match env::var_os(key).filter(|value| !value.is_empty()) {
             Some(value) => Some(resolve_executable(value)?),
             None => match resolve_executable(name) {
                 Ok(path) => Some(path),

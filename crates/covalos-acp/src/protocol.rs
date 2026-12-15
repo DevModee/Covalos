@@ -34,6 +34,7 @@ pub struct Request<P> {
     pub jsonrpc: JsonRpc,
     pub id: RequestId,
     pub method: String,
+    #[serde(default)]
     pub params: P,
 }
 
@@ -53,6 +54,7 @@ impl<P> Request<P> {
 pub struct Notification<P> {
     pub jsonrpc: JsonRpc,
     pub method: String,
+    #[serde(default)]
     pub params: P,
 }
 

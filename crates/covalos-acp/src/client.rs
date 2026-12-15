@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::marker::PhantomData;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
@@ -136,6 +136,11 @@ impl Client {
     /// Start the adapter and return the connection and its event receiver.
     /// Stderr is inherited. Drain events while waiting for a prompt that may request permission.
     pub fn spawn(mut command: Command) -> io::Result<(Self, mpsc::Receiver<Event>)> {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000);
+        }
         let child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -330,6 +335,14 @@ impl Client {
         let deadline = Instant::now() + SHUTDOWN_GRACE;
         while self.child.try_wait()?.is_none() {
             if Instant::now() >= deadline {
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt;
+                    let _ = Command::new("taskkill.exe")
+                        .creation_flags(0x0800_0000)
+                        .args(["/PID", &self.child.id().to_string(), "/T", "/F"])
+                        .output();
+                }
                 // A child can exit between try_wait and kill.
                 if let Err(error) = self.child.kill()
                     && self.child.try_wait()?.is_none()
@@ -378,11 +391,24 @@ fn read_messages(
     state: &Mutex<State>,
     events: &mpsc::Sender<Event>,
 ) -> Result<(), Error> {
+    const MAX_LINE_BYTES: usize = 16 * 1024 * 1024;
     let mut line = Vec::new();
     loop {
         line.clear();
-        if reader.read_until(b'\n', &mut line).map_err(Error::Io)? == 0 {
+        let read = (&mut reader)
+            .take((MAX_LINE_BYTES + 1) as u64)
+            .read_until(b'\n', &mut line)
+            .map_err(Error::Io)?;
+        if read == 0 {
             return Ok(());
+        }
+        if line.len() > MAX_LINE_BYTES {
+            return Err(Error::Protocol(
+                "ACP message exceeded 16 MiB frame limit".into(),
+            ));
+        }
+        if line.iter().all(|byte| byte.is_ascii_whitespace()) {
+            continue;
         }
         let message = serde_json::from_slice(&line).map_err(Error::Json)?;
         let mut state = lock(state);

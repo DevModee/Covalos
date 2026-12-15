@@ -393,6 +393,7 @@ fn child_exists(path: &Path) -> Result<bool> {
 
 fn git(dir: &Path, args: &[&str]) -> Command {
     let mut command = isolated("git", args);
+    crate::process::own_group(&mut command);
     command.current_dir(dir);
     command
 }

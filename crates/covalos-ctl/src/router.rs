@@ -128,7 +128,10 @@ pub(crate) fn handle_request(
     else {
         return Some(error_response(Value::Null, RpcError::InvalidRequest));
     };
-    let params = request.get("params").cloned();
+    let params = request
+        .get("params")
+        .cloned()
+        .filter(|value| !value.is_null());
     let result = if params
         .as_ref()
         .is_none_or(|params| params.is_object() || params.is_array())
