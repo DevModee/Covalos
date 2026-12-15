@@ -177,7 +177,6 @@ impl Editor {
             error: None,
         });
         self.hub_open = false;
-        self.studio_open = false;
         self.clean.focus = false;
         self.sidebar = super::Sidebar::Files;
         self.sidebar_open = true;

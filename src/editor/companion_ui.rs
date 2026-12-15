@@ -690,7 +690,6 @@ impl Editor {
         if open_hub_now {
             self.companion.open = false;
             self.hub_open = true;
-            self.studio_open = false;
         }
         if open_settings_now {
             self.companion.open = false;

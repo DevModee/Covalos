@@ -91,7 +91,6 @@ impl Editor {
         self.connectors.focus_window = self.connectors.detached;
         self.connectors.select(page);
         self.hub_open = false;
-        self.studio_open = false;
     }
 
     pub(super) fn detach_agent_hub(&mut self) {
