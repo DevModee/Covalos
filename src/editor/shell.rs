@@ -383,7 +383,11 @@ impl Editor {
         let button = if ui.available_width() < 85.0 {
             egui::Button::image(image)
         } else {
-            egui::Button::image_and_text(image, RichText::new(&label).size(BODY)).truncate()
+            egui::Button::image_and_text(image, RichText::new(&label).font(heading_font(16.0)))
+                .fill(colors().surface)
+                .stroke(egui::Stroke::new(1.0_f32, colors().border))
+                .corner_radius(9)
+                .truncate()
         };
         let menu = egui::containers::menu::MenuButton::from_button(button).ui(ui, |ui| {
             ui.set_min_width(210.0);
@@ -1118,14 +1122,8 @@ impl Editor {
         let area = egui::Modal::default_area(Id::new("agent-usage-modal"))
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0));
         let modal = egui::Modal::new(Id::new("agent-usage-modal"))
-            .backdrop_color(egui::Color32::from_black_alpha(150))
-            .frame(
-                egui::Frame::new()
-                    .fill(colors().surface)
-                    .corner_radius(MODAL_RADIUS)
-                    .stroke(egui::Stroke::new(1.0_f32, colors().control_border))
-                    .inner_margin(egui::Margin::same(18)),
-            )
+            .backdrop_color(dimmer())
+            .frame(modal_frame().inner_margin(egui::Margin::same(18)))
             .area(area)
             .show(ctx, |ui| {
                 ui.set_width(width);
@@ -1552,20 +1550,8 @@ impl Editor {
         let area = egui::Modal::default_area(Id::new("settings-modal"))
             .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0));
         let modal = egui::Modal::new(Id::new("settings-modal"))
-            .backdrop_color(egui::Color32::from_black_alpha(150))
-            .frame(
-                egui::Frame::new()
-                    .fill(colors().surface)
-                    .corner_radius(MODAL_RADIUS)
-                    .stroke(egui::Stroke::new(1.0_f32, colors().control_border))
-                    .shadow(egui::Shadow {
-                        offset: [0, 12],
-                        blur: 32,
-                        spread: 0,
-                        color: egui::Color32::from_black_alpha(140),
-                    })
-                    .inner_margin(egui::Margin::same(14)),
-            )
+            .backdrop_color(dimmer())
+            .frame(modal_frame().inner_margin(egui::Margin::same(14)))
             .area(area)
             .show(ctx, |ui| {
                 ui.set_width(width);
@@ -2683,6 +2669,7 @@ impl Editor {
             egui::vec2(0.0, ctx.content_rect().height() * 0.15),
         );
         let modal = egui::Modal::new(Id::new("command-palette"))
+            .backdrop_color(dimmer())
             .frame(modal_frame().inner_margin(egui::Margin::same(14)))
             .area(area)
             .show(ctx, |ui| {

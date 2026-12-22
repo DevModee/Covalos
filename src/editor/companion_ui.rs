@@ -805,9 +805,11 @@ impl Editor {
                 let (outer, response) = ui.allocate_exact_size(rect.size(), egui::Sense::click());
                 #[cfg(test)]
                 super::super::motion::record(ui, "Companion island", outer);
-                // Same fill as the top bar and no shadow, so the Notch reads as part of it; concave
-                // fillets join the two shapes.
-                let notch_fill = colors().canvas;
+                let notch_fill = if eased > 0.05 {
+                    glass_fill(246)
+                } else {
+                    colors().canvas
+                };
                 let bg_painter = ctx.layer_painter(ui.layer_id());
                 // Join the real bottom edge of the top bar (where the islands' hairline
                 // starts), not the nominal chrome height, so the curve meets it tangentially.
@@ -830,6 +832,11 @@ impl Editor {
                     sw: bottom_r,
                     se: bottom_r,
                 };
+                if eased > 0.05 {
+                    let mut shadow = floating_shadow(active(), 40);
+                    shadow.color = shadow.color.gamma_multiply(eased);
+                    bg_painter.add(shadow.as_shape(outer, corner));
+                }
                 bg_painter.rect_filled(outer, corner, notch_fill);
                 // 0 while the pill sits inside the top bar, 1 once it hangs a full row below it:
                 // the closed outline fades into the open contour instead of switching.
@@ -866,9 +873,7 @@ impl Editor {
                     // there is zero seam against the top bar itself.
                     let rim = egui::Stroke::new(
                         1.0_f32,
-                        colors()
-                            .border
-                            .gamma_multiply(0.55 * eased.max(0.45) * hang),
+                        glass_edge(true).gamma_multiply(0.82 * eased.max(0.45) * hang),
                     );
                     let br = f32::from(bottom_r);
                     let mut contour = Vec::with_capacity(64);
@@ -1009,7 +1014,7 @@ impl Editor {
                 ui.multiply_opacity(enter * leave);
                 let color = state_color(notice.state);
                 let shown = egui::Frame::new()
-                    .fill(colors().surface)
+                    .fill(glass_fill(241))
                     .corner_radius(12)
                     .stroke(egui::Stroke::new(1.0_f32, colors().control_border))
                     .shadow(egui::Shadow {

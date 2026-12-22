@@ -869,7 +869,7 @@ mod ink {
 
     /// Headlines and agent output: almost white.
     pub(super) fn primary() -> Color32 {
-        blend(colors().text, Color32::WHITE, 0.45)
+        colors().text
     }
     /// Supporting copy: clearly visible.
     pub(super) fn secondary() -> Color32 {
@@ -889,24 +889,12 @@ mod ink {
 }
 
 pub(super) fn card(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    let frame = if super::theme::active().uses_oled_layout() {
-        Frame::new()
-            .fill(ink::panel())
-            .stroke(egui::Stroke::new(
-                1.0_f32,
-                super::motion::blend(colors().border, colors().control_border, 0.35),
-            ))
-            .inner_margin(Margin::same(18))
-            .corner_radius(12)
-            .shadow(egui::epaint::Shadow {
-                offset: [0, 6],
-                blur: 18,
-                spread: 0,
-                color: egui::Color32::from_black_alpha(70),
-            })
-    } else {
-        Frame::new().inner_margin(Margin::symmetric(8, 10))
-    };
+    let frame = Frame::new()
+        .fill(ink::panel())
+        .stroke(egui::Stroke::new(1.0_f32, colors().border))
+        .inner_margin(Margin::same(14))
+        .corner_radius(12)
+        .shadow(super::theme::floating_shadow(super::theme::active(), 12));
     frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 8.0;
