@@ -1,8 +1,8 @@
 //! Centralized product identity for COVALOS.
 //!
-//! All user-facing product names, window metadata, and the provisional brand icon live here
-//! so updating the final approved isotype requires replacing `assets/brand/covalos-mark.svg`
-//! and regenerating the derived assets via `tools/generate_brand_assets.py`.
+//! All user-facing product names, window metadata, and the pixel mark live here
+//! so updating the mark requires replacing `assets/brand/covalos-mark.svg`
+//! and regenerating the derived assets via `tools/generate_brand_assets.mjs`.
 use eframe::egui::IconData;
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ pub const DESCRIPTION: &str = "Native Rust IDE with multi-agent orchestration";
 /// increasing independently of the public release name.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Public release name shown to people. See docs/RELEASE.md.
-pub const RELEASE: &str = "Beta 0.8.15";
+pub const RELEASE: &str = "Beta 0.8.16";
 
 pub const APP_ICON_PNG: &[u8] = include_bytes!("../assets/brand/covalos-app-256.png");
 pub const MARK_PNG: &[u8] = include_bytes!("../assets/brand/covalos-mark-256.png");

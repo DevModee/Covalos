@@ -4,6 +4,20 @@ Notable changes per published build. Versions follow the internal build number i
 `Cargo.toml` (see [`docs/RELEASE.md`](docs/RELEASE.md)); the public name is "Beta" plus that
 number. Builds before 0.8.4 are described only in the git history.
 
+## [0.8.16] - 2026-12-22
+
+### Changed
+
+- A stepped C with Luma's eyes, updated icons and eight refreshed themes. ASCII Flow, animated Luma and High Contrast remain available.
+- Distinct dock and code surfaces, translucent overlays and focus borders separate overlapping windows. The title bar puts the project first. Find the build number under About.
+- Work Hub prepares worktrees only for the matching project. Review now shows the change summary, patch and conflicts separately from test status.
+- VDE chat actions address the selected conversation. Unsupported model and terminal automation now report errors.
+
+### Fixed
+
+- The phone receives a failure when Luma cannot dispatch an order.
+- Formatting skips stale edits. Typing no longer copies the full prefix into character arrays for word detection.
+
 ## [0.8.15] - 2026-12-15
 
 ### Added
