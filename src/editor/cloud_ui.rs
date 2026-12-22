@@ -540,7 +540,9 @@ impl Editor {
             );
         }
         // Same path as Luma's own box: the effort ceiling still holds.
-        self.luma_order(text);
+        if !self.luma_order(text) {
+            return (false, tr("Luma could not start this order.").to_owned());
+        }
         if self.hub.agents.luma.is_holding() {
             (
                 true,

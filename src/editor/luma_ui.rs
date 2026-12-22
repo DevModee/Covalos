@@ -312,14 +312,26 @@ fn task_brief(status: &TaskStatus) -> String {
 }
 
 /// A request only the user can answer, with the exact action shown.
-fn confirmation(ui: &mut Ui, text: &str) -> Option<bool> {
+fn confirmation(ui: &mut Ui, context: &str, text: &str) -> Option<bool> {
     let mut answer = None;
     Frame::new()
-        .fill(colors().warning.gamma_multiply(0.08))
-        .corner_radius(8)
+        .fill(colors().inset)
+        .stroke(egui::Stroke::new(
+            1.0_f32,
+            colors().warning.gamma_multiply(0.5),
+        ))
+        .corner_radius(11)
         .inner_margin(Margin::symmetric(10, 8))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
+            ui.add(
+                egui::Label::new(
+                    RichText::new(crate::agent_gate::redact(context))
+                        .font(super::theme::heading_font(15.0)),
+                )
+                .truncate(),
+            )
+            .on_hover_text(crate::agent_gate::redact(context));
             ui.add(
                 egui::Label::new(
                     RichText::new(crate::agent_gate::redact(text))
@@ -377,10 +389,10 @@ fn section_label(ui: &mut Ui, text: &str, color: egui::Color32) {
 impl Editor {
     /// Takes an order for Luma: rates it, and either launches it or asks
     /// before going above the user's effort ceiling.
-    pub(super) fn luma_order(&mut self, order: &str) {
+    pub(super) fn luma_order(&mut self, order: &str) -> bool {
         let order = order.trim();
         if order.is_empty() {
-            return;
+            return false;
         }
         let ceiling = self.preferences.luma_effort;
         let decision = luma::decide(order, ceiling);
@@ -401,19 +413,19 @@ impl Editor {
                 order: order.to_owned(),
                 decision,
             });
-            return;
+            return true;
         }
-        self.luma_launch(order, decision);
+        self.luma_launch(order, decision)
     }
 
-    fn luma_launch(&mut self, order: &str, decision: Decision) {
+    fn luma_launch(&mut self, order: &str, decision: Decision) -> bool {
         let reference = self.agent_references();
         let Some(root) = self.root.clone() else {
             self.hub
                 .agents
                 .luma
                 .say(Tone::Warning, tr("Open a project folder first."));
-            return;
+            return false;
         };
         let state = &mut self.hub.agents;
         let Some(runtime) = state.runtime.as_mut() else {
@@ -423,19 +435,23 @@ impl Editor {
                 tr("The agent runtime is unavailable."),
                 Some(error),
             );
-            return;
+            return false;
         };
         match runtime.luma_dispatch(&format!("{order}{reference}"), &root, decision) {
             Ok(staffing) => {
                 runtime.notice = None;
                 let text = staffing_text(decision, &staffing);
                 state.luma.say(Tone::Info, text);
+                true
             }
-            Err(error) => state.luma.say_with(
-                Tone::Failure,
-                tr("Luma could not start this order."),
-                Some(error),
-            ),
+            Err(error) => {
+                state.luma.say_with(
+                    Tone::Failure,
+                    tr("Luma could not start this order."),
+                    Some(error),
+                );
+                false
+            }
         }
     }
 
@@ -602,28 +618,42 @@ impl Editor {
             return;
         };
         let chats = runtime.approvals.clone();
-        let team: Vec<(String, String)> = runtime.plan.as_ref().map_or_else(Vec::new, |run| {
-            run.engine
-                .pending_approvals()
-                .into_iter()
-                .map(|(request, task)| {
-                    let action = crate::agent_gate::describe(&request.action);
-                    (request.ticket.clone(), format!("{task}: {action}"))
-                })
-                .collect()
-        });
+        let team: Vec<(String, String, String)> =
+            runtime.plan.as_ref().map_or_else(Vec::new, |run| {
+                run.engine
+                    .pending_approvals()
+                    .into_iter()
+                    .map(|(request, task)| {
+                        let action = crate::agent_gate::describe(&request.action);
+                        (request.ticket.clone(), task.to_string(), action)
+                    })
+                    .collect()
+            });
         if chats.is_empty() && team.is_empty() {
             return;
         }
         section_label(ui, "NEEDS YOUR CONFIRMATION", colors().warning);
         for request in &chats {
             let text = crate::agent_gate::describe(&request.action);
-            if let Some(allow) = confirmation(ui, &text) {
+            let context = runtime
+                .sessions
+                .iter()
+                .find(|s| s.meta.id.as_str() == request.session)
+                .map(|s| {
+                    format!(
+                        "{} · {} · {}",
+                        s.meta.provider.key(),
+                        crate::workspace::filename(&s.meta.workdir),
+                        s.meta.title
+                    )
+                })
+                .unwrap_or_else(|| request.tool.clone());
+            if let Some(allow) = confirmation(ui, &context, &text) {
                 runtime.answer(request, allow, false);
             }
         }
-        for (ticket, text) in &team {
-            let Some(allow) = confirmation(ui, text) else {
+        for (ticket, task, text) in &team {
+            let Some(allow) = confirmation(ui, task, text) else {
                 continue;
             };
             let resolution = if allow {
