@@ -220,8 +220,8 @@ impl Editor {
                 continue;
             }
             let start = bounds.center() - size / 2.0
-                + egui::vec2(28.0, 24.0) * floating.cascade as f32
-                + egui::vec2(bounds.width() * 0.08, 0.0);
+                + egui::vec2(34.0, 44.0) * (floating.cascade % 5) as f32
+                + egui::vec2(bounds.width() * 0.02, -24.0);
             let window = egui::Window::new(workspace_name(&doc.path))
                 .id(id)
                 .title_bar(false)
@@ -233,23 +233,7 @@ impl Editor {
                 .constrain_to(bounds)
                 .fade_in(true)
                 .fade_out(true)
-                .frame(
-                    egui::Frame::new()
-                        .fill(colors().inset)
-                        .stroke(Stroke::new(1.0_f32, colors().control_border))
-                        .corner_radius(CornerRadius::same(14))
-                        .shadow(egui::Shadow {
-                            offset: [0, 18],
-                            blur: 48,
-                            spread: 0,
-                            color: egui::Color32::from_black_alpha(if active().is_dark() {
-                                150
-                            } else {
-                                60
-                            }),
-                        })
-                        .inner_margin(Margin::ZERO),
-                );
+                .frame(floating_frame(ctx, id, Margin::ZERO).fill(colors().inset));
             let response = floating.placement.apply(window).show(ctx, |ui| {
                 let header = header(ui, doc, root.as_deref(), false);
                 if header.dock {
@@ -380,15 +364,29 @@ fn header(
     let mut actions = HeaderActions::default();
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), Sense::hover());
     let painter = ui.painter_at(rect);
+    let focused = native || ui.ctx().top_layer_id() == Some(ui.layer_id());
+    let corner = CornerRadius {
+        nw: 13,
+        ne: 13,
+        sw: 0,
+        se: 0,
+    };
+    painter.rect_filled(
+        rect,
+        corner,
+        if focused {
+            glass_fill(232)
+        } else {
+            colors().surface
+        },
+    );
+    if focused {
+        ambient_top_glow(&painter, rect, 14.0);
+    }
     super::assets::file(ui, rect.left_center() + egui::vec2(18.0, 0.0), &doc.path);
     let name = workspace_name(&doc.path);
-    let galley = ui.fonts_mut(|f| {
-        f.layout_no_wrap(
-            name.clone(),
-            egui::FontId::proportional(BODY),
-            colors().text,
-        )
-    });
+    let galley =
+        ui.fonts_mut(|f| f.layout_no_wrap(name.clone(), heading_font(16.0), colors().text));
     let name_width = galley.size().x;
     painter.galley(
         egui::pos2(rect.left() + 32.0, rect.center().y - galley.size().y / 2.0),

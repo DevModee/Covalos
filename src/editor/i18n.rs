@@ -514,6 +514,11 @@ const SPANISH: &[(&str, &str)] = &[
         "No language server can format this file.",
         "Ningún servidor de lenguaje puede formatear este archivo.",
     ),
+    ("Connect provider", "Conectar proveedor"),
+    (
+        "Use your own account to start a conversation in this project.",
+        "Usá tu propia cuenta para iniciar una conversación en este proyecto.",
+    ),
     ("+ Add AI", "+ Añadir IA"),
     ("+ New conversation", "+ Nueva conversación"),
     ("Add", "Añadir"),

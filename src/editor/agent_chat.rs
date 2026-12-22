@@ -1103,19 +1103,11 @@ impl Editor {
                 .resizable(true)
                 .collapsible(false)
                 .open(&mut open)
-                .frame(
-                    Frame::new()
-                        .fill(colors().surface)
-                        .stroke(egui::Stroke::new(1.0_f32, colors().border))
-                        .corner_radius(12)
-                        .inner_margin(Margin::same(12))
-                        .shadow(egui::epaint::Shadow {
-                            offset: [0, 10],
-                            blur: 28,
-                            spread: 0,
-                            color: egui::Color32::from_black_alpha(110),
-                        }),
-                )
+                .frame(floating_frame(
+                    ctx,
+                    Id::new(("agent-window", &id)),
+                    Margin::same(12),
+                ))
                 .show(ctx, |ui| {
                     let height = ui.available_height().max(300.0);
                     ui.set_min_height(height);
@@ -1430,7 +1422,7 @@ fn header(
 ) {
     ui.horizontal(|ui| {
         if !matches!(slot,Slot::Window(_)) {
-            ui.label(RichText::new(tr("Conversation")).font(heading_font(LEAD)).strong());
+            ui.label(RichText::new(tr("Conversation")).font(heading_font(18.0)).strong());
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let more = icon_button(ui, Icon::More, tr("Conversation options"), false);
@@ -2469,19 +2461,36 @@ fn new_conversation(
                 return;
             }
             if accounts.is_empty() {
-                ui.label(
-                    RichText::new(tr("Connect an AI to start"))
-                        .font(heading_font(LEAD))
-                        .strong(),
-                );
-                ui.label(secondary(tr(
-                    "Covalos drives Claude Code and Codex through their official CLIs. Your \
-                     sign-in stays with each CLI.",
-                )));
-                ui.add_space(8.0);
-                if ui.add(primary(tr("+ Add AI"))).clicked() {
-                    actions.push(Action::AddAi);
-                }
+                ui.add_space((height * 0.12).min(84.0));
+                ui.vertical_centered(|ui| {
+                    let (rect, _) = ui.allocate_exact_size(
+                        egui::vec2(ui.available_width(), 68.0),
+                        egui::Sense::hover(),
+                    );
+                    super::mascot::soft_ellipse(
+                        ui.painter(),
+                        rect.center(),
+                        egui::vec2(70.0, 34.0),
+                        colors().accent.gamma_multiply(0.13),
+                    );
+                    super::mascot::paint_ascii(ui, rect, super::identity::Mood::Idle, 0.0);
+                    ui.add_space(6.0);
+                    ui.label(RichText::new(tr("Connect an AI to start")).font(heading_font(19.0)));
+                    ui.add_space(5.0);
+                    ui.label(secondary(tr(
+                        "Use your own account to start a conversation in this project.",
+                    )));
+                    ui.add_space(12.0);
+                    if ui
+                        .add_sized(
+                            [ui.available_width().min(210.0), 36.0],
+                            primary(tr("Connect provider")),
+                        )
+                        .clicked()
+                    {
+                        actions.push(Action::AddAi);
+                    }
+                });
                 return;
             }
             ui.add_space(18.0);

@@ -642,7 +642,7 @@ impl Editor {
                 )
                 .min_size(egui::vec2(230.0, 110.0))
                 .constrain_to(bounds)
-                .frame(egui::Frame::window(&ctx.style()).fill(colors().surface));
+                .frame(floating_frame(ctx, id, Margin::same(12)).fill(colors().inset));
             let response = terminal.placement.apply(window).show(ctx, |ui| {
                 let (mut rect, _) =
                     ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
