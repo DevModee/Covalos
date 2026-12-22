@@ -442,7 +442,7 @@ struct Server {
     triggers: Vec<char>,
     completion: Option<(i64, PathBuf)>,
     hover: Option<(i64, PathBuf, usize)>,
-    format: Option<(i64, PathBuf)>,
+    format: Option<(i64, PathBuf, String)>,
     /// Pending `completionItem/resolve`: request id and the item's label.
     resolve: Option<(i64, String)>,
     /// The server answers `textDocument/diagnostic` (pull) requests.
@@ -644,7 +644,7 @@ pub(super) struct Lsp {
     hover: Option<(PathBuf, usize, String)>,
     hover_asked: Option<(PathBuf, usize)>,
     /// Formatting edits waiting to be applied: file, (start, end, text).
-    formatted: Option<(PathBuf, TextEdits)>,
+    formatted: Option<(PathBuf, String, TextEdits)>,
     /// Signature and documentation of a resolved completion item: label, detail, docs.
     resolved: Option<(String, String, String)>,
     /// Where the completion popup was drawn last frame, so a click on it keeps it open.
@@ -671,12 +671,12 @@ fn is_ident(c: char, dash: bool) -> bool {
 }
 
 fn word_start(text: &str, cursor: usize, dash: bool) -> usize {
-    let chars: Vec<char> = text.chars().take(cursor).collect();
-    let mut start = chars.len();
-    while start > 0 && is_ident(chars[start - 1], dash) {
-        start -= 1;
-    }
-    start
+    text.chars().take(cursor).enumerate().fold(
+        0,
+        |start, (index, c)| {
+            if is_ident(c, dash) { start } else { index + 1 }
+        },
+    )
 }
 
 /// Keywords offered alongside the file's own symbols.
@@ -1106,7 +1106,7 @@ impl Lsp {
                 {
                     hovers.push((path.clone(), *index, hover_text(&msg["result"]["contents"])));
                     server.hover = None;
-                } else if let Some((id, path)) = &server.format
+                } else if let Some((id, path, original)) = &server.format
                     && msg["id"].as_i64() == Some(*id)
                 {
                     let edits = msg["result"]
@@ -1121,7 +1121,12 @@ impl Lsp {
                             )
                         })
                         .collect::<Vec<_>>();
-                    formats.push((path.clone(), edits, msg.get("error").is_some()));
+                    formats.push((
+                        path.clone(),
+                        original.clone(),
+                        edits,
+                        msg.get("error").is_some(),
+                    ));
                     server.format = None;
                 }
             }
@@ -1139,13 +1144,13 @@ impl Lsp {
         for (path, index, text) in hovers {
             self.hover = (!text.trim().is_empty()).then_some((path, index, text));
         }
-        for (path, edits, failed) in formats {
+        for (path, original, edits, failed) in formats {
             if failed {
                 self.format_note = Some("The language server could not format this file.".into());
             } else if edits.is_empty() {
                 self.format_note = Some("Already formatted.".into());
             } else {
-                self.formatted = Some((path, edits));
+                self.formatted = Some((path, original, edits));
             }
         }
         for (path, items) in completions {
@@ -1321,7 +1326,7 @@ impl Lsp {
             "jsonrpc": "2.0", "id": id, "method": "textDocument/formatting",
             "params": {"textDocument": {"uri": uri(&doc.path)}, "options": {"tabSize": 2, "insertSpaces": true}}
         }));
-        server.format = Some((id, doc.path.clone()));
+        server.format = Some((id, doc.path.clone(), doc.text.clone()));
     }
 
     fn triggers(&self, path: &Path) -> Vec<char> {
@@ -1410,10 +1415,12 @@ pub(super) fn after_edit(
         lsp.trigger(doc, cursor, member);
     }
     if output.response.changed() {
-        let before: Vec<char> = doc.text.chars().take(cursor).collect();
-        let typed = before.last().copied();
-        let member = typed == Some('.')
-            || (typed == Some(':') && before.len() >= 2 && before[before.len() - 2] == ':');
+        let (previous, typed) = doc
+            .text
+            .chars()
+            .take(cursor)
+            .fold((None, None), |(_, last), c| (last, Some(c)));
+        let member = typed == Some('.') || (typed == Some(':') && previous == Some(':'));
         let dash = dashed(&doc.path);
         let server = lsp.has_server(&doc.path);
         let word = cursor - word_start(&doc.text, cursor, dash);
@@ -1428,12 +1435,17 @@ pub(super) fn after_edit(
     if key == PopupKey::Format {
         lsp.request_format(doc);
     }
-    if let Some((path, edits)) = lsp.formatted.take() {
+    if let Some((path, original, edits)) = lsp.formatted.take() {
         if path == doc.path {
-            apply_edits(doc, edits);
+            if doc.text == original {
+                apply_edits(doc, edits);
+            } else {
+                lsp.format_note =
+                    Some("Document changed. Format again to use the latest edits.".into());
+            }
             ui.ctx().request_repaint();
         } else {
-            lsp.formatted = Some((path, edits));
+            lsp.formatted = Some((path, original, edits));
         }
     }
     let on_diagnostic = paint_diagnostics(ui, lsp, doc, output);
@@ -2374,7 +2386,7 @@ const   spaced={a:1,   b:2}
             thread::sleep(Duration::from_millis(20));
         }
         let mut doc = docs.into_iter().next().unwrap();
-        let (_, edits) = lsp.formatted.take().expect("format edits");
+        let (_, _, edits) = lsp.formatted.take().expect("format edits");
         apply_edits(&mut doc, edits);
         assert!(
             doc.text.contains("const spaced = { a: 1, b: 2 }"),
