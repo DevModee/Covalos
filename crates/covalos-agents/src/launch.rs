@@ -656,7 +656,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plan.args, ["login"]);
-        assert_eq!(plan.env_names().count(), 0);
+        // The system CLI inherits an absolute config directory when present.
+        let expected = std::env::var_os("CODEX_HOME")
+            .filter(|dir| Path::new(dir).is_absolute())
+            .map(|_| "CODEX_HOME");
+        assert_eq!(
+            plan.env_names().collect::<Vec<_>>(),
+            expected.into_iter().collect::<Vec<_>>()
+        );
         assert!(!f.profiles.isolated_dir(&acc.id).exists());
     }
 
