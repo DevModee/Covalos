@@ -112,6 +112,10 @@ impl Editor {
     }
 
     fn handle_vde_command(&mut self, command: Command) -> Result<Value, RpcError> {
+        let failed = |message: String| RpcError::CommandFailed {
+            message,
+            data: None,
+        };
         match command {
             Command::WindowList {} => Ok(json!({
                 "active": "main",
@@ -234,60 +238,53 @@ impl Editor {
                     "branch": branch,
                 }))
             }
-            Command::ChatSend { chat_id, message } => {
-                self.chat.push("You", message.clone());
-                Ok(json!({
-                    "chat_id": chat_id,
-                    "queued": true,
-                    "length": message.len(),
-                }))
-            }
-            Command::ChatStatus { chat_id } => {
-                let running = self
+            Command::ChatSend { ref chat_id, .. }
+            | Command::ChatCancel { ref chat_id }
+            | Command::ChatTranscript { ref chat_id }
+            | Command::ChatStatus { ref chat_id } => {
+                let rt = self
                     .hub
                     .agents
                     .runtime
-                    .as_ref()
-                    .and_then(|rt| {
-                        rt.sessions
-                            .iter()
-                            .find(|s| s.meta.id.as_str() == chat_id)
-                            .map(|s| s.running())
-                    })
-                    .unwrap_or(false);
-                Ok(json!({
-                    "chat_id": chat_id,
-                    "running": running,
-                }))
-            }
-            Command::ChatTranscript { chat_id } => {
-                let messages: Vec<Value> = self
-                    .chat
-                    .messages
+                    .as_mut()
+                    .ok_or_else(|| failed("Agent runtime unavailable".into()))?;
+                let index = rt
+                    .sessions
                     .iter()
-                    .map(|m| json!({ "author": m.author, "text": m.text }))
-                    .collect();
-                Ok(json!({
-                    "chat_id": chat_id,
-                    "messages": messages,
-                }))
+                    .position(|s| s.meta.id.as_str() == chat_id)
+                    .ok_or_else(|| failed("Unknown conversation".into()))?;
+                let session = &rt.sessions[index];
+                match command {
+                    Command::ChatSend { ref message, .. } => {
+                        rt.send(index, message).map_err(failed)?;
+                        Ok(json!({"chat_id":chat_id, "queued":true}))
+                    }
+                    Command::ChatCancel { .. } => {
+                        if !session.running() {
+                            return Err(failed("No active turn".into()));
+                        }
+                        rt.cancel(index);
+                        Ok(json!({"chat_id":chat_id,"stopping":rt.sessions[index].stopping()}))
+                    }
+                    Command::ChatTranscript { .. } => {
+                        let messages: Vec<_> = session
+                            .meta
+                            .log
+                            .iter()
+                            .map(|line| json!({"author":line.kind,"text":line.text}))
+                            .collect();
+                        Ok(json!({"chat_id":chat_id,"messages":messages}))
+                    }
+                    _ => Ok(
+                        json!({"chat_id":chat_id, "running":session.running(),"stopping":session.stopping()}),
+                    ),
+                }
             }
-            Command::ChatCancel { chat_id } => Ok(json!({
-                "chat_id": chat_id,
-                "cancelled": true,
-            })),
-            Command::ChatAgent { chat_id, agent } => Ok(json!({
-                "chat_id": chat_id,
-                "agent": agent,
-            })),
-            Command::ChatModel { chat_id, model } => Ok(json!({
-                "chat_id": chat_id,
-                "model": model,
-            })),
-            Command::ChatEffort { chat_id, effort } => Ok(json!({
-                "chat_id": chat_id,
-                "effort": effort,
-            })),
+            Command::ChatAgent { .. } | Command::ChatModel { .. } | Command::ChatEffort { .. } => {
+                Err(failed(
+                    "Change provider, model or effort in the editor.".into(),
+                ))
+            }
             Command::GitStatus { .. } => {
                 let Some(root) = &self.root else {
                     return Err(RpcError::CommandFailed {
@@ -363,7 +360,7 @@ impl Editor {
                     .map(|(id, s)| {
                         json!({
                             "slot_id": id,
-                            "status": format!("{:?}", s.status()),
+                            "status": slot_label(s.status()),
                             "changed_files": s.changed_files(),
                             "elapsed_secs": s.elapsed().as_secs(),
                             "path": s.worktree().map(|w| w.path()),
@@ -420,19 +417,11 @@ impl Editor {
                 }
                 Ok(json!({ "removed": slot_id }))
             }
-            Command::TerminalStart { program, args, .. } => Ok(json!({
-                "accepted": true,
-                "program": program,
-                "args": args.unwrap_or_default(),
-            })),
-            Command::TerminalRead { terminal_id, .. } => Ok(json!({
-                "terminal_id": terminal_id,
-                "output": "",
-            })),
-            Command::TerminalInterrupt { terminal_id } => Ok(json!({
-                "terminal_id": terminal_id,
-                "interrupted": true,
-            })),
+            Command::TerminalStart { .. }
+            | Command::TerminalRead { .. }
+            | Command::TerminalInterrupt { .. } => Err(failed(
+                "Terminal control is unavailable via automation.".into(),
+            )),
             Command::BrowserTabs {} => Ok(json!({
                 "tabs": if self.preview.open {
                     vec![json!({
@@ -568,11 +557,7 @@ impl Editor {
                         LateralStatus::Idle => colors().muted,
                     };
                     ui.horizontal_wrapped(|ui| {
-                        badge(
-                            ui,
-                            &format!("{:?}", slot.status()).to_uppercase(),
-                            status_color,
-                        );
+                        badge(ui, &slot_label(slot.status()), status_color);
                         ui.label(RichText::new(branch).monospace().size(SMALL));
                         ui.label(small(format!(
                             "· {} files · {}s",
@@ -618,6 +603,7 @@ impl Editor {
                     }
                     "preview" => {
                         if let Some(pool) = &self.vde.pool {
+                            self.vde.last_preview = None;
                             match pool.merge_preview(id) {
                                 Ok(preview) => {
                                     let clean = !preview.has_conflicts;
@@ -656,19 +642,29 @@ impl Editor {
                 }
             }
 
-            if let Some((id, preview)) = &self.vde.last_preview
-                && preview.has_conflicts
-            {
-                ui.add_space(4.0);
-                ui.label(
-                    RichText::new(format!(
-                        "Slot #{id} conflicts:\n{}",
-                        preview.merge_output.trim()
-                    ))
-                    .monospace()
-                    .size(SMALL)
-                    .color(colors().error),
-                );
+            if let Some((id, preview)) = &self.vde.last_preview {
+                ui.separator();
+                ui.label(label(&format!(
+                    "Review #{id} · tests not run by this preview"
+                )));
+                egui::ScrollArea::both()
+                    .id_salt(("merge-preview", id))
+                    .max_height(260.0)
+                    .show(ui, |ui| {
+                        if preview.has_conflicts {
+                            ui.colored_label(colors().error, preview.merge_output.trim());
+                        }
+                        ui.monospace(preview.diff_stat.trim());
+                        let patch = &preview.diff_patch;
+                        let end = patch.floor_char_boundary(patch.len().min(64000));
+                        ui.monospace(&patch[..end]);
+                        if end < patch.len() {
+                            ui.label("Preview truncated. Open the worktree for the full diff.");
+                        }
+                        if patch.is_empty() {
+                            ui.label("No changes against the base.");
+                        }
+                    });
             }
 
             // ACP 48 KB conversation handoff button for switching agents mid-task.
@@ -683,6 +679,15 @@ impl Editor {
                 }
             }
         });
+    }
+}
+
+// A VDE slot reserves a working tree. It is not evidence of a running process.
+fn slot_label(status: LateralStatus) -> String {
+    if status == LateralStatus::Running {
+        "Prepared".to_owned()
+    } else {
+        format!("{status:?}")
     }
 }
 
@@ -799,6 +804,7 @@ mod tests {
             .map_err(std::io::Error::other)?;
         let pool = editor.vde.pool.as_mut().expect("lateral pool");
         let worktree = pool.slots()[id].worktree().expect("assigned worktree");
+        assert_eq!(slot_label(LateralStatus::Running), "Prepared");
         assert!(worktree.path().join(".git").is_file());
         assert!(!worktree.path().starts_with(root));
         assert!(worktree.branch().ends_with("brain-project"));

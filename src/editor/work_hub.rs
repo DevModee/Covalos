@@ -1645,15 +1645,22 @@ fn project_card(
                         {
                             action = Some(CardAction::OpenWorkspace);
                         }
-                        let tooltip = workspace.map_or_else(
-                            || "Open a Git workspace to assign a lateral slot.".into(),
-                            |path| format!("Create a worktree from HEAD in {}", path.display()),
+                        let matching = workspace.zip(project.workspace.as_deref()).is_some_and(
+                            |(active, target)| {
+                                crate::agents_runtime::plain(active)
+                                    == crate::agents_runtime::plain(target)
+                            },
                         );
-                        if ui
-                            .add_enabled(
-                                workspace.is_some(),
-                                egui::Button::new("Dispatch Lateral").small(),
+                        let tooltip = if matching {
+                            format!(
+                                "Prepare a worktree from HEAD in {}",
+                                workspace.unwrap().display()
                             )
+                        } else {
+                            "Open the project workspace first to prepare its worktree.".to_owned()
+                        };
+                        if ui
+                            .add_enabled(matching, egui::Button::new("Prepare worktree").small())
                             .on_hover_text(tooltip.as_str())
                             .on_disabled_hover_text(tooltip)
                             .clicked()
