@@ -1182,6 +1182,7 @@ fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
 
     const SHOTS: &[&str] = &[
         "editor-nocturne",
+        "clean-code-floating",
         "command-search",
         "home-nocturne",
         // Last: its agents stay alive and would show up in the other captures.
@@ -1213,6 +1214,10 @@ fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
                     self.editor.open_file(self.root.join("src/models.rs"));
                     self.editor.open_file(self.root.join("src/main.rs"));
                     self.editor.open_file(self.root.join("src/report.rs"));
+                }
+                "clean-code-floating" => {
+                    self.editor.detach(0);
+                    self.editor.detach(1);
                 }
                 "luma-notch" => {
                     // The chat panel would show the fixture account's placeholder model.
@@ -1269,6 +1274,8 @@ fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
                     ctx.data_mut(|d| d.insert_temp(egui::Id::new("luma-notch-tab"), 1u8));
                 }
                 "command-search" => {
+                    self.editor.dock_all(ctx.input(|i| i.time));
+                    self.editor.activate(2);
                     self.editor.open_palette(ctx);
                     self.editor
                         .palette
