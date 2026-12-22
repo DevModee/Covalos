@@ -1,7 +1,6 @@
 pub(super) use super::i18n::{tr, trf};
 use eframe::egui::{self, Color32, Context, FontId, Frame, Margin, RichText, Stroke, TextStyle};
 
-pub(crate) const BRAND: &str = crate::brand::NAME;
 pub(crate) const TITLE: &str = crate::brand::TITLE;
 
 pub(super) const UNIT: f32 = 4.0;
@@ -10,9 +9,9 @@ pub(super) const BODY: f32 = 13.5;
 pub(super) const LEAD: f32 = 15.5;
 pub(super) const HEADING: f32 = 20.0;
 pub(super) const DISPLAY: f32 = 40.0;
-pub(super) const CHROME_HEIGHT: f32 = 40.0;
+pub(super) const CHROME_HEIGHT: f32 = 46.0;
 pub(super) const RAIL_WIDTH: f32 = 44.0;
-pub(super) const TAB_HEIGHT: f32 = 34.0;
+pub(super) const TAB_HEIGHT: f32 = 40.0;
 pub(super) const BREADCRUMB_HEIGHT: f32 = 26.0;
 pub(super) const STATUS_HEIGHT: f32 = 24.0;
 pub(super) const PANEL_PADDING: i8 = 10;
@@ -102,195 +101,195 @@ pub(super) struct Palette {
 impl Theme {
     pub(super) fn colors(self) -> Palette {
         match self {
-            // Charcoal chrome with a slightly darker writing surface and a cool blue accent.
+            // Charcoal chrome with a slightly darker writing surface and a lime accent.
             Self::Obsidian => Palette {
-                canvas: Color32::from_rgb(27, 29, 32),
-                surface: Color32::from_rgb(31, 33, 37),
-                inset: Color32::from_rgb(23, 25, 28),
-                elevated: Color32::from_rgb(38, 41, 46),
-                hover: Color32::from_rgb(47, 51, 58),
-                border: Color32::from_rgb(44, 48, 55),
-                control_border: Color32::from_rgb(71, 77, 87),
-                text: Color32::from_rgb(242, 242, 245),
-                secondary: Color32::from_rgb(188, 188, 200),
-                muted: Color32::from_rgb(154, 154, 168),
-                disabled: Color32::from_rgb(108, 108, 120),
-                accent: Color32::from_rgb(112, 180, 255),
-                accent_hover: Color32::from_rgb(152, 204, 255),
-                accent_bg: Color32::from_rgb(24, 42, 70),
-                success: Color32::from_rgb(116, 224, 168),
-                error: Color32::from_rgb(255, 136, 150),
-                warning: Color32::from_rgb(246, 200, 122),
-                syntax_string: Color32::from_rgb(134, 226, 174),
-                syntax_number: Color32::from_rgb(248, 184, 122),
-                caret: Color32::from_rgb(102, 174, 255),
-                selection: Color32::from_rgba_unmultiplied(59, 130, 246, 76),
+                canvas: Color32::from_rgb(16, 19, 16),
+                surface: Color32::from_rgb(29, 34, 29),
+                inset: Color32::from_rgb(10, 13, 11),
+                elevated: Color32::from_rgb(35, 40, 35),
+                hover: Color32::from_rgb(48, 55, 48),
+                border: Color32::from_rgb(52, 59, 52),
+                control_border: Color32::from_rgb(81, 91, 80),
+                text: Color32::from_rgb(243, 246, 238),
+                secondary: Color32::from_rgb(186, 196, 183),
+                muted: Color32::from_rgb(152, 164, 149),
+                disabled: Color32::from_rgb(104, 116, 100),
+                accent: Color32::from_rgb(213, 247, 132),
+                accent_hover: Color32::from_rgb(228, 255, 165),
+                accent_bg: Color32::from_rgb(48, 61, 32),
+                success: Color32::from_rgb(132, 223, 187),
+                error: Color32::from_rgb(255, 147, 142),
+                warning: Color32::from_rgb(246, 204, 128),
+                syntax_string: Color32::from_rgb(165, 230, 184),
+                syntax_number: Color32::from_rgb(249, 185, 135),
+                caret: Color32::from_rgb(213, 247, 132),
+                selection: Color32::from_rgba_unmultiplied(213, 247, 132, 60),
             },
-            // True black canvas with pure neutral grays stepping up by value and a deep
-            // cobalt-blue accent matching the OLED dither backdrop.
+            // True black canvas with pure neutral grays stepping up by value and a pale
+            // ice-blue accent matching the OLED dither backdrop.
             Self::OledDark => Palette {
                 canvas: Color32::from_rgb(0, 0, 0),
-                inset: Color32::from_rgb(3, 3, 4),
-                surface: Color32::from_rgb(6, 6, 8),
-                elevated: Color32::from_rgb(13, 13, 15),
-                hover: Color32::from_rgb(22, 22, 26),
-                border: Color32::from_rgb(24, 24, 28),
-                control_border: Color32::from_rgb(44, 44, 50),
-                text: Color32::from_rgb(238, 238, 242),
-                secondary: Color32::from_rgb(176, 176, 184),
-                muted: Color32::from_rgb(132, 132, 142),
-                disabled: Color32::from_rgb(86, 86, 94),
-                accent: Color32::from_rgb(96, 152, 255),
-                accent_hover: Color32::from_rgb(136, 180, 255),
-                accent_bg: Color32::from_rgb(16, 26, 48),
+                inset: Color32::from_rgb(3, 4, 5),
+                surface: Color32::from_rgb(8, 9, 11),
+                elevated: Color32::from_rgb(16, 18, 20),
+                hover: Color32::from_rgb(25, 27, 32),
+                border: Color32::from_rgb(32, 35, 40),
+                control_border: Color32::from_rgb(55, 59, 64),
+                text: Color32::from_rgb(241, 244, 247),
+                secondary: Color32::from_rgb(186, 192, 195),
+                muted: Color32::from_rgb(151, 155, 160),
+                disabled: Color32::from_rgb(101, 107, 112),
+                accent: Color32::from_rgb(154, 203, 255),
+                accent_hover: Color32::from_rgb(198, 225, 255),
+                accent_bg: Color32::from_rgb(18, 42, 66),
                 success: Color32::from_rgb(126, 224, 176),
                 error: Color32::from_rgb(255, 140, 156),
                 warning: Color32::from_rgb(244, 202, 128),
-                syntax_string: Color32::from_rgb(140, 226, 192),
-                syntax_number: Color32::from_rgb(248, 180, 136),
-                caret: Color32::from_rgb(238, 238, 242),
-                selection: Color32::from_rgba_unmultiplied(59, 130, 246, 68),
+                syntax_string: Color32::from_rgb(149, 223, 204),
+                syntax_number: Color32::from_rgb(249, 188, 146),
+                caret: Color32::from_rgb(154, 203, 255),
+                selection: Color32::from_rgba_unmultiplied(154, 203, 255, 60),
             },
-            // Plum-charcoal surfaces, ivory text, low-contrast hairlines and a lilac accent.
+            // Plum-charcoal surfaces, ivory text, low-contrast hairlines and a peach accent.
             Self::Nocturne => Palette {
-                canvas: Color32::from_rgb(27, 23, 31),
-                surface: Color32::from_rgb(32, 27, 37),
-                inset: Color32::from_rgb(23, 20, 28),
-                elevated: Color32::from_rgb(40, 34, 47),
-                hover: Color32::from_rgb(50, 43, 60),
-                border: Color32::from_rgb(49, 42, 58),
-                control_border: Color32::from_rgb(75, 65, 90),
-                text: Color32::from_rgb(241, 236, 245),
-                secondary: Color32::from_rgb(186, 179, 200),
-                muted: Color32::from_rgb(156, 148, 172),
-                disabled: Color32::from_rgb(108, 101, 124),
-                accent: Color32::from_rgb(212, 178, 255),
-                accent_hover: Color32::from_rgb(232, 208, 255),
-                accent_bg: Color32::from_rgb(49, 39, 72),
-                success: Color32::from_rgb(134, 224, 192),
-                error: Color32::from_rgb(255, 146, 164),
-                warning: Color32::from_rgb(247, 204, 134),
-                syntax_string: Color32::from_rgb(142, 228, 196),
-                syntax_number: Color32::from_rgb(249, 178, 136),
-                caret: Color32::from_rgb(255, 142, 208),
-                selection: Color32::from_rgba_unmultiplied(166, 122, 255, 76),
+                canvas: Color32::from_rgb(25, 21, 29),
+                surface: Color32::from_rgb(39, 32, 45),
+                inset: Color32::from_rgb(17, 15, 21),
+                elevated: Color32::from_rgb(48, 39, 50),
+                hover: Color32::from_rgb(62, 50, 62),
+                border: Color32::from_rgb(64, 51, 66),
+                control_border: Color32::from_rgb(105, 84, 103),
+                text: Color32::from_rgb(249, 238, 241),
+                secondary: Color32::from_rgb(211, 191, 203),
+                muted: Color32::from_rgb(180, 158, 175),
+                disabled: Color32::from_rgb(128, 107, 126),
+                accent: Color32::from_rgb(255, 181, 141),
+                accent_hover: Color32::from_rgb(255, 206, 170),
+                accent_bg: Color32::from_rgb(73, 46, 41),
+                success: Color32::from_rgb(144, 223, 204),
+                error: Color32::from_rgb(255, 149, 172),
+                warning: Color32::from_rgb(250, 210, 122),
+                syntax_string: Color32::from_rgb(153, 224, 204),
+                syntax_number: Color32::from_rgb(255, 181, 141),
+                caret: Color32::from_rgb(255, 181, 141),
+                selection: Color32::from_rgba_unmultiplied(255, 181, 141, 60),
             },
             Self::Dark => Palette {
-                canvas: Color32::from_rgb(32, 35, 39),
-                surface: Color32::from_rgb(37, 40, 45),
-                inset: Color32::from_rgb(27, 30, 34),
-                elevated: Color32::from_rgb(45, 49, 54),
-                hover: Color32::from_rgb(54, 59, 65),
-                border: Color32::from_rgb(54, 59, 65),
-                control_border: Color32::from_rgb(76, 84, 90),
-                text: Color32::from_rgb(229, 233, 240),
-                secondary: Color32::from_rgb(162, 172, 186),
-                muted: Color32::from_rgb(135, 147, 164),
-                disabled: Color32::from_rgb(103, 113, 128),
-                accent: Color32::from_rgb(147, 213, 199),
-                accent_hover: Color32::from_rgb(176, 234, 221),
-                accent_bg: Color32::from_rgb(40, 67, 64),
+                canvas: Color32::from_rgb(28, 32, 33),
+                surface: Color32::from_rgb(35, 40, 41),
+                inset: Color32::from_rgb(25, 28, 29),
+                elevated: Color32::from_rgb(43, 49, 50),
+                hover: Color32::from_rgb(52, 60, 60),
+                border: Color32::from_rgb(61, 70, 70),
+                control_border: Color32::from_rgb(89, 101, 104),
+                text: Color32::from_rgb(240, 246, 245),
+                secondary: Color32::from_rgb(195, 206, 205),
+                muted: Color32::from_rgb(162, 176, 174),
+                disabled: Color32::from_rgb(114, 122, 124),
+                accent: Color32::from_rgb(143, 228, 206),
+                accent_hover: Color32::from_rgb(183, 246, 221),
+                accent_bg: Color32::from_rgb(32, 62, 57),
                 success: Color32::from_rgb(137, 202, 171),
                 error: Color32::from_rgb(239, 147, 154),
                 warning: Color32::from_rgb(224, 187, 128),
                 syntax_string: Color32::from_rgb(173, 204, 164),
                 syntax_number: Color32::from_rgb(224, 183, 144),
-                caret: Color32::from_rgb(159, 225, 212),
-                selection: Color32::from_rgba_unmultiplied(121, 198, 183, 63),
+                caret: Color32::from_rgb(143, 228, 206),
+                selection: Color32::from_rgba_unmultiplied(143, 228, 206, 60),
             },
             Self::Midnight => Palette {
-                canvas: Color32::from_rgb(20, 28, 40),
-                surface: Color32::from_rgb(24, 34, 48),
-                inset: Color32::from_rgb(16, 24, 36),
-                elevated: Color32::from_rgb(32, 45, 63),
-                hover: Color32::from_rgb(41, 55, 75),
-                border: Color32::from_rgb(40, 52, 69),
-                control_border: Color32::from_rgb(63, 80, 104),
-                text: Color32::from_rgb(229, 233, 240),
-                secondary: Color32::from_rgb(162, 172, 186),
-                muted: Color32::from_rgb(135, 147, 164),
-                disabled: Color32::from_rgb(103, 113, 128),
-                accent: Color32::from_rgb(145, 187, 255),
-                accent_hover: Color32::from_rgb(181, 208, 255),
-                accent_bg: Color32::from_rgb(28, 46, 72),
+                canvas: Color32::from_rgb(15, 25, 41),
+                surface: Color32::from_rgb(20, 33, 54),
+                inset: Color32::from_rgb(12, 20, 34),
+                elevated: Color32::from_rgb(28, 43, 66),
+                hover: Color32::from_rgb(36, 54, 80),
+                border: Color32::from_rgb(42, 63, 89),
+                control_border: Color32::from_rgb(69, 92, 125),
+                text: Color32::from_rgb(236, 250, 255),
+                secondary: Color32::from_rgb(185, 206, 230),
+                muted: Color32::from_rgb(148, 171, 200),
+                disabled: Color32::from_rgb(97, 120, 147),
+                accent: Color32::from_rgb(244, 213, 145),
+                accent_hover: Color32::from_rgb(255, 227, 179),
+                accent_bg: Color32::from_rgb(66, 53, 34),
                 success: Color32::from_rgb(137, 202, 171),
                 error: Color32::from_rgb(239, 147, 154),
                 warning: Color32::from_rgb(224, 187, 128),
                 syntax_string: Color32::from_rgb(173, 204, 164),
                 syntax_number: Color32::from_rgb(224, 183, 144),
-                caret: Color32::from_rgb(181, 208, 255),
-                selection: Color32::from_rgba_unmultiplied(120, 170, 255, 60),
+                caret: Color32::from_rgb(244, 213, 145),
+                selection: Color32::from_rgba_unmultiplied(244, 213, 145, 60),
             },
             Self::Violet => Palette {
-                canvas: Color32::from_rgb(34, 26, 43),
-                surface: Color32::from_rgb(40, 31, 50),
-                inset: Color32::from_rgb(29, 22, 37),
-                elevated: Color32::from_rgb(50, 39, 62),
-                hover: Color32::from_rgb(59, 46, 71),
-                border: Color32::from_rgb(55, 44, 65),
-                control_border: Color32::from_rgb(83, 67, 98),
-                text: Color32::from_rgb(229, 233, 240),
-                secondary: Color32::from_rgb(162, 172, 186),
-                muted: Color32::from_rgb(135, 147, 164),
-                disabled: Color32::from_rgb(103, 113, 128),
-                accent: Color32::from_rgb(195, 167, 253),
-                accent_hover: Color32::from_rgb(199, 183, 255),
-                accent_bg: Color32::from_rgb(49, 36, 67),
+                canvas: Color32::from_rgb(32, 27, 48),
+                surface: Color32::from_rgb(40, 33, 56),
+                inset: Color32::from_rgb(26, 22, 39),
+                elevated: Color32::from_rgb(51, 42, 72),
+                hover: Color32::from_rgb(66, 54, 91),
+                border: Color32::from_rgb(68, 55, 97),
+                control_border: Color32::from_rgb(99, 86, 127),
+                text: Color32::from_rgb(245, 239, 255),
+                secondary: Color32::from_rgb(206, 195, 226),
+                muted: Color32::from_rgb(181, 166, 206),
+                disabled: Color32::from_rgb(127, 113, 154),
+                accent: Color32::from_rgb(205, 178, 255),
+                accent_hover: Color32::from_rgb(228, 215, 255),
+                accent_bg: Color32::from_rgb(70, 49, 102),
                 success: Color32::from_rgb(137, 202, 171),
                 error: Color32::from_rgb(239, 147, 154),
                 warning: Color32::from_rgb(224, 187, 128),
                 syntax_string: Color32::from_rgb(173, 204, 164),
                 syntax_number: Color32::from_rgb(224, 183, 144),
-                caret: Color32::from_rgb(232, 170, 255),
-                selection: Color32::from_rgba_unmultiplied(195, 167, 253, 64),
+                caret: Color32::from_rgb(205, 178, 255),
+                selection: Color32::from_rgba_unmultiplied(205, 178, 255, 60),
             },
             Self::Light => Palette {
-                canvas: Color32::from_rgb(241, 243, 246),
-                surface: Color32::from_rgb(245, 246, 248),
-                inset: Color32::from_rgb(251, 251, 252),
+                canvas: Color32::from_rgb(239, 243, 244),
+                surface: Color32::from_rgb(246, 248, 250),
+                inset: Color32::from_rgb(252, 254, 255),
                 elevated: Color32::from_rgb(255, 255, 255),
-                hover: Color32::from_rgb(230, 233, 239),
-                border: Color32::from_rgb(218, 222, 229),
-                control_border: Color32::from_rgb(142, 151, 166),
-                text: Color32::from_rgb(28, 34, 44),
-                secondary: Color32::from_rgb(65, 77, 93),
-                muted: Color32::from_rgb(79, 91, 107),
-                disabled: Color32::from_rgb(110, 120, 133),
-                accent: Color32::from_rgb(98, 66, 166),
-                accent_hover: Color32::from_rgb(79, 48, 144),
-                accent_bg: Color32::from_rgb(224, 215, 243),
+                hover: Color32::from_rgb(228, 235, 237),
+                border: Color32::from_rgb(209, 220, 224),
+                control_border: Color32::from_rgb(131, 149, 155),
+                text: Color32::from_rgb(20, 37, 47),
+                secondary: Color32::from_rgb(53, 76, 86),
+                muted: Color32::from_rgb(75, 99, 110),
+                disabled: Color32::from_rgb(119, 133, 142),
+                accent: Color32::from_rgb(7, 94, 121),
+                accent_hover: Color32::from_rgb(1, 76, 98),
+                accent_bg: Color32::from_rgb(209, 236, 244),
                 success: Color32::from_rgb(34, 111, 76),
                 error: Color32::from_rgb(175, 43, 59),
                 warning: Color32::from_rgb(135, 88, 13),
                 syntax_string: Color32::from_rgb(44, 103, 60),
                 syntax_number: Color32::from_rgb(145, 76, 25),
-                caret: Color32::from_rgb(160, 40, 130),
-                selection: Color32::from_rgba_unmultiplied(98, 66, 166, 52),
+                caret: Color32::from_rgb(7, 94, 121),
+                selection: Color32::from_rgba_unmultiplied(7, 94, 121, 60),
             },
             // Matte warm paper for glare: no burnt-out white anywhere in the chrome, near-black
             // ink, firm borders and a selection that stays visible under direct light.
             Self::Daylight => Palette {
-                canvas: Color32::from_rgb(235, 231, 220),
-                surface: Color32::from_rgb(239, 235, 226),
-                inset: Color32::from_rgb(246, 242, 232),
-                elevated: Color32::from_rgb(251, 248, 241),
-                hover: Color32::from_rgb(226, 219, 206),
-                border: Color32::from_rgb(213, 206, 191),
-                control_border: Color32::from_rgb(123, 115, 99),
-                text: Color32::from_rgb(20, 18, 14),
-                secondary: Color32::from_rgb(52, 48, 40),
-                muted: Color32::from_rgb(76, 71, 61),
-                disabled: Color32::from_rgb(112, 106, 94),
-                accent: Color32::from_rgb(84, 40, 168),
-                accent_hover: Color32::from_rgb(66, 28, 138),
-                accent_bg: Color32::from_rgb(222, 212, 240),
+                canvas: Color32::from_rgb(239, 233, 218),
+                surface: Color32::from_rgb(245, 239, 227),
+                inset: Color32::from_rgb(251, 246, 234),
+                elevated: Color32::from_rgb(255, 251, 240),
+                hover: Color32::from_rgb(231, 223, 205),
+                border: Color32::from_rgb(210, 199, 175),
+                control_border: Color32::from_rgb(132, 119, 97),
+                text: Color32::from_rgb(38, 30, 23),
+                secondary: Color32::from_rgb(72, 62, 49),
+                muted: Color32::from_rgb(101, 84, 63),
+                disabled: Color32::from_rgb(136, 121, 99),
+                accent: Color32::from_rgb(153, 63, 33),
+                accent_hover: Color32::from_rgb(128, 49, 18),
+                accent_bg: Color32::from_rgb(245, 217, 200),
                 success: Color32::from_rgb(22, 98, 60),
                 error: Color32::from_rgb(158, 30, 44),
                 warning: Color32::from_rgb(112, 70, 0),
                 syntax_string: Color32::from_rgb(24, 98, 36),
                 syntax_number: Color32::from_rgb(146, 60, 0),
-                caret: Color32::from_rgb(178, 18, 110),
-                selection: Color32::from_rgba_unmultiplied(84, 40, 168, 82),
+                caret: Color32::from_rgb(153, 63, 33),
+                selection: Color32::from_rgba_unmultiplied(153, 63, 33, 60),
             },
             Self::HighContrast => Palette {
                 canvas: Color32::from_rgb(0, 0, 0),
@@ -320,6 +319,7 @@ impl Theme {
 }
 thread_local! {
     // egui renders on its UI thread. Each test and viewport installs its palette before drawing.
+    static OPAQUE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static ACTIVE_THEME: std::cell::Cell<Theme> = const { std::cell::Cell::new(Theme::Obsidian) };
     static SURFACE_BRIGHTNESS: std::cell::Cell<f32> = const { std::cell::Cell::new(0.35) };
 }
@@ -461,6 +461,7 @@ pub(super) fn install(ctx: &Context, font_size: f32, high_contrast: bool, theme:
         egui::Visuals::light()
     };
     let prominent_borders = high_contrast || theme == Theme::HighContrast;
+    OPAQUE.set(prominent_borders);
     let border = if high_contrast {
         colors().secondary
     } else {
@@ -469,7 +470,8 @@ pub(super) fn install(ctx: &Context, font_size: f32, high_contrast: bool, theme:
     visuals.override_text_color = Some(colors().text);
     visuals.weak_text_color = Some(colors().muted);
     visuals.panel_fill = colors().canvas;
-    visuals.window_fill = colors().surface;
+    visuals.window_fill = glass_fill(244);
+    visuals.window_highlight_topmost = true;
     visuals.window_stroke = Stroke::new(
         1.0_f32,
         if high_contrast {
@@ -479,7 +481,7 @@ pub(super) fn install(ctx: &Context, font_size: f32, high_contrast: bool, theme:
         },
     );
     visuals.window_corner_radius = MODAL_RADIUS.into();
-    visuals.window_highlight_topmost = false;
+
     visuals.window_shadow = floating_shadow(theme, 28);
     visuals.popup_shadow = floating_shadow(theme, 18);
     visuals.menu_corner_radius = 10.into();
@@ -535,7 +537,7 @@ pub(super) fn floating_shadow(theme: Theme, blur: u8) -> egui::Shadow {
         offset: [0, i8::try_from(blur / 3).unwrap_or(8)],
         blur,
         spread: 0,
-        color: Color32::from_black_alpha(if theme.is_dark() { 150 } else { 46 }),
+        color: Color32::from_black_alpha(if theme.is_dark() { 202 } else { 78 }),
     }
 }
 
@@ -563,7 +565,7 @@ pub(super) fn pointer(response: egui::Response) -> egui::Response {
 }
 
 /// Dimensions of the rounded panels used by OLED Dark.
-pub(super) const ISLAND_RADIUS: u8 = 10;
+pub(super) const ISLAND_RADIUS: u8 = 13;
 pub(super) const ISLAND_GAP: i8 = 4;
 
 /// Window chrome (title bar, activity rail, status bar): flat, on the continuous outer shell.
@@ -590,22 +592,67 @@ pub(super) fn show_resizable_side_panel<R>(
     result
 }
 
-/// Sidebar frame drawn as one shape with the top bar and the window outline.
-pub(super) fn sidebar_frame(margin: Margin) -> Frame {
-    Frame::new().fill(colors().canvas).inner_margin(margin)
+/// Use translucent overlays only for chrome. The text buffer keeps a solid background.
+pub(super) fn glass_fill(alpha: u8) -> Color32 {
+    let c = colors();
+    if OPAQUE.get() || active() == Theme::HighContrast {
+        return c.surface;
+    }
+    let tint = super::motion::blend(c.elevated, c.accent, 0.035);
+    Color32::from_rgba_unmultiplied(tint.r(), tint.g(), tint.b(), alpha)
 }
 
-/// Preview panel, with a frame in OLED Dark.
-pub(super) fn island(margin: Margin) -> Frame {
-    if !active().uses_oled_layout() {
-        return panel_frame(margin);
+pub(super) fn glass_edge(focused: bool) -> Color32 {
+    let c = colors();
+    if OPAQUE.get() || active() == Theme::HighContrast {
+        return if focused { c.accent } else { c.secondary };
     }
+    super::motion::blend(
+        c.control_border,
+        c.accent,
+        if focused { 0.64 } else { 0.09 },
+    )
+}
+
+pub(super) fn floating_frame(ctx: &Context, id: egui::Id, margin: Margin) -> Frame {
+    let focused = ctx.top_layer_id().is_some_and(|layer| layer.id == id);
+    Frame::new()
+        .inner_margin(margin)
+        .corner_radius(14)
+        .fill(if focused {
+            glass_fill(244)
+        } else {
+            colors().surface
+        })
+        .stroke(Stroke::new(
+            if focused { 1.6_f32 } else { 1.0_f32 },
+            glass_edge(focused),
+        ))
+        .shadow(floating_shadow(active(), if focused { 46 } else { 22 }))
+}
+
+pub(super) fn dimmer() -> Color32 {
+    Color32::from_black_alpha(if active().is_dark() { 156 } else { 86 })
+}
+
+/// Docked tools sit above the shell and below floating windows.
+pub(super) fn sidebar_frame(margin: Margin) -> Frame {
+    island(margin).outer_margin(Margin {
+        left: 2,
+        right: 5,
+        top: 0,
+        bottom: 4,
+    })
+}
+
+pub(super) fn island(margin: Margin) -> Frame {
     Frame::new()
         .fill(colors().surface)
         .inner_margin(margin)
         .outer_margin(Margin::same(ISLAND_GAP))
         .corner_radius(ISLAND_RADIUS)
         .stroke(Stroke::new(1.0_f32, colors().border))
+        .shadow(floating_shadow(active(), 10))
 }
 
 /// Writing surface between the workbench side panels.
@@ -628,20 +675,18 @@ pub(super) fn editor_frame() -> Frame {
 
 /// Right-side conversation surface.
 pub(super) fn side_island(margin: Margin) -> Frame {
-    if !active().uses_oled_layout() {
-        return panel_frame(margin);
-    }
-    Frame::new()
-        .fill(colors().surface)
-        .inner_margin(margin)
+    island(margin)
         .outer_margin(Margin {
-            left: 4,
-            right: 6,
+            left: 2,
+            right: 7,
             top: 0,
             bottom: 4,
         })
-        .corner_radius(ISLAND_RADIUS)
-        .stroke(Stroke::new(1.0_f32, colors().border))
+        .fill(super::motion::blend(
+            colors().surface,
+            colors().elevated,
+            0.32,
+        ))
 }
 
 pub(super) fn placeholder(text: impl Into<egui::WidgetText>) -> RichText {
@@ -1145,23 +1190,22 @@ pub(super) fn draw_icon_sized(
         );
         return;
     }
-    // Centralized provisional COVALOS mark (refined Bond Prism C). High Contrast uses the
-    // monochrome mask tinted with the active accent; other themes render the full-color mark.
     let rect = egui::Rect::from_center_size(center, egui::Vec2::splat(size * 1.15));
-    if active() == Theme::HighContrast {
-        super::assets::tinted(painter, rect, "covalos_mark_mono", color);
+    let tint = if active() == Theme::HighContrast {
+        color
     } else {
-        super::assets::tinted(painter, rect, "covalos_mark", Color32::WHITE);
-    }
+        colors().accent
+    };
+    super::assets::tinted(painter, rect, "covalos_mark_mono", tint);
 }
 
 pub(super) fn modal_frame() -> Frame {
     Frame::new()
-        .fill(colors().surface)
+        .fill(glass_fill(239))
         .inner_margin(Margin::same(20))
         .corner_radius(MODAL_RADIUS)
-        .stroke(Stroke::new(1.0_f32, colors().control_border))
-        .shadow(floating_shadow(active(), 32))
+        .stroke(Stroke::new(1.0_f32, glass_edge(true)))
+        .shadow(floating_shadow(active(), 44))
 }
 
 /// Thin accent-tinted highlight along the top edge of a card or editor surface.
@@ -1230,11 +1274,8 @@ mod tests {
     }
 
     #[test]
-    fn side_panels_share_the_chrome_color_without_a_frame() {
+    fn docked_panels_stand_apart_from_chrome_and_code() {
         for theme in Theme::ALL {
-            if theme.uses_oled_layout() {
-                continue;
-            }
             ACTIVE_THEME.with(|active| active.set(theme));
             let chrome = panel_frame(Margin::ZERO);
             for panel in [
@@ -1242,8 +1283,10 @@ mod tests {
                 side_island(Margin::ZERO),
                 island(Margin::ZERO),
             ] {
-                assert_eq!(panel.fill, chrome.fill, "{}", theme.name());
-                assert!(panel.stroke.is_empty(), "{}", theme.name());
+                assert_ne!(panel.fill, chrome.fill, "{}", theme.name());
+                assert_ne!(panel.fill, editor_frame().fill);
+                assert!(!panel.stroke.is_empty(), "{}", theme.name());
+                assert!(panel.shadow.blur > 0);
             }
             assert!(!editor_frame().stroke.is_empty(), "{}", theme.name());
         }

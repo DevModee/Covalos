@@ -198,14 +198,19 @@ impl Editor {
                         w.inactive.bg_stroke = egui::Stroke::NONE;
                         w.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
                         w.hovered.bg_stroke = egui::Stroke::NONE;
-                        let (_, mark) = ui.allocate_space(egui::vec2(22.0, 28.0));
-                        draw_icon(ui.painter(), mark.center(), Icon::Brand, colors().accent);
-                        ui.label(RichText::new(BRAND).size(LEAD).strong());
-                        ui.add_space(2.0);
-                        if !self.update_title_button(ui) {
-                            version_badge(ui);
+                        let (mark, logo) =
+                            ui.allocate_exact_size(egui::vec2(28.0, 28.0), egui::Sense::click());
+                        draw_icon_sized(
+                            ui.painter(),
+                            mark.center(),
+                            Icon::Brand,
+                            colors().accent,
+                            22.0,
+                        );
+                        if logo.on_hover_text(tr("About Covalos")).clicked() {
+                            self.about_open = true;
                         }
-                        ui.add_space(10.0);
+                        ui.separator();
                         ui.menu_button(tr("File"), |ui| {
                             if ui.button(tr("Open folder…")).clicked() {
                                 ui.close();
@@ -263,6 +268,7 @@ impl Editor {
                             }
                         });
                         self.workspace_picker(ui);
+                        self.update_title_button(ui);
                     },
                 );
                 // The command field is centred on the window, independent of how wide the
@@ -281,9 +287,9 @@ impl Editor {
                         let response = ui.add_sized(
                             command.size(),
                             egui::Button::new("")
-                                .fill(colors().inset)
-                                .stroke(egui::Stroke::new(1.0_f32, colors().border))
-                                .corner_radius(15),
+                                .fill(glass_fill(219))
+                                .stroke(egui::Stroke::new(1.0_f32, glass_edge(false)))
+                                .corner_radius(12),
                         );
                         let hover = super::motion::state(
                             ui,
@@ -737,7 +743,9 @@ impl Editor {
                         let heading = ui
                             .add(
                                 egui::Label::new(
-                                    RichText::new(title).strong().color(colors().secondary),
+                                    RichText::new(title)
+                                        .font(heading_font(17.0))
+                                        .color(colors().text),
                                 )
                                 .truncate()
                                 .sense(egui::Sense::click()),
@@ -1265,6 +1273,8 @@ impl Editor {
         let mut toggle_focus = false;
         let rounded = self.preferences.theme.uses_oled_layout();
         let bar = egui::Frame::new()
+            .fill(colors().surface)
+            .corner_radius(8)
             .inner_margin(Margin {
                 left: 8,
                 right: 8,
@@ -1291,7 +1301,7 @@ impl Editor {
                                     ui.spacing_mut().item_spacing.x = 3.0;
                                     ui.horizontal(|ui| {
                                         let mut indicator = None;
-                                        let tab_height = TAB_HEIGHT - 8.0;
+                                        let tab_height = TAB_HEIGHT - 9.0;
                                         // Paint the selection behind the labels.
                                         let pill_slot = ui.painter().add(egui::Shape::Noop);
                                         for (index, document) in self.documents.iter().enumerate() {
@@ -1311,7 +1321,7 @@ impl Editor {
                                                     .x
                                             });
                                             let width = (label_width
-                                                + if rounded { 62.0 } else { 54.0 })
+                                                + if rounded { 66.0 } else { 64.0 })
                                             .clamp(if rounded { 96.0 } else { 80.0 }, 232.0);
                                             let response = ui.add_sized(
                                                 [width, tab_height],
@@ -1360,7 +1370,7 @@ impl Editor {
                                                 &name,
                                                 egui::FontId::proportional(BODY),
                                                 if selected {
-                                                    colors().text
+                                                    colors().accent_hover
                                                 } else {
                                                     colors().secondary
                                                 },
@@ -1438,31 +1448,19 @@ impl Editor {
                                                 rect,
                                                 super::motion::Spring::SMOOTH,
                                             );
-                                            let shape = if rounded {
-                                                egui::Shape::Vec(vec![
-                                                    egui::Shape::rect_filled(
-                                                        selected,
-                                                        12,
-                                                        colors().elevated,
-                                                    ),
-                                                    egui::Shape::rect_stroke(
-                                                        selected,
-                                                        12,
-                                                        egui::Stroke::new(1.0_f32, colors().border),
-                                                        egui::StrokeKind::Inside,
-                                                    ),
-                                                ])
-                                            } else {
-                                                let underline =
-                                                    selected.shrink2(egui::vec2(8.0, 0.0));
-                                                egui::Shape::line_segment(
-                                                    [
-                                                        underline.left_bottom(),
-                                                        underline.right_bottom(),
-                                                    ],
-                                                    egui::Stroke::new(2.0_f32, colors().accent),
-                                                )
-                                            };
+                                            let shape = egui::Shape::Vec(vec![
+                                                egui::Shape::rect_filled(
+                                                    selected,
+                                                    8,
+                                                    colors().accent_bg,
+                                                ),
+                                                egui::Shape::rect_stroke(
+                                                    selected,
+                                                    8,
+                                                    egui::Stroke::new(1.0_f32, glass_edge(true)),
+                                                    egui::StrokeKind::Inside,
+                                                ),
+                                            ]);
                                             ui.painter().set(pill_slot, shape);
                                         }
                                     });
@@ -2787,19 +2785,6 @@ fn tree(
     }
     directories.insert(path.to_owned(), super::DirectoryLoad::Ready(entries));
     selected
-}
-
-/// Compact version next to the logo, with the release name in its tooltip.
-fn version_badge(ui: &mut Ui) -> egui::Response {
-    let text = crate::brand::VERSION;
-    let font = egui::FontId::proportional(SMALL - 1.5);
-    let galley = ui.fonts_mut(|f| f.layout_no_wrap(text.to_owned(), font, colors().muted));
-    let size = galley.size() + egui::vec2(6.0, 4.0);
-    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
-    let painter = ui.painter();
-    painter.galley(rect.center() - galley.size() * 0.5, galley, colors().muted);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
-    response.on_hover_text(crate::brand::RELEASE)
 }
 
 #[cfg(test)]

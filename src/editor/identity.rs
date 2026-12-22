@@ -390,23 +390,14 @@ impl Identity {
                     },
                     time: t * 4.0,
                     ink: gamma(if oled && !prefs.custom_tint {
-                        Color32::from_rgb(56, 108, 224)
+                        Color32::from_rgb(83, 137, 199)
                     } else if background == Background::Bloom {
                         tint
                     } else {
                         palette.text
                     }),
-                    // The brush and ripples use a saturated violet like the reference; OLED uses
-                    // deep cobalt blue and a custom tint replaces both.
-                    accent: gamma(if prefs.custom_tint {
-                        tint
-                    } else if oled {
-                        Color32::from_rgb(38, 84, 198)
-                    } else if theme::active().is_dark() {
-                        Color32::from_rgb(128, 92, 246)
-                    } else {
-                        Color32::from_rgb(104, 60, 214)
-                    }),
+                    // Follow the theme unless the user picked a custom tint.
+                    accent: gamma(tint),
                     strength: (prefs.intensity / 0.16).clamp(0.25, 2.4),
                     density: prefs.density,
                     pixel: 4.0,
