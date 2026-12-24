@@ -11,8 +11,7 @@ use std::{
 pub const PICKER: &str = include_str!("picker.js");
 
 /// The usual ports of development servers. Nothing else is tried.
-const PORTS: [u16; 14] =
-    [3000, 3001, 4200, 4321, 5000, 5173, 5174, 5175, 6006, 8000, 8080, 8081, 8787, 8888];
+const PORTS: [u16; 14] = [3000, 3001, 4200, 4321, 5000, 5173, 5174, 5175, 6006, 8000, 8080, 8081, 8787, 8888];
 
 #[derive(Serialize)]
 pub struct Targets {
@@ -32,7 +31,10 @@ fn listening() -> Vec<u16> {
         thread::spawn(move || {
             let at = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
             let v6 = SocketAddr::from((std::net::Ipv6Addr::LOCALHOST, port));
-            [at, v6].iter().any(|a| TcpStream::connect_timeout(a, Duration::from_millis(250)).is_ok()).then_some(port)
+            [at, v6]
+                .iter()
+                .any(|a| TcpStream::connect_timeout(a, Duration::from_millis(250)).is_ok())
+                .then_some(port)
         })
     });
     tries.into_iter().filter_map(|t| t.join().ok().flatten()).collect()

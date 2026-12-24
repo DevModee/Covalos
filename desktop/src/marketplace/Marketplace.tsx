@@ -1,5 +1,5 @@
 import { BookOpen, Check, Music2, Palette, Search, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { tr, trx } from "../i18n";
 import { manageExtension, useStore } from "../store";
 import {
@@ -80,7 +80,14 @@ export function Marketplace() {
 	const library = useStore((s) => s.extensions);
 	const version = useStore((s) => s.version);
 	const [filter, select] = useState<Filter>("all");
-	const [query, search] = useState("");
+	const linked = useStore((s) => s.extensionSearch);
+	const [query, search] = useState(linked);
+	// A second link while this page is open replaces the search.
+	useEffect(() => {
+		if (!linked) return;
+		search(linked);
+		select("all");
+	}, [linked]);
 	const [preview, review] = useState<Awaited<ReturnType<typeof inspect>>>();
 	const [error, fail] = useState("");
 	const input = useRef<HTMLInputElement>(null);

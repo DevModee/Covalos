@@ -25,11 +25,14 @@ covalos-acp = { path = "../../crates/covalos-acp" }
 covalos-agents = { path = "../../crates/covalos-agents" }
 covalos-engine = { path = "../../crates/covalos-engine" }
 tauri = { version = "2.13.1", features = ["custom-protocol"] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 rfd = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11.3"
+sys-locale = "0.3"
 getrandom = "0.4"
 base64 = "0.23"
 ignore = "0.4"

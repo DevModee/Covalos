@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { locale, tr, trx } from "./i18n";
+import { fromHost } from "./i18n.host";
 import { type HistoryFile, ipc, type Preview, type Turn } from "./ipc";
 import {
 	get,
@@ -141,7 +142,7 @@ export function Permissions() {
 					{within(root, file.path)}
 				</bdi>
 			)}
-			{expanded && <pre dir="ltr">{file?.text ?? r.detail}</pre>}
+			{expanded && <pre dir="ltr">{file?.text ?? fromHost(r.detail)}</pre>}
 			{expanded && file && (
 				<details>
 					<summary>

@@ -24,7 +24,7 @@ When you want help, select a line and press `Ctrl+L` to quote it. Switch between
 
 ## Follow one change
 
-In the sample project below, a refund ignores the quantity on each order line. The screenshots use a simulated agent and sample data. Desktop follows your system language: English or Spanish.
+In the sample project below, a refund ignores the quantity on each order line. The screenshots use a simulated agent and sample data. Desktop follows your system language: English or Spanish. `covalos://` links from the [Marketplace](https://www.covalos.com/marketplace) open the matching item, and nothing installs until you click.
 
 1. **Ask about the calculation.** Keep the file next to the conversation. The sidebar separates running tasks from requests that need an answer.
 

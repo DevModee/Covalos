@@ -171,6 +171,8 @@ export type State = {
 	prefs: Prefs;
 	/** The page of settings on screen. */
 	settings: Category | "last" | null;
+	/** What the Marketplace starts searching for, after a link. */
+	extensionSearch: string;
 };
 
 let state: State = {
@@ -224,6 +226,7 @@ let state: State = {
 	modelsError: null,
 	prefs: loadPrefs(),
 	settings: null,
+	extensionSearch: "",
 	zen: false,
 };
 applyPrefs(state.prefs);
@@ -479,7 +482,11 @@ export async function selectWorkspace(id: string) {
 	}
 }
 
-export const openSettings = (settings: State["settings"]) => set({ settings });
+export const openSettings = (settings: State["settings"]) =>
+	set({ settings, extensionSearch: "" });
+function showExtension(id: string) {
+	set({ settings: "marketplace", extensionSearch: id });
+}
 export function manageExtension(item: Extension, change: ExtensionChange) {
 	const extensions = changeExtension(
 		state.extensions,
@@ -1032,6 +1039,8 @@ const settle = () => {
 };
 
 function receive(e: Event) {
+	// A link from the website does not belong to any project.
+	if (e.type === "install") return showExtension(e.extension);
 	if (e.epoch !== state.view?.epoch) return;
 	if (e.type === "files") return void changedOnDisk(e.paths);
 	const current = e.thread === state.thread;

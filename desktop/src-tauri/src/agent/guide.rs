@@ -88,7 +88,9 @@ impl Guide {
             || text.chars().any(|c| c.is_control() && !matches!(c, '\n' | '\t'))
             || permissions::sensitive(text)
         {
-            return Err("Revisá el comando y el contenido de la guía. No se envían guías con datos sensibles.".into());
+            return Err(
+                "Revisá el comando y el contenido de la guía. No se envían guías con datos sensibles.".into(),
+            );
         }
         Ok(())
     }

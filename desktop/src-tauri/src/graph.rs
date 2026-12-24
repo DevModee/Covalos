@@ -15,8 +15,10 @@ const MAX_TIME: Duration = Duration::from_secs(5);
 const MAX_NAMES: usize = 24;
 const SCRIPT: &[&str] = &["ts", "tsx", "js", "jsx", "mjs", "cjs", "vue", "svelte", "astro"];
 const STYLE: &[&str] = &["css", "scss", "less"];
-const REST: &[&str] =
-    &["html", "md", "py", "rs", "c", "h", "cpp", "hpp", "cc", "java", "kt", "go", "cs", "rb", "php", "lua", "gd", "json"];
+const REST: &[&str] = &[
+    "html", "md", "py", "rs", "c", "h", "cpp", "hpp", "cc", "java", "kt", "go", "cs", "rb", "php", "lua",
+    "gd", "json",
+];
 
 #[derive(Debug, Default, Serialize)]
 pub struct Graph {
@@ -46,7 +48,9 @@ impl Patterns {
     fn new() -> Self {
         let make = |p: &str| Regex::new(p).expect("fixed pattern");
         Self {
-            script: make(r#"(?:\bfrom|\bimport|\brequire\s*\(|\bimport\s*\(|@import|@use|\bURL\(|\burl\()\s*["']([^"'\n]+)["']"#),
+            script: make(
+                r#"(?:\bfrom|\bimport|\brequire\s*\(|\bimport\s*\(|@import|@use|\bURL\(|\burl\()\s*["']([^"'\n]+)["']"#,
+            ),
             page: make(r#"(?:\b(?:src|href)\s*=\s*["']([^"'#?\n]+)|\]\(([^)#\s]+))"#),
             python: make(r"(?m)^\s*(?:from\s+([.\w]+)\s+import\s+(\w+)|import\s+([\w.]+))"),
             module: make(r"(?m)^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;"),
@@ -86,8 +90,24 @@ fn join(dir: &str, spec: &str) -> Option<String> {
 /// The first comment, when it says something about the file and not about its tools or its license.
 fn about(p: &Patterns, path: &str, text: &str) -> Option<String> {
     const NOISE: &[&str] = &[
-        "license", "licencia", "copyright", "eslint", "prettier", "biome", "@ts-", "generated", "generado", "coding:",
-        "<reference", "http", "todo", "region", "include", "pragma", "define", "ifndef",
+        "license",
+        "licencia",
+        "copyright",
+        "eslint",
+        "prettier",
+        "biome",
+        "@ts-",
+        "generated",
+        "generado",
+        "coding:",
+        "<reference",
+        "http",
+        "todo",
+        "region",
+        "include",
+        "pragma",
+        "define",
+        "ifndef",
     ];
     let mut rest = text.trim_start_matches('\u{feff}').trim_start();
     // What comes before: how to run it, and the directives of React.
@@ -127,7 +147,10 @@ fn script(known: &Known, base: &str) -> Option<usize> {
     // `./a.js` is how TypeScript names `a.ts`.
     let bare = base.strip_suffix(".js").or_else(|| base.strip_suffix(".jsx"));
     let tries = [Some(base), bare].into_iter().flatten().flat_map(|b| {
-        SCRIPT.iter().chain(&["json", "css", "scss"]).flat_map(move |e| [format!("{b}.{e}"), format!("{b}/index.{e}")])
+        SCRIPT
+            .iter()
+            .chain(&["json", "css", "scss"])
+            .flat_map(move |e| [format!("{b}.{e}"), format!("{b}/index.{e}")])
     });
     known.get(base).copied().or_else(|| tries.into_iter().find_map(|t| known.get(t.as_str()).copied()))
 }
@@ -161,7 +184,8 @@ fn uses(p: &Patterns, known: &Known, path: &str, text: &str) -> BTreeSet<usize> 
             for m in p.page.captures_iter(text) {
                 let spec = m.get(1).or(m.get(2)).map_or("", |s| s.as_str());
                 if !spec.contains(':') {
-                    let base = if let Some(s) = spec.strip_prefix('/') { join("", s) } else { join(dir, spec) };
+                    let base =
+                        if let Some(s) = spec.strip_prefix('/') { join("", s) } else { join(dir, spec) };
                     found.extend(base.and_then(|b| known.get(b.as_str()).copied()));
                 }
             }
@@ -170,12 +194,17 @@ fn uses(p: &Patterns, known: &Known, path: &str, text: &str) -> BTreeSet<usize> 
             for m in p.python.captures_iter(text) {
                 let spec = m.get(1).or(m.get(3)).map_or("", |s| s.as_str());
                 let dots = spec.len() - spec.trim_start_matches('.').len();
-                let mut parts: Vec<&str> = spec.trim_start_matches('.').split('.').filter(|s| !s.is_empty()).collect();
+                let mut parts: Vec<&str> =
+                    spec.trim_start_matches('.').split('.').filter(|s| !s.is_empty()).collect();
                 parts.extend(m.get(2).map(|s| s.as_str()));
                 let near = join(dir, &"../".repeat(dots.saturating_sub(1)));
                 let ends = &[".py", "/__init__.py"];
                 found.extend(near.and_then(|b| nested(known, &b, &parts, ends)).or_else(|| {
-                    if dots > 0 { None } else { nested(known, "", &parts, ends).or_else(|| nested(known, "src", &parts, ends)) }
+                    if dots > 0 {
+                        None
+                    } else {
+                        nested(known, "", &parts, ends).or_else(|| nested(known, "src", &parts, ends))
+                    }
                 }));
             }
         }
@@ -274,7 +303,10 @@ mod tests {
     fn follows_the_imports_of_each_language_inside_the_project() {
         let d = tempfile::tempdir().unwrap();
         for (path, text) in [
-            ("src/app.tsx", "import { a } from './lib/a.js';\nimport '@/styles.css';\nimport x from 'react';\nimport out from '../../out';"),
+            (
+                "src/app.tsx",
+                "import { a } from './lib/a.js';\nimport '@/styles.css';\nimport x from 'react';\nimport out from '../../out';",
+            ),
             ("src/lib/a.ts", "const b = await import(\"../b\");"),
             ("src/b/index.ts", ""),
             ("src/styles.css", "@import 'base.css';"),
@@ -295,17 +327,20 @@ mod tests {
         let mut links: Vec<_> =
             g.links.iter().map(|&(a, b)| format!("{} > {}", g.files[a], g.files[b])).collect();
         links.sort();
-        assert_eq!(links, [
-            "api/main.py > api/models/user.py",
-            "core/src/main.rs > core/src/store.rs",
-            "core/src/store.rs > core/src/store/row.rs",
-            "core/src/store/row.rs > core/src/store.rs",
-            "index.html > src/app.tsx",
-            "src/app.tsx > src/lib/a.ts",
-            "src/app.tsx > src/styles.css",
-            "src/lib/a.ts > src/b/index.ts",
-            "src/styles.css > src/base.css",
-        ]);
+        assert_eq!(
+            links,
+            [
+                "api/main.py > api/models/user.py",
+                "core/src/main.rs > core/src/store.rs",
+                "core/src/store.rs > core/src/store/row.rs",
+                "core/src/store/row.rs > core/src/store.rs",
+                "index.html > src/app.tsx",
+                "src/app.tsx > src/lib/a.ts",
+                "src/app.tsx > src/styles.css",
+                "src/lib/a.ts > src/b/index.ts",
+                "src/styles.css > src/base.css",
+            ]
+        );
         assert!(!g.partial && !g.files.iter().any(|f| f.contains("node_modules")));
     }
 
@@ -313,15 +348,24 @@ mod tests {
     fn says_what_a_file_is_for_and_what_it_defines() {
         let p = Patterns::new();
         let about = |path, text| about(&p, path, text);
-        assert_eq!(about("a.ts", "\"use client\";\n// Suma los importes.\nx").as_deref(), Some("Suma los importes."));
+        assert_eq!(
+            about("a.ts", "\"use client\";\n// Suma los importes.\nx").as_deref(),
+            Some("Suma los importes.")
+        );
         assert_eq!(about("a.rs", "//! Guarda los chats.\nuse x;").as_deref(), Some("Guarda los chats."));
         assert_eq!(about("a.css", "/*\n * Colores de la marca\n */").as_deref(), Some("Colores de la marca"));
-        assert_eq!(about("a.py", "#!/usr/bin/env python\n\"\"\"Envía el correo.\"\"\"").as_deref(), Some("Envía el correo."));
+        assert_eq!(
+            about("a.py", "#!/usr/bin/env python\n\"\"\"Envía el correo.\"\"\"").as_deref(),
+            Some("Envía el correo.")
+        );
         assert_eq!(about("a.md", "# Tienda de prueba\n").as_deref(), Some("Tienda de prueba"));
         assert_eq!(about("a.ts", "import x from 'y';\n// Después"), None);
         assert_eq!(about("a.ts", "/* eslint-disable */"), None);
         assert_eq!(about("a.css", "#menu {}"), None);
         let text = "import x;\nexport const total = (a) => a;\nconst n = 3;\nexport default function App() {\n  function inner() {}\n}\npub(crate) async fn go() {}\nclass Uno:\n";
-        assert_eq!(names(&p, text), [("total".into(), 2), ("App".into(), 4), ("go".into(), 7), ("Uno".into(), 8)]);
+        assert_eq!(
+            names(&p, text),
+            [("total".into(), 2), ("App".into(), 4), ("go".into(), 7), ("Uno".into(), 8)]
+        );
     }
 }

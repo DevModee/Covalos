@@ -5,8 +5,7 @@ use std::{path::Path, time::SystemTime};
 
 pub type Response<T> = Result<T, String>;
 const ACCOUNT: &str = "local";
-const MIGRATIONS: &[&str] =
-    &[
+const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/001_base.sql"),
     include_str!("../migrations/002_settled.sql"),
     include_str!("../migrations/003_parent.sql"),
@@ -265,7 +264,8 @@ impl Store {
     }
     /// Last provider window or the local estimate. Aggregate input may span many model calls.
     pub fn context(&self, ws: &str, thread: &str) -> Response<u64> {
-        let body: Option<String> = self.0
+        let body: Option<String> = self
+            .0
             .query_row(
                 "SELECT body FROM message WHERE account_id=?1 AND workspace_id=?2
                  AND thread_id=?3 AND role='usage' ORDER BY seq DESC LIMIT 1",
@@ -309,10 +309,7 @@ impl Store {
                  WHERE account_id=?1 AND workspace_id=?2 AND role='user' ORDER BY at DESC, seq DESC LIMIT 80",
             )
             .map_err(db)?;
-        q.query_map([ACCOUNT, ws], |r| r.get(0))
-            .map_err(db)?
-            .collect::<Result<_, _>>()
-            .map_err(db)
+        q.query_map([ACCOUNT, ws], |r| r.get(0)).map_err(db)?.collect::<Result<_, _>>().map_err(db)
     }
     /// What each turn reported, with the project it belongs to. The newest first.
     pub fn spent(&self) -> Response<Vec<Spent>> {

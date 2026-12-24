@@ -33,6 +33,7 @@ import { Composer, type Draft, empty } from "./Composer";
 import { useBoard, verification } from "./checks";
 import { Family } from "./Family";
 import { locale, tr, trx } from "./i18n";
+import { fromHost } from "./i18n.host";
 import type { Message } from "./ipc";
 import { comboOf, readable } from "./keys";
 import { Luma } from "./Luma";
@@ -739,7 +740,7 @@ const Row = memo(function Row({ message: m }: { message: Message }) {
 		return (
 			<p className="failure" role="alert">
 				<CircleAlert />
-				<span>{m.body}</span>
+				<span>{fromHost(m.body)}</span>
 			</p>
 		);
 	if (m.role === "usage") {

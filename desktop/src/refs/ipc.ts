@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../i18n.host";
 import type { View } from "../ipc";
 
 export type Accounts = { login: string; orgs: string[] };

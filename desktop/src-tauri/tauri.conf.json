@@ -75,5 +75,6 @@
       ]
     }
   },
+  "plugins": { "deep-link": { "desktop": { "schemes": ["covalos"] } } },
   "bundle": { "active": false, "icon": ["icons/icon.ico"] }
 }

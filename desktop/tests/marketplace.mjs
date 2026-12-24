@@ -123,6 +123,15 @@ export async function marketplaceUI({ open, shot, fits }) {
 		await store();
 		await fits(page, "Marketplace");
 		await shot(page, "marketplace");
+		// A link from the website opens the item and installs nothing by itself.
+		await page.keyboard.press("Escape");
+		await page.evaluate(() =>
+			window.qa.emit({ type: "install", extension: "covalos.noche" }),
+		);
+		await page.getByRole("article", { name: "Noche azul" }).waitFor();
+		assert.equal(await page.locator(".settings article").count(), 1);
+		await button("Instalar").waitFor();
+		await page.getByLabel("Buscar extensiones").fill("");
 		await button("Plugins").click();
 		await page.evaluate(() => {
 			window.qa.track = {

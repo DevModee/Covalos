@@ -212,7 +212,8 @@ fn lines(job: &mut Job) -> std::io::Result<Vec<Event>> {
 /// Opens the database of another program without being able to change it.
 fn peek(path: &Path) -> rusqlite::Result<Connection> {
     let live = Path::new(&format!("{}-wal", path.display())).exists();
-    let name = path.to_string_lossy().replace('\\', "/").replace('%', "%25").replace('?', "%3f").replace('#', "%23");
+    let name =
+        path.to_string_lossy().replace('\\', "/").replace('%', "%25").replace('?', "%3f").replace('#', "%23");
     // With nothing pending, not even its lock files are created.
     let uri = format!("file:{name}?{}", if live { "mode=ro" } else { "immutable=1" });
     let c = Connection::open_with_flags(
@@ -228,7 +229,8 @@ const OPENCODE: &str = "SELECT id, time_created/1000, json_extract(data,'$.model
     ifnull(json_extract(data,'$.tokens.output'),0)+ifnull(json_extract(data,'$.tokens.reasoning'),0),
     time_updated
   FROM message WHERE time_updated>=?1 AND json_extract(data,'$.role')='assistant'";
-const DEVIN: &str = "SELECT ifnull(json_extract(chat_message,'$.message_id'),session_id||node_id), created_at,
+const DEVIN: &str =
+    "SELECT ifnull(json_extract(chat_message,'$.message_id'),session_id||node_id), created_at,
     json_extract(chat_message,'$.metadata.generation_model'),
     json_extract(chat_message,'$.metadata.metrics.input_tokens'),
     json_extract(chat_message,'$.metadata.metrics.cache_read_tokens'),
@@ -506,21 +508,23 @@ fn keep(c: &mut Connection, job: &Job, events: &[Event]) -> rusqlite::Result<()>
         )?;
         for e in events {
             let slot = e.at.div_euclid(SLOT);
-            add.execute(params![
-                job.source.key(), e.key, slot, e.model, e.input, e.read, e.write, e.output
-            ])?;
+            add.execute(params![job.source.key(), e.key, slot, e.model, e.input, e.read, e.write, e.output])?;
         }
         let m = &job.mark;
-        tx.prepare_cached("INSERT OR REPLACE INTO source VALUES (?1,?2,?3,?4,?5)")?
-            .execute(params![job.path.to_string_lossy(), m.size, m.stamp, m.offset, m.state])?;
+        tx.prepare_cached("INSERT OR REPLACE INTO source VALUES (?1,?2,?3,?4,?5)")?.execute(params![
+            job.path.to_string_lossy(),
+            m.size,
+            m.stamp,
+            m.offset,
+            m.state
+        ])?;
     }
     tx.commit()
 }
 fn sync(c: &mut Connection, found: Vec<(Source, PathBuf)>) -> Response<()> {
     let mut jobs = Vec::new();
     {
-        let mut known =
-            c.prepare("SELECT size,stamp,offset,state FROM source WHERE path=?1").map_err(db)?;
+        let mut known = c.prepare("SELECT size,stamp,offset,state FROM source WHERE path=?1").map_err(db)?;
         for (source, path) in found {
             let Some((size, stamp)) = stamp(&path) else { continue };
             let old = known
@@ -669,7 +673,11 @@ fn codex_quota(v: &Value) -> Quota {
             add(of, Some(text(&of["limitName"]).unwrap_or_else(|| id.clone())));
         }
     }
-    Quota { plan: text(&main["planType"]), limits, resets: v["rateLimitResetCredits"]["availableCount"].as_i64() }
+    Quota {
+        plan: text(&main["planType"]),
+        limits,
+        resets: v["rateLimitResetCredits"]["availableCount"].as_i64(),
+    }
 }
 fn antigravity_quota(v: &Value) -> Quota {
     let groups = v["command"]["data"]["groups"].as_array().into_iter().flatten();
@@ -733,7 +741,11 @@ pub fn quota(app: &App, provider: &str) -> Response<Option<Quota>> {
             (v["type"] == "control_response" && v["response"]["request_id"] == "quota")
                 .then(|| claude_quota(&v["response"]["response"]))
         }?;
-        Some(if quota.limits.is_empty() { Err("El proveedor no informó límites.".into()) } else { Ok(Some(quota)) })
+        Some(if quota.limits.is_empty() {
+            Err("El proveedor no informó límites.".into())
+        } else {
+            Ok(Some(quota))
+        })
     })
 }
 
@@ -783,7 +795,8 @@ mod tests {
     #[test]
     fn codex_takes_the_model_from_the_turn_and_does_not_count_the_cache_twice() {
         let mut model = String::new();
-        let turn = json!({"timestamp":"2026-12-01T10:00:00Z","type":"turn_context","payload":{"model":"gpt-x"}});
+        let turn =
+            json!({"timestamp":"2026-12-01T10:00:00Z","type":"turn_context","payload":{"model":"gpt-x"}});
         assert_eq!(codex_line(&turn.to_string(), &mut model), None);
         let usage = json!({"input_tokens":100,"cached_input_tokens":80,"output_tokens":7});
         let count = json!({"timestamp":"2026-12-01T10:00:00Z","type":"event_msg","payload":{"type":"token_count",
@@ -819,8 +832,13 @@ mod tests {
         assert_eq!((q.limits[0].name.as_str(), q.limits[0].used), ("Últimas 5 horas", 35.8));
         assert_eq!(q.limits[1].name, "Semanal · Opus");
         let one = json!({"limitId":"codex","planType":"plus","primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":9},"secondary":null});
-        let q = codex_quota(&json!({"rateLimits":one,"rateLimitsByLimitId":{"codex":one},"rateLimitResetCredits":{"availableCount":2}}));
-        assert_eq!((q.limits.len(), q.limits[0].used, q.limits[0].resets_at, q.resets), (1, 100.0, Some(9), Some(2)));
+        let q = codex_quota(
+            &json!({"rateLimits":one,"rateLimitsByLimitId":{"codex":one},"rateLimitResetCredits":{"availableCount":2}}),
+        );
+        assert_eq!(
+            (q.limits.len(), q.limits[0].used, q.limits[0].resets_at, q.resets),
+            (1, 100.0, Some(9), Some(2))
+        );
         let q = antigravity_quota(&json!({"command":{"data":{"groups":[{"name":"Gemini Models","buckets":[
             {"window":"weekly","remaining_fraction":0.25,"reset_time":"2026-12-29T21:16:35Z"}]}]}}}));
         assert_eq!((q.limits[0].name.as_str(), q.limits[0].used), ("Semanal · Gemini", 75.0));
@@ -842,7 +860,13 @@ mod tests {
             .expect("query");
         let rows = q
             .query_map([], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, Option<i64>>(3)?, r.get::<_, i64>(4)?))
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, i64>(2)?,
+                    r.get::<_, Option<i64>>(3)?,
+                    r.get::<_, i64>(4)?,
+                ))
             })
             .expect("rows");
         for r in rows {

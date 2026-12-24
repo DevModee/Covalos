@@ -1471,11 +1471,10 @@ mod tests {
         let turn = f.turn();
         assert_eq!(turn.steps, 3);
         let marks = replay(&f.data, &f.root, "w", "t", &turn.id).unwrap();
-        assert_eq!(marks.steps.iter().map(|m| (m.seq, m.path.as_str())).collect::<Vec<_>>(), [
-            (3, "a.txt"),
-            (4, "b.txt"),
-            (5, "a.txt")
-        ]);
+        assert_eq!(
+            marks.steps.iter().map(|m| (m.seq, m.path.as_str())).collect::<Vec<_>>(),
+            [(3, "a.txt"), (4, "b.txt"), (5, "a.txt")]
+        );
         let last = frame(&f.data, &f.root, "w", "t", &turn.id, 2).unwrap();
         assert_eq!((last.before.as_deref(), last.after.as_deref()), (Some("uno\nDOS\n"), Some("UNO\nDOS\n")));
         let go = |n| rewind(&f.data, &f.root, "w", "t", &turn.id, n);

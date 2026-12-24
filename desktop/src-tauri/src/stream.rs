@@ -114,8 +114,12 @@ impl Decoder {
                 }
                 if json["type"] == "assistant" {
                     let usage = &json["message"]["usage"];
-                    let parts =
-                        ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"];
+                    let parts = [
+                        "input_tokens",
+                        "cache_read_input_tokens",
+                        "cache_creation_input_tokens",
+                        "output_tokens",
+                    ];
                     let held = parts.iter().filter_map(|k| usage[*k].as_u64()).sum::<u64>();
                     if held > 0 {
                         out.push(Step::Context(held));
@@ -475,7 +479,12 @@ mod tests {
         let edit = json!({"type":"item.completed","item":{"type":"file_change","changes":[{"path":"a.rs","kind":"update"}]}});
         assert_eq!(
             d.line(&edit.to_string()),
-            [Step::Tool { name: "edit".into(), detail: "a.rs".into(), path: Some("a.rs".into()), near: None }]
+            [Step::Tool {
+                name: "edit".into(),
+                detail: "a.rs".into(),
+                path: Some("a.rs".into()),
+                near: None
+            }]
         );
         d.line(r#"{"type":"error","message":"sin cuota"}"#);
         assert_eq!(d.finish(false), [Step::Failed("sin cuota".into())]);

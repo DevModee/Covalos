@@ -110,7 +110,7 @@ pub struct Request {
 const BRIEF: &str = "Respondé corto y directo, con el resultado primero. No agregues nada que no se haya pedido: \
     ni introducciones, ni repetir o reformular la pregunta, ni resumen final, ni ofrecer extras. \
     Preguntá solo si no se puede seguir sin la respuesta. Si piden detalle, dalo. \
-    Decí siempre si algo falló o quedó sin probar.";
+    Decí siempre si algo falló o quedó sin probar. Respondé en el idioma del pedido.";
 const HINTS: &str = "Cerrá cada respuesta con una última línea 'Sigue: ' y el mejor próximo pedido para el objetivo \
     de la persona, escrito como lo diría ella, en hasta 12 palabras. Elegí el primero que aplique: arreglar lo que falló, \
     completar lo que falta de lo pedido, comprobar lo que no se probó, la mejora que más aporta. Nombrá la cosa concreta; \
@@ -125,7 +125,8 @@ const ASK: &str = "Solo para este mensaje, y por encima de la regla de no pregun
     que no programa. No preguntes lo que se ve en el proyecto. Si está todo claro, hacelo directamente.";
 /// What the person chose about how to answer, in one line.
 fn manners(r: &Request) -> Option<String> {
-    let said: Vec<_> = [(r.brief, BRIEF), (r.hints, HINTS)].into_iter().filter(|c| c.0).map(|c| c.1).collect();
+    let said: Vec<_> =
+        [(r.brief, BRIEF), (r.hints, HINTS)].into_iter().filter(|c| c.0).map(|c| c.1).collect();
     (!said.is_empty()).then(|| said.join(" "))
 }
 const ASIDE: &str = "[Conversación aparte. Sale de otra tarea que sigue por su cuenta en la misma carpeta: no la \
@@ -361,7 +362,8 @@ pub fn start(app: &App, r: Request) -> Response<String> {
         prepared = format!("{context}\n\n{prepared}");
     }
     let fork = r.fork.is_some() && resume.is_some();
-    if let Some(id) = r.thread.as_deref().filter(|_| r.compact && workspace_turn::extra(&provider).is_none()) {
+    if let Some(id) = r.thread.as_deref().filter(|_| r.compact && workspace_turn::extra(&provider).is_none())
+    {
         prepared = format!("{}\n\n{prepared}", condensed(&*app.store()?, &r, id)?);
         resume = None;
     }
@@ -695,7 +697,11 @@ fn name(store: &crate::store::Store, r: &Request, id: &str) -> Response<()> {
 fn title(prompt: &str) -> String {
     let line = prompt.lines().next().unwrap_or(prompt).trim();
     let short: String = line.chars().take(64).collect();
-    if short.len() < line.len() { format!("{}…", short.trim_end_matches([' ', '.', ',', ';', ':'])) } else { short }
+    if short.len() < line.len() {
+        format!("{}…", short.trim_end_matches([' ', '.', ',', ';', ':']))
+    } else {
+        short
+    }
 }
 
 struct Follow {

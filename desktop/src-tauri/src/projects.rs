@@ -53,7 +53,8 @@ impl Drop for Busy<'_> {
 
 /// Absolute `PATH` entries only, so a file in the open project is never picked up.
 fn on_path(name: &str) -> Option<PathBuf> {
-    let names = if cfg!(windows) { vec![format!("{name}.exe"), format!("{name}.cmd")] } else { vec![name.into()] };
+    let names =
+        if cfg!(windows) { vec![format!("{name}.exe"), format!("{name}.cmd")] } else { vec![name.into()] };
     std::env::split_paths(&std::env::var_os("PATH")?)
         .filter(|dir| dir.is_absolute())
         .flat_map(|dir| names.iter().map(move |n| dir.join(n)))
@@ -142,7 +143,8 @@ fn run_in(
 }
 
 fn gh(args: &[&str], limit: Duration, cancel: Option<&AtomicBool>) -> Response<String> {
-    let program = on_path("gh").ok_or("Para usar GitHub instalá GitHub CLI (gh) y ejecutá «gh auth login».")?;
+    let program =
+        on_path("gh").ok_or("Para usar GitHub instalá GitHub CLI (gh) y ejecutá «gh auth login».")?;
     run(&program, args, limit, cancel)
 }
 
@@ -178,7 +180,8 @@ pub async fn project_pick(
     state: State<'_, Projects>,
     window: tauri::WebviewWindow,
 ) -> Response<Option<String>> {
-    let picked = rfd::AsyncFileDialog::new().set_title("Elegir carpeta").set_parent(&window).pick_folder().await;
+    let picked =
+        rfd::AsyncFileDialog::new().set_title("Elegir carpeta").set_parent(&window).pick_folder().await;
     let Some(folder) = picked else { return Ok(None) };
     let root = files::root(folder.path())?;
     let shown = root.to_string_lossy().trim_start_matches(r"\\?\").to_string();
@@ -195,7 +198,13 @@ pub enum Source {
     Github { owner: String, repo: String, folder: String },
 }
 
-fn clone_into(parent: &Path, owner: &str, repo: &str, folder: &str, cancel: &AtomicBool) -> Response<PathBuf> {
+fn clone_into(
+    parent: &Path,
+    owner: &str,
+    repo: &str,
+    folder: &str,
+    cancel: &AtomicBool,
+) -> Response<PathBuf> {
     if !owner_name(owner) || !repo_name(repo) {
         return Err("Ese repositorio no es válido.".into());
     }
@@ -227,7 +236,9 @@ pub fn project_create(
     };
     let root = files::root(&root)?;
     let name = match name.trim() {
-        "" => root.file_name().map_or_else(|| root.display().to_string(), |n| n.to_string_lossy().into_owned()),
+        "" => {
+            root.file_name().map_or_else(|| root.display().to_string(), |n| n.to_string_lossy().into_owned())
+        }
         typed => typed.chars().take(80).collect(),
     };
     let ws = app.store()?.open_workspace(&root.to_string_lossy(), &name)?;
@@ -254,7 +265,10 @@ pub fn github_accounts() -> Response<Accounts> {
     }
     // Without the organization scope the account itself still works.
     let orgs = gh(&["api", "user/orgs", "--jq", ".[].login"], limit, None).unwrap_or_default();
-    Ok(Accounts { login, orgs: orgs.lines().map(str::trim).filter(|o| owner_name(o)).map(Into::into).collect() })
+    Ok(Accounts {
+        login,
+        orgs: orgs.lines().map(str::trim).filter(|o| owner_name(o)).map(Into::into).collect(),
+    })
 }
 
 #[derive(Serialize, Deserialize)]
@@ -317,7 +331,8 @@ pub struct Item {
 }
 fn here(app: &App, epoch: u32, args: &[&str]) -> Response<String> {
     let (_, root) = app.at(epoch)?;
-    let program = on_path("gh").ok_or("Para usar GitHub instalá GitHub CLI (gh) y ejecutá «gh auth login».")?;
+    let program =
+        on_path("gh").ok_or("Para usar GitHub instalá GitHub CLI (gh) y ejecutá «gh auth login».")?;
     run_in(&root, &program, args, Duration::from_secs(30), None)
 }
 #[tauri::command(async)]
@@ -338,12 +353,36 @@ pub fn github_open(app: State<'_, App>, epoch: u32, kind: Kind, number: u64) -> 
 
 /// Where projects keep their own mark, the most deliberate first.
 const MARKS: &[&str] = &[
-    "public/favicon.svg", "public/logo.svg", "public/icon.svg", "public/logo.png", "public/icon.png",
-    "public/apple-touch-icon.png", "public/favicon.png", "public/favicon.ico", "src/app/icon.svg", "src/app/icon.png",
-    "src/app/favicon.ico", "app/icon.svg", "app/icon.png", "app/favicon.ico", "static/favicon.svg", "static/favicon.png",
-    "assets/images/icon.png", "assets/icon.png", "assets/logo.png", "src/assets/logo.svg", "src/assets/logo.png",
-    "src-tauri/icons/128x128.png", "src-tauri/icons/32x32.png", "favicon.svg", "favicon.png", "favicon.ico", "logo.svg",
-    "logo.png", "icon.png", "icon.svg",
+    "public/favicon.svg",
+    "public/logo.svg",
+    "public/icon.svg",
+    "public/logo.png",
+    "public/icon.png",
+    "public/apple-touch-icon.png",
+    "public/favicon.png",
+    "public/favicon.ico",
+    "src/app/icon.svg",
+    "src/app/icon.png",
+    "src/app/favicon.ico",
+    "app/icon.svg",
+    "app/icon.png",
+    "app/favicon.ico",
+    "static/favicon.svg",
+    "static/favicon.png",
+    "assets/images/icon.png",
+    "assets/icon.png",
+    "assets/logo.png",
+    "src/assets/logo.svg",
+    "src/assets/logo.png",
+    "src-tauri/icons/128x128.png",
+    "src-tauri/icons/32x32.png",
+    "favicon.svg",
+    "favicon.png",
+    "favicon.ico",
+    "logo.svg",
+    "logo.png",
+    "icon.png",
+    "icon.svg",
 ];
 fn mark(root: &Path) -> Option<String> {
     use base64::Engine;
@@ -365,7 +404,10 @@ fn mark(root: &Path) -> Option<String> {
 }
 /// The image each known project uses for itself, by workspace.
 #[tauri::command(async)]
-pub fn project_marks(app: State<'_, App>, ids: Vec<String>) -> Response<std::collections::HashMap<String, String>> {
+pub fn project_marks(
+    app: State<'_, App>,
+    ids: Vec<String>,
+) -> Response<std::collections::HashMap<String, String>> {
     let folders: Vec<_> = {
         let store = app.store()?;
         ids.into_iter().take(40).filter_map(|id| Some((store.workspace(&id).ok()?.path, id))).collect()
@@ -441,7 +483,8 @@ pub fn cli_updates() -> Vec<Update> {
             thread::spawn(move || {
                 let program = launch::discover(&tool.spec())?;
                 let current = tool.version(&program)?;
-                let latest = run(&npm, &["view", tool.package(), "version"], Duration::from_secs(30), None).ok()?;
+                let latest =
+                    run(&npm, &["view", tool.package(), "version"], Duration::from_secs(30), None).ok()?;
                 let latest = version(&latest)?;
                 (latest > current).then(|| Update { tool, current: dotted(current), latest: dotted(latest) })
             })

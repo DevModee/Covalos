@@ -135,16 +135,23 @@ fn dispatch(
         Request::Resolve { request } => send(commands::resolve(&root, request)?),
         Request::Verify { check } => {
             let _lock = job()?;
-            confirm(&format!(
-                "¿Ejecutar {check:?} en una copia de este proyecto? Sus herramientas pueden ejecutar código local con tus permisos."
-            ))?;
+            confirm(&if crate::lang::english() {
+                format!(
+                    "Run {check:?} on a copy of this project? Its tools can run local code with your permissions."
+                )
+            } else {
+                format!(
+                    "¿Ejecutar {check:?} en una copia de este proyecto? Sus herramientas pueden ejecutar código local con tus permisos."
+                )
+            })?;
             send(shadow::manual(&root, &app.data, check, &active)?)
         }
         Request::StartShadow {} => {
             plan.require(Feature::Shadow)?;
-            confirm(
+            confirm(crate::lang::pick(
                 "¿Activar Shadow para este proyecto hasta que cambies de carpeta? Al editar, se ejecutan tipos, lint y pruebas en una copia. Las herramientas del proyecto pueden ejecutar código local con tus permisos.",
-            )?;
+                "Turn on Shadow for this project until you change folder? As you edit, types, lint and tests run on a copy. The project's tools can run local code with your permissions.",
+            ))?;
             runtime.shadow.grant(epoch);
             send(())
         }
@@ -172,16 +179,28 @@ fn dispatch(
             let [a, b] = request.providers;
             let cap = request
                 .budget
-                .map(|top| format!(" Claude Code tiene un límite de USD {top}."))
+                .map(|top| {
+                    if crate::lang::english() {
+                        format!(" Claude Code has a USD {top} limit.")
+                    } else {
+                        format!(" Claude Code tiene un límite de USD {top}.")
+                    }
+                })
                 .unwrap_or_default();
-            confirm(&format!(
-                "¿Enviar el archivo {} de HEAD, el objetivo, el cursor y las decisiones del proyecto a {} y {}? Cada CLI puede consumir saldo de tu cuenta.{cap} Cada propuesta se limita a una rama, un archivo de 128 KB, una ejecución y cinco minutos.",
-                request.path,
-                a.label(),
-                b.label()
-            ))?;
+            let (path, first, second) = (&request.path, a.label(), b.label());
+            confirm(&if crate::lang::english() {
+                format!(
+                    "Send the HEAD file {path}, the goal, the cursor and the project decisions to {first} and {second}? Each CLI may use credit on your account.{cap} Each proposal is limited to one branch, one 128 KB file, one run and five minutes."
+                )
+            } else {
+                format!(
+                    "¿Enviar el archivo {path} de HEAD, el objetivo, el cursor y las decisiones del proyecto a {first} y {second}? Cada CLI puede consumir saldo de tu cuenta.{cap} Cada propuesta se limita a una rama, un archivo de 128 KB, una ejecución y cinco minutos."
+                )
+            })?;
             let report = |event| {
-                if still_here() && let Some(channel) = &progress {
+                if still_here()
+                    && let Some(channel) = &progress
+                {
                     let _ = channel.send(event);
                 }
             };

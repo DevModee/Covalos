@@ -1,11 +1,6 @@
 //! What is wrong with the project: missing dependencies and conflicts without running anything, and
 //! types, lint, tests and build by running the project's own tools when the person asks for it.
-use crate::{
-    App, changes, files,
-    store::Response,
-    terminal::Group,
-    web,
-};
+use crate::{App, changes, files, store::Response, terminal::Group, web};
 use covalos_engine::process::own_group;
 use regex::Regex;
 use serde::Serialize;
@@ -172,7 +167,11 @@ fn detect(root: &Path) -> Vec<Check> {
             {
                 let tsc = tsc.join("bin").join("tsc").to_string_lossy().into_owned();
                 if config.contains("\"references\"") {
-                    add("types", &["node", &tsc, "-b", "--noEmit", "--pretty", "false"], Some("tsc -b --noEmit"));
+                    add(
+                        "types",
+                        &["node", &tsc, "-b", "--noEmit", "--pretty", "false"],
+                        Some("tsc -b --noEmit"),
+                    );
                 } else {
                     add("types", &["node", &tsc, "--noEmit", "--pretty", "false"], Some("tsc --noEmit"));
                 }
@@ -189,8 +188,16 @@ fn detect(root: &Path) -> Vec<Check> {
             }
         }
         if at.join("Cargo.toml").is_file() {
-            add("types", &["cargo", "check", "--all-targets", "--message-format", "short"], Some("cargo check"));
-            add("tests", &["cargo", "test", "--no-fail-fast", "--message-format", "short"], Some("cargo test"));
+            add(
+                "types",
+                &["cargo", "check", "--all-targets", "--message-format", "short"],
+                Some("cargo check"),
+            );
+            add(
+                "tests",
+                &["cargo", "test", "--no-fail-fast", "--message-format", "short"],
+                Some("cargo test"),
+            );
         }
         if at.join("go.mod").is_file() {
             add("types", &["go", "vet", "./..."], None);
@@ -332,17 +339,18 @@ impl<'a> Reader<'a> {
             return None;
         }
         let path = Path::new(raw);
-        let candidates = if path.is_absolute() {
-            vec![files::relative(self.root, path).or_else(|| {
-                files::relative(&self.root.canonicalize().ok()?, &path.canonicalize().ok()?)
-            })?]
-        } else {
-            let raw = raw.replace('\\', "/");
-            vec![joined(self.folder, &raw), raw]
-        };
-        candidates.into_iter().find(|rel| {
-            !files::noisy(rel) && files::resolve(self.root, rel).is_ok_and(|p| p.is_file())
-        })
+        let candidates =
+            if path.is_absolute() {
+                vec![files::relative(self.root, path).or_else(|| {
+                    files::relative(&self.root.canonicalize().ok()?, &path.canonicalize().ok()?)
+                })?]
+            } else {
+                let raw = raw.replace('\\', "/");
+                vec![joined(self.folder, &raw), raw]
+            };
+        candidates
+            .into_iter()
+            .find(|rel| !files::noisy(rel) && files::resolve(self.root, rel).is_ok_and(|p| p.is_file()))
     }
     fn push(&mut self, path: String, line: &str, column: &str, warning: bool, message: &str) {
         let message: String = message.trim().chars().take(MAX_MESSAGE).collect();
@@ -448,7 +456,8 @@ impl<'a> Reader<'a> {
 }
 
 fn plain(message: &str) -> &str {
-    static LEVEL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?i:error|warning)(?:\[(\w+)\])?:?\s+").unwrap());
+    static LEVEL: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^(?i:error|warning)(?:\[(\w+)\])?:?\s+").unwrap());
     LEVEL.find(message).map_or(message, |m| &message[m.end()..])
 }
 
@@ -614,19 +623,38 @@ mod tests {
         let (issues, _) = Reader::new(root, folder, "types").read(text);
         issues.into_iter().map(|i| (i.path, i.line, i.column, i.warning, i.message)).collect()
     }
-    fn hit(path: &str, line: u32, column: u32, warning: bool, message: &str) -> (String, u32, u32, bool, String) {
+    fn hit(
+        path: &str,
+        line: u32,
+        column: u32,
+        warning: bool,
+        message: &str,
+    ) -> (String, u32, u32, bool, String) {
         (path.into(), line, column, warning, message.into())
     }
 
     #[test]
     fn every_tool_names_its_place_in_its_own_way() {
-        let (_d, root) = project(&[("src/a.ts", ""), ("web/src/a.ts", ""), ("src/lib.rs", ""), ("t/test_a.py", "")]);
+        let (_d, root) =
+            project(&[("src/a.ts", ""), ("web/src/a.ts", ""), ("src/lib.rs", ""), ("t/test_a.py", "")]);
         let inside = root.join("src").join("a.ts");
         let inside = inside.to_string_lossy();
         for (tool, text, expected) in [
-            ("tsc", "src/a.ts(3,5): error TS2322: Type 'x'.\n", hit("src/a.ts", 3, 5, false, "TS2322: Type 'x'.")),
-            ("cargo", "src\\lib.rs:3:5: warning: unused variable: `x`", hit("src/lib.rs", 3, 5, true, "unused variable: `x`")),
-            ("cargo", "src/lib.rs:9:1: error[E0308]: mismatched types", hit("src/lib.rs", 9, 1, false, "mismatched types")),
+            (
+                "tsc",
+                "src/a.ts(3,5): error TS2322: Type 'x'.\n",
+                hit("src/a.ts", 3, 5, false, "TS2322: Type 'x'."),
+            ),
+            (
+                "cargo",
+                "src\\lib.rs:3:5: warning: unused variable: `x`",
+                hit("src/lib.rs", 3, 5, true, "unused variable: `x`"),
+            ),
+            (
+                "cargo",
+                "src/lib.rs:9:1: error[E0308]: mismatched types",
+                hit("src/lib.rs", 9, 1, false, "mismatched types"),
+            ),
             (
                 "rustc",
                 "error[E0308]: mismatched types\n  --> src/lib.rs:9:1\n",
@@ -637,7 +665,11 @@ mod tests {
                 "thread 'x' (12) panicked at src/lib.rs:10:9:\nassertion failed: a == b",
                 hit("src/lib.rs", 10, 9, false, "assertion failed: a == b"),
             ),
-            ("esbuild", "\u{1b}[31msrc/a.ts:3:5: ERROR: Expected \";\"\u{1b}[0m", hit("src/a.ts", 3, 5, false, "Expected \";\"")),
+            (
+                "esbuild",
+                "\u{1b}[31msrc/a.ts:3:5: ERROR: Expected \";\"\u{1b}[0m",
+                hit("src/a.ts", 3, 5, false, "Expected \";\""),
+            ),
             (
                 "biome",
                 "src/a.ts:3:5 lint/style/noVar FIXABLE ━━━━━\n\n  × Use let instead.\n",
@@ -648,11 +680,7 @@ mod tests {
                 "AssertionError: expected 1 to be 2\n ❯ src/a.ts:5:19\n",
                 hit("src/a.ts", 5, 19, false, "AssertionError: expected 1 to be 2"),
             ),
-            (
-                "pytest",
-                "t/test_a.py:7: AssertionError",
-                hit("t/test_a.py", 7, 1, false, "AssertionError"),
-            ),
+            ("pytest", "t/test_a.py:7: AssertionError", hit("t/test_a.py", 7, 1, false, "AssertionError")),
             (
                 "python",
                 "Traceback (most recent call last):\n  File \"t/test_a.py\", line 4, in <module>\nValueError: mal",
@@ -661,7 +689,9 @@ mod tests {
         ] {
             assert_eq!(read(&root, "", text), [expected], "{tool}");
         }
-        let eslint = format!("{inside}\n  3:5  error  'x' is not defined  no-undef\n  4:1  warning  Raro  other\n\n✖ 2 problems");
+        let eslint = format!(
+            "{inside}\n  3:5  error  'x' is not defined  no-undef\n  4:1  warning  Raro  other\n\n✖ 2 problems"
+        );
         assert_eq!(
             read(&root, "", &eslint),
             [hit("src/a.ts", 3, 5, false, "'x' is not defined"), hit("src/a.ts", 4, 1, true, "Raro")]
@@ -697,7 +727,10 @@ mod tests {
     #[test]
     fn checks_come_from_the_manifests() {
         let (_d, root) = project(&[
-            ("package.json", r#"{"scripts":{"test":"echo \"Error: no test specified\" && exit 1","build":"x"}}"#),
+            (
+                "package.json",
+                r#"{"scripts":{"test":"echo \"Error: no test specified\" && exit 1","build":"x"}}"#,
+            ),
             ("bun.lock", ""),
             ("tsconfig.json", "{}"),
             ("node_modules/typescript/package.json", "{}"),
@@ -782,7 +815,13 @@ mod tests {
             println!("{} · {} · {}", check.kind, check.folder, check.command);
             if check.kind == "types" {
                 let r = execute(&root, &check, &AtomicBool::new(false)).unwrap();
-                println!("  ok {} en {} ms, {} problemas {:?}", r.ok, r.millis, r.issues.len(), r.issues.first());
+                println!(
+                    "  ok {} en {} ms, {} problemas {:?}",
+                    r.ok,
+                    r.millis,
+                    r.issues.len(),
+                    r.issues.first()
+                );
                 if !r.ok && r.issues.is_empty() {
                     println!("  {}", r.output.chars().take(400).collect::<String>());
                 }

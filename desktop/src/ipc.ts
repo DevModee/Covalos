@@ -1,5 +1,6 @@
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { Channel } from "@tauri-apps/api/core";
 import type { Guide } from "./assist/plan";
+import { invoke } from "./i18n.host";
 import { forTransport } from "./workspace/adapters";
 
 export type Workspace = { id: string; name: string; path: string };
@@ -184,6 +185,7 @@ export type Event = { epoch: number } & (
 	| { type: "writeText"; thread: string; text: string }
 	| { type: "writeEnd"; thread: string }
 	| { type: "files"; paths: string[] }
+	| { type: "install"; extension: string }
 );
 
 export type TerminalOutput = { data: string; exit: boolean };

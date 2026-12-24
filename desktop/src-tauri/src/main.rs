@@ -12,15 +12,17 @@ mod files;
 mod ghost;
 mod graph;
 mod history;
+mod lang;
+mod link;
 mod models;
 mod permissions;
 mod projects;
 mod search;
+mod spotify;
 mod store;
 mod stream;
 mod terminal;
 mod tree;
-mod spotify;
 mod usage;
 mod web;
 mod workspace_bridge;
@@ -44,15 +46,46 @@ use tauri::{Manager, State, WebviewUrl, WebviewWindowBuilder, ipc::Channel};
 #[derive(Clone, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Event {
-    Permission { thread: String, request: permissions::Prompt },
-    PermissionEnd { thread: String, id: String },
-    Status { thread: String, status: &'static str, edited: Vec<String> },
-    Text { thread: String, text: String },
-    Message { thread: String, message: Message },
-    Write { thread: String, path: String, old: Option<String> },
-    WriteText { thread: String, text: String },
-    WriteEnd { thread: String },
-    Files { paths: Vec<String> },
+    Permission {
+        thread: String,
+        request: permissions::Prompt,
+    },
+    PermissionEnd {
+        thread: String,
+        id: String,
+    },
+    Status {
+        thread: String,
+        status: &'static str,
+        edited: Vec<String>,
+    },
+    Text {
+        thread: String,
+        text: String,
+    },
+    Message {
+        thread: String,
+        message: Message,
+    },
+    Write {
+        thread: String,
+        path: String,
+        old: Option<String>,
+    },
+    WriteText {
+        thread: String,
+        text: String,
+    },
+    WriteEnd {
+        thread: String,
+    },
+    Files {
+        paths: Vec<String>,
+    },
+    /// A covalos:// link asked to see one Marketplace item.
+    Install {
+        extension: String,
+    },
 }
 #[derive(Clone, Serialize)]
 struct Envelope {
@@ -226,11 +259,18 @@ fn boot(app: State<'_, App>) -> Response<Boot> {
     }
     let recent = app.store()?.recent()?;
     let view = recent.first().cloned().and_then(|ws| app.enter(ws).ok());
-    Ok(Boot { version: env!("CARGO_PKG_VERSION"), providers: agent::workspace_turn::providers(), recent, view })
+    Ok(Boot {
+        version: env!("CARGO_PKG_VERSION"),
+        providers: agent::workspace_turn::providers(),
+        recent,
+        view,
+    })
 }
 #[tauri::command]
-fn subscribe(app: State<'_, App>, channel: Channel<Envelope>) {
+fn subscribe(app: State<'_, App>, links: State<'_, link::Pending>, channel: Channel<Envelope>) {
     *app.sink.lock().unwrap_or_else(PoisonError::into_inner) = Some(channel);
+    // A link that started the app waits until the window can hear it.
+    link::deliver(&app, &links);
 }
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -279,9 +319,15 @@ fn guard(app: State<'_, App>, dirty: bool) {
 fn at_risk(app: &App) -> Option<&'static str> {
     let running = !app.runs.lock().unwrap_or_else(PoisonError::into_inner).is_empty();
     match (app.unsaved.load(Ordering::Acquire), running) {
-        (true, true) => Some("Hay archivos sin guardar y Luma todavía está trabajando."),
-        (true, false) => Some("Hay archivos sin guardar."),
-        (false, true) => Some("Luma todavía está trabajando. Si cerrás, la tarea se detiene."),
+        (true, true) => Some(lang::pick(
+            "Hay archivos sin guardar y Luma todavía está trabajando.",
+            "There are unsaved files and Luma is still working.",
+        )),
+        (true, false) => Some(lang::pick("Hay archivos sin guardar.", "There are unsaved files.")),
+        (false, true) => Some(lang::pick(
+            "Luma todavía está trabajando. Si cerrás, la tarea se detiene.",
+            "Luma is still working. Closing stops the task.",
+        )),
         _ => None,
     }
 }
@@ -302,16 +348,20 @@ fn on_close(window: &tauri::Window, event: &tauri::WindowEvent) {
     api.prevent_close();
     let window = window.clone();
     tauri::async_runtime::spawn(async move {
+        let close = lang::pick("Cerrar igual", "Close anyway");
         let answer = rfd::AsyncMessageDialog::new()
-            .set_title("¿Cerrar Covalos?")
+            .set_title(lang::pick("¿Cerrar Covalos?", "Close Covalos?"))
             .set_description(risk)
             .set_level(rfd::MessageLevel::Warning)
-            .set_buttons(rfd::MessageButtons::OkCancelCustom("Cerrar igual".into(), "Volver".into()))
+            .set_buttons(rfd::MessageButtons::OkCancelCustom(
+                close.into(),
+                lang::pick("Volver", "Go back").into(),
+            ))
             .set_parent(&window)
             .show()
             .await;
         if matches!(answer, rfd::MessageDialogResult::Ok)
-            || answer == rfd::MessageDialogResult::Custom("Cerrar igual".into())
+            || answer == rfd::MessageDialogResult::Custom(close.into())
         {
             agent::deny_inactive(&window.state::<App>(), 0);
             let _ = window.destroy();
@@ -320,8 +370,11 @@ fn on_close(window: &tauri::Window, event: &tauri::WindowEvent) {
 }
 #[tauri::command]
 async fn workspace_pick(app: State<'_, App>, window: tauri::WebviewWindow) -> Response<Option<View>> {
-    let picked =
-        rfd::AsyncFileDialog::new().set_title("Abrir proyecto").set_parent(&window).pick_folder().await;
+    let picked = rfd::AsyncFileDialog::new()
+        .set_title(lang::pick("Abrir proyecto", "Open project"))
+        .set_parent(&window)
+        .pick_folder()
+        .await;
     let Some(folder) = picked else { return Ok(None) };
     let root = files::root(folder.path())?;
     let name =
@@ -472,9 +525,7 @@ fn replay_rewind(
     turn: String,
     count: usize,
 ) -> Response<Vec<String>> {
-    with_restore(&app, epoch, &thread, |root, ws| {
-        history::rewind(&app.data, root, ws, &thread, &turn, count)
-    })
+    with_restore(&app, epoch, &thread, |root, ws| history::rewind(&app.data, root, ws, &thread, &turn, count))
 }
 #[tauri::command(async)]
 fn usage_spent(app: State<'_, App>) -> Response<Vec<store::Spent>> {
@@ -574,7 +625,18 @@ fn turn_stop(app: State<'_, App>, epoch: u32, thread: String) -> Response<()> {
 }
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // A second launch, such as a clicked link, goes to the open window. QA runs beside it.
+    #[cfg(not(feature = "qa"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+    }));
+    builder
+        .plugin(tauri_plugin_deep_link::init())
+        .manage(link::Pending::default())
         .manage(Arc::new(workspace_bridge::Runtime::default()))
         .setup(|app| {
             let data = if cfg!(feature = "qa") {
@@ -627,6 +689,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             #[cfg(not(feature = "qa"))]
             let window = window.center();
             window.build()?;
+            link::listen(app.handle());
             Ok(())
         })
         .on_window_event(on_close)
@@ -714,7 +777,10 @@ fn main() {
         }
         rfd::MessageDialog::new()
             .set_title("Covalos")
-            .set_description(format!("No se pudo iniciar Covalos.\n{error}"))
+            .set_description(format!(
+                "{}\n{error}",
+                lang::pick("No se pudo iniciar Covalos.", "Covalos couldn't start.")
+            ))
             .set_level(rfd::MessageLevel::Error)
             .show();
     }
