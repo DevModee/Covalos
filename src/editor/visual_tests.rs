@@ -1187,6 +1187,7 @@ fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
         "home-nocturne",
         // Last: its agents stay alive and would show up in the other captures.
         "luma-notch",
+        "agent-workspace",
     ];
     const SETTLE_FRAMES: usize = 45;
 
@@ -1218,6 +1219,64 @@ fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
                 "clean-code-floating" => {
                     self.editor.detach(0);
                     self.editor.detach(1);
+                }
+                "agent-workspace" => {
+                    use super::agent_chat::git;
+                    git(&self.root, &["init", "-q"]).unwrap();
+                    git(&self.root, &["add", "."]).unwrap();
+                    git(
+                        &self.root,
+                        &[
+                            "-c",
+                            "user.email=demo@example.org",
+                            "-c",
+                            "user.name=Demo",
+                            "-c",
+                            "commit.gpgsign=false",
+                            "commit",
+                            "-qm",
+                            "Example",
+                        ],
+                    )
+                    .unwrap();
+                    let file = self.root.join("src/report.rs");
+                    let text = std::fs::read_to_string(&file).unwrap();
+                    std::fs::write(
+                        &file,
+                        text.replace(
+                            "Kind::Debit | Kind::Refund => -1.0,",
+                            "Kind::Debit => -1.0,\n            Kind::Refund => 1.0,",
+                        ),
+                    )
+                    .unwrap();
+                    std::fs::write(
+                        self.root.join("tests/refund.rs"),
+                        "#[test] fn refunds_restore_balance() { assert_eq!(30 - 10 + 10, 30); }",
+                    )
+                    .unwrap();
+                    let runtime = self.editor.hub.agents.runtime.as_mut().unwrap();
+                    let m = &mut runtime.sessions[0].meta;
+                    for (kind, text) in [
+                        (
+                            "you",
+                            "Fix the sign of a refund. Check that a debit followed by a full refund restores the original balance.",
+                        ),
+                        (
+                            "agent",
+                            "The summary was subtracting both debits and refunds. I split the match arms in src/report.rs so a refund credits the account. The regression test is ready to run.",
+                        ),
+                    ] {
+                        m.log.push(crate::agents_runtime::LogLine {
+                            at_ms: covalos_agents::now_ms(),
+                            kind: kind.into(),
+                            text: text.into(),
+                        });
+                    }
+                    let id = m.id.to_string();
+                    self.editor.restore_chat_layout();
+                    self.editor.select_task(Some(id));
+                    self.editor.hub.focus_agents("sessions");
+                    self.editor.hub_open = true;
                 }
                 "luma-notch" => {
                     // The chat panel would show the fixture account's placeholder model.
@@ -1325,6 +1384,13 @@ fn capture_site_screens() -> Result<(), Box<dyn std::error::Error>> {
                 })
             });
             if let Some(image) = shot {
+                if image.size[0] < 400 {
+                    ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+                    self.requested = false;
+                    self.settle = 0;
+                    ctx.request_repaint();
+                    return;
+                }
                 assert_eq!(
                     [image.size[0] as u32, image.size[1] as u32],
                     self.size,

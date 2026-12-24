@@ -1,0 +1,619 @@
+.map {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+.map-top {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 10px;
+	min-height: 42px;
+	padding: 0 8px 0 14px;
+}
+.map-top {
+	border-bottom: 1px solid var(--line);
+}
+.map-top small {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.map-top .segmented {
+	flex: none;
+	height: 28px;
+}
+.map-top .segmented button {
+	height: 100%;
+	padding: 0 10px;
+	font-size: 12.5px;
+}
+.map-wait {
+	display: grid;
+	flex: 1;
+	place-items: center;
+	margin: 0;
+	padding: 20px;
+	color: var(--muted);
+	text-align: center;
+}
+
+/* The web of files and what is known about the chosen one. */
+.net {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-height: 0;
+	container: net / inline-size;
+}
+.net-field {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+}
+.net-field canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	outline-offset: -4px;
+	touch-action: none;
+}
+.net-tools {
+	position: absolute;
+	bottom: 12px;
+	left: 12px;
+	display: grid;
+	overflow: hidden;
+	background: var(--elevated);
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+	box-shadow: 0 8px 20px var(--shadow);
+}
+.net-tools .icon {
+	width: 32px;
+	height: 31px;
+	border-radius: 0;
+}
+.net-tools .icon + .icon {
+	border-top: 1px solid var(--line);
+}
+.net-tools svg {
+	width: 15px;
+	height: 15px;
+}
+.net-mine {
+	position: absolute;
+	bottom: 12px;
+	left: 56px;
+	height: 31px;
+	padding: 0 11px;
+	font-size: 12.5px;
+	color: var(--muted);
+	background: var(--elevated);
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+	box-shadow: 0 8px 20px var(--shadow);
+}
+.net-mine:hover {
+	color: var(--heading);
+}
+.net-mine[aria-pressed="true"] {
+	color: var(--accent);
+	border-color: var(--accent);
+}
+.net-side {
+	display: flex;
+	flex: 0 0 clamp(206px, 34cqi, 280px);
+	flex-direction: column;
+	min-height: 0;
+	font-size: 13px;
+	background: color-mix(in srgb, var(--elevated) 45%, var(--surface));
+	border-left: 1px solid var(--line);
+}
+.net-search {
+	display: flex;
+	flex: none;
+	gap: 8px;
+	align-items: center;
+	height: 40px;
+	padding: 0 12px;
+	border-bottom: 1px solid var(--line);
+}
+.net-search:focus-within {
+	box-shadow: inset 0 -1px var(--focus);
+}
+.net-search svg {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	color: var(--muted);
+}
+.net-search input {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	padding: 0;
+	font-size: 13px;
+	color: var(--text);
+	background: none;
+	border: 0;
+	outline: 0;
+}
+.net-scroll {
+	flex: 1;
+	min-height: 0;
+	padding: 10px 8px 14px;
+	overflow-y: auto;
+}
+.net-scroll h4 {
+	display: flex;
+	gap: 7px;
+	align-items: center;
+	margin: 14px 6px 4px;
+	font-size: 12px;
+	font-weight: 560;
+	color: var(--muted);
+}
+.net-scroll h4[data-kind]::before {
+	width: 12px;
+	height: 2px;
+	content: "";
+	background: var(--focus);
+	border-radius: 2px;
+}
+.net-scroll h4[data-kind="users"]::before {
+	background: var(--warning);
+}
+.net-scroll h4 small {
+	font-weight: 480;
+	color: var(--subtle);
+}
+.net-scroll p {
+	margin: 8px 6px;
+	line-height: 1.5;
+	color: var(--muted);
+}
+.net-scroll ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.net-scroll li button {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: flex-start;
+	width: 100%;
+	height: 28px;
+	padding: 0 7px;
+	font-size: 13px;
+	color: var(--text);
+	border-radius: var(--small-radius);
+}
+.net-scroll li button:hover {
+	color: var(--heading);
+	background: var(--hover);
+}
+.net-scroll li i {
+	flex: none;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+}
+.net-scroll li span {
+	flex: 1;
+	text-align: left;
+}
+.net-scroll li small {
+	flex: none;
+	max-width: 45%;
+	overflow: hidden;
+	font-size: 12px;
+	color: var(--subtle);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.net-groups button[aria-pressed="false"] {
+	opacity: 0.45;
+}
+.net-groups button[aria-pressed="false"] span {
+	text-decoration: line-through;
+}
+.net-start {
+	gap: 10px;
+	justify-content: flex-start;
+	width: 100%;
+	height: auto;
+	padding: 9px 11px;
+	text-align: left;
+	background: var(--elevated);
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+}
+.net-start:hover {
+	border-color: var(--accent);
+}
+.net-start svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+	color: var(--accent);
+}
+.net-start svg:last-child {
+	width: 14px;
+	color: var(--muted);
+}
+.net-start span {
+	display: grid;
+	flex: 1;
+	min-width: 0;
+}
+.net-start strong {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--heading);
+}
+.net-start small {
+	font-size: 12px;
+	color: var(--muted);
+}
+.net-tour {
+	margin-bottom: 12px;
+	padding: 11px 12px;
+	background: color-mix(in srgb, var(--accent) 7%, var(--elevated));
+	border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+	border-radius: var(--radius);
+}
+.net-tour small {
+	font-size: 12px;
+	color: var(--muted);
+}
+.net-tour p {
+	margin: 4px 0 10px;
+	color: var(--heading);
+}
+.net-tour > div {
+	display: flex;
+	gap: 6px;
+	justify-content: space-between;
+}
+.net-tour .button {
+	height: 30px;
+	padding: 0 12px;
+	font-size: 12.5px;
+}
+.net-node header {
+	display: flex;
+	gap: 6px;
+	align-items: start;
+	min-height: 0;
+	height: auto;
+	margin: 2px 0 0 6px;
+	padding: 0;
+	border: 0;
+}
+.net-node header > div {
+	display: grid;
+	flex: 1;
+	min-width: 0;
+}
+.net-node header strong {
+	font-size: 15px;
+	font-weight: 640;
+	color: var(--heading);
+}
+.net-node header small {
+	font-size: 12px;
+	color: var(--muted);
+}
+.net-node header .icon {
+	flex: none;
+	width: 26px;
+	height: 26px;
+}
+.net-node > p {
+	color: var(--text);
+	overflow-wrap: anywhere;
+}
+.net-actions {
+	display: flex;
+	gap: 6px;
+	margin: 0 6px;
+}
+.net-actions .button {
+	flex: 1;
+	justify-content: center;
+	height: 31px;
+	padding: 0 8px;
+	font-size: 12.5px;
+}
+.net-node .net-reach {
+	margin-top: 12px;
+	padding-left: 10px;
+	color: var(--warning);
+	border-left: 2px solid var(--warning);
+}
+.net-node .net-reach[data-none="true"] {
+	color: var(--muted);
+	border-color: var(--stroke);
+}
+.net-names {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin: 6px 6px 0;
+}
+.net-names button {
+	max-width: 100%;
+	height: 25px;
+	padding: 0 8px;
+	font-family: var(--mono, monospace);
+	font-size: 11.5px;
+	background: var(--hover);
+	border: 1px solid var(--line);
+	border-radius: var(--small-radius);
+}
+.net-names button:hover {
+	border-color: var(--stroke);
+}
+@container net (width < 500px) {
+	.net-side {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		max-height: 44%;
+		background: var(--elevated);
+		border-top: 1px solid var(--stroke);
+		border-left: 0;
+	}
+	.net-field {
+		margin-bottom: 40cqi;
+	}
+}
+
+/* The project as the parts of an app. */
+.parts {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	container-type: inline-size;
+	overflow-y: auto;
+}
+.parts-field {
+	position: relative;
+	display: grid;
+	flex: 1 0 auto;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 26px clamp(18px, 7cqi, 72px);
+	align-content: center;
+	align-items: center;
+	padding: 22px 20px;
+}
+.parts-field > svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+}
+.parts-field > svg path {
+	fill: none;
+	stroke: var(--stroke);
+	stroke-linecap: round;
+	transition:
+		stroke 180ms,
+		opacity 180ms;
+}
+.parts-field > svg path[data-own="true"],
+.parts-field > svg path[data-live="true"] {
+	stroke: var(--accent);
+}
+.parts-field > svg path[data-own="true"] {
+	opacity: 0.75;
+}
+.parts-field > svg path[data-dim="true"] {
+	opacity: 0.25;
+}
+.parts-field > svg path[data-live="true"] {
+	stroke-dasharray: 5 9;
+	animation: partsFlow 700ms linear infinite;
+}
+:root[data-motion="off"] .parts-field > svg path {
+	animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.parts-field > svg path {
+		animation: none !important;
+	}
+}
+@keyframes partsFlow {
+	to {
+		stroke-dashoffset: -14;
+	}
+}
+.parts-field section {
+	position: relative;
+	display: grid;
+	gap: 14px;
+	min-width: 0;
+}
+.parts-field section[data-column="help"] {
+	grid-column: 1 / -1;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px clamp(10px, 3cqi, 28px);
+}
+.parts-field h4 {
+	margin: 0 0 -5px 2px;
+	font-size: 12px;
+	font-weight: 560;
+	color: var(--muted);
+}
+[data-column="help"] h4 {
+	grid-column: 1 / -1;
+	margin-bottom: 0;
+}
+.part {
+	position: relative;
+	display: flex;
+	gap: 11px;
+	align-items: center;
+	width: 100%;
+	min-width: 0;
+	height: auto;
+	min-height: 64px;
+	padding: 11px 12px;
+	text-align: left;
+	background: linear-gradient(
+		170deg,
+		var(--elevated),
+		color-mix(in srgb, var(--elevated) 55%, var(--surface))
+	);
+	border: 1px solid var(--stroke);
+	border-radius: var(--card);
+	box-shadow:
+		inset 0 1px var(--glass-edge),
+		0 8px 20px var(--shadow);
+	transition:
+		border-color 180ms,
+		opacity 180ms,
+		transform 180ms var(--ease);
+}
+.part:hover {
+	border-color: color-mix(in srgb, var(--heading) 34%, var(--stroke));
+	transform: translateY(-1px);
+}
+.part[data-dim="true"] {
+	opacity: 0.45;
+}
+.part[aria-pressed="true"],
+.part[data-busy="true"] {
+	border-color: var(--accent);
+}
+.part[data-busy="true"] {
+	box-shadow:
+		0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent),
+		0 8px 26px color-mix(in srgb, var(--accent) 12%, var(--shadow));
+}
+.part > i {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	color: var(--heading);
+	background: var(--hover);
+	border-radius: var(--radius);
+}
+.part:is([data-busy="true"], [data-changed="true"]) > i {
+	color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 12%, var(--hover));
+}
+.part > i svg {
+	width: 17px;
+	height: 17px;
+}
+.part > span {
+	display: grid;
+	flex: 1;
+	gap: 1px;
+	min-width: 0;
+}
+.part strong {
+	font-size: 14px;
+	font-weight: 620;
+	color: var(--heading);
+}
+.part small {
+	font-size: 12px;
+	line-height: 1.35;
+	color: var(--muted);
+}
+.part em {
+	font-size: 12px;
+	font-style: normal;
+	font-weight: 560;
+	color: var(--accent);
+}
+.part > b {
+	align-self: start;
+	font-size: 12px;
+	font-weight: 520;
+	color: var(--subtle);
+}
+[data-column="help"] .part {
+	min-height: 52px;
+	padding: 8px 11px;
+	box-shadow: none;
+}
+.parts-about {
+	flex: none;
+	min-height: 116px;
+	padding: 12px 16px 13px;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--text);
+	border-top: 1px solid var(--line);
+}
+.parts-about ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+	align-items: center;
+	margin: 9px 0 0;
+	padding: 0;
+	list-style: none;
+}
+.parts-about li {
+	min-width: 0;
+}
+.parts-about button {
+	gap: 7px;
+	max-width: 210px;
+	height: 27px;
+	padding: 0 9px;
+	font-size: 12.5px;
+	background: var(--hover);
+	border: 1px solid var(--line);
+	border-radius: var(--small-radius);
+}
+.parts-about button:hover {
+	border-color: var(--stroke);
+}
+.parts-about button[data-changed="true"] {
+	border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.parts-about small {
+	font-size: 11.5px;
+	color: var(--muted);
+}
+@container (width < 620px) {
+	.part > :is(i, b) {
+		display: none;
+	}
+	.parts-field {
+		gap: 18px 14px;
+		padding: 16px 12px;
+	}
+	.part {
+		padding: 10px;
+	}
+}
+@container (width < 430px) {
+	.parts-field,
+	.parts-field section[data-column="help"] {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.part > i {
+		display: grid;
+	}
+}

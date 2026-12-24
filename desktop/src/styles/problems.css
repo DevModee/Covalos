@@ -1,0 +1,252 @@
+.problems {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+.problems > header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 4px 8px 4px 13px;
+}
+.problems > header p {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	color: var(--muted);
+	font-size: 12.5px;
+	line-height: 1.35;
+}
+.problems > header .button svg.lucide {
+	width: 13px;
+	height: 13px;
+}
+@container (width < 290px) {
+	.problems > header .button span,
+	.check-state .old {
+		display: none;
+	}
+}
+.problems > header .button {
+	flex: none;
+	gap: 6px;
+	height: 27px;
+	padding: 0 9px;
+	font-size: 12px;
+}
+.problems > header .icon,
+.check-row > .icon,
+.hand {
+	width: 26px;
+	height: 26px;
+	border-radius: var(--small-radius);
+}
+.problems .icon svg.lucide {
+	width: 14px;
+	height: 14px;
+}
+.problems-body {
+	flex: 1;
+	min-height: 0;
+	padding: 0 7px 14px;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+.problems h3 {
+	margin: 12px 0 4px;
+	padding: 0 6px;
+	color: var(--subtle);
+	font-size: 11.5px;
+	font-weight: 560;
+}
+.problem-group summary {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 32px;
+	padding: 0 3px 0 5px;
+	border-radius: var(--small-radius);
+	cursor: pointer;
+	list-style: none;
+}
+.problem-group summary:hover,
+.check-row:hover {
+	background: var(--hover);
+}
+.problem-group summary > svg {
+	width: 13px;
+	height: 13px;
+	color: var(--subtle);
+	transition: transform var(--motion) var(--ease);
+}
+.problem-group[open] summary > svg {
+	transform: rotate(90deg);
+}
+.problem-group b,
+.check-name b {
+	color: var(--heading);
+	font-size: 13px;
+	font-weight: 560;
+}
+.tally {
+	flex: 1;
+	color: var(--error);
+	font-variant-numeric: tabular-nums;
+}
+.check-row {
+	display: flex;
+	align-items: center;
+	gap: 1px;
+	padding-right: 3px;
+	border-radius: var(--radius);
+}
+.check-main {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 9px;
+	min-width: 0;
+	min-height: 44px;
+	padding: 5px 4px 5px 7px;
+	text-align: left;
+	border-radius: var(--radius);
+}
+.check-mark {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 16px;
+	height: 16px;
+	color: var(--muted);
+	border: 1.5px solid var(--stroke);
+	border-radius: 50%;
+}
+.check-mark svg.lucide {
+	width: 10px;
+	height: 10px;
+	stroke-width: 3;
+}
+[data-state="good"] > .check-row .check-mark {
+	color: var(--success);
+	border-color: color-mix(in srgb, var(--success) 55%, transparent);
+}
+[data-state="bad"] > .check-row .check-mark {
+	color: var(--error);
+	border-color: color-mix(in srgb, var(--error) 55%, transparent);
+}
+[data-state="running"] > .check-row .check-mark {
+	border-top-color: var(--accent);
+	animation: check-turn 900ms linear infinite;
+}
+.check[data-stale="true"]:not([data-state="running"]) .check-mark {
+	border-style: dashed;
+	opacity: 0.7;
+}
+@keyframes check-turn {
+	to {
+		transform: rotate(1turn);
+	}
+}
+.check-name {
+	display: grid;
+	flex: 1;
+	gap: 1px;
+	min-width: 0;
+}
+.check-name code {
+	color: var(--subtle);
+	font: 11px / 1.35 var(--mono);
+}
+.check-state {
+	flex: none;
+	color: var(--subtle);
+	font-size: 11.5px;
+	font-variant-numeric: tabular-nums;
+}
+[data-state="bad"]:not([data-stale="true"]) > .check-row .check-state {
+	color: var(--error);
+}
+.place {
+	padding-left: 6px;
+}
+.place p {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 27px;
+	margin: 0;
+	padding: 0 6px;
+	font-size: 12.5px;
+}
+.place p .clip:first-of-type {
+	flex: none;
+	max-width: 70%;
+}
+.place p small {
+	min-width: 0;
+	color: var(--subtle);
+}
+.problem {
+	position: relative;
+}
+.problem > button:first-child {
+	display: grid;
+	grid-template-columns: minmax(3ch, auto) 1fr;
+	align-items: start;
+	gap: 8px;
+	width: 100%;
+	padding: 4px 8px;
+	font-size: 12.5px;
+	line-height: 1.42;
+	text-align: left;
+	border-radius: var(--small-radius);
+}
+.problem > button:first-child:hover,
+.problem:focus-within > button:first-child {
+	background: var(--hover);
+}
+.problem small {
+	color: var(--error);
+	font: 11.5px / 1.55 var(--mono);
+	text-align: right;
+}
+.problem [data-warning="true"] small {
+	color: var(--warning);
+}
+.problem span {
+	display: -webkit-box;
+	overflow: hidden;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+}
+/* It appears over the end of the text, so the list does not lose width to it. */
+.problem .hand {
+	position: absolute;
+	top: 1px;
+	right: 2px;
+	background: var(--hover);
+	opacity: 0;
+}
+.problem:hover .hand,
+.problem .hand:focus-visible {
+	opacity: 1;
+}
+.check-output {
+	max-height: 230px;
+	margin: 2px 4px 8px;
+	padding: 9px 11px;
+	overflow: auto;
+	color: var(--muted);
+	font: 11px / 1.5 var(--mono);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+.tabs button[data-alert="true"] svg.lucide {
+	color: var(--error);
+}

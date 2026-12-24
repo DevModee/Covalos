@@ -194,6 +194,11 @@ fn card_frame(attention: bool) -> egui::Frame {
 }
 
 impl Editor {
+    pub(in super::super) fn activity_summary(&self) -> Option<String> {
+        let (running, waiting) = self.companion.counts();
+        (running + waiting > 0 || self.hub.approval_pending()).then(|| self.island_summary().0)
+    }
+
     fn island_summary(&self) -> (String, State) {
         let (running, waiting) = self.companion.counts();
         if waiting > 0 || self.hub.approval_pending() {
@@ -774,7 +779,13 @@ impl Editor {
             },
             super::super::motion::PANEL,
         );
-        if presence <= 0.001 && p <= 0.001 {
+        if p <= 0.001
+            && (presence <= 0.001
+                || ctx.data(|d| {
+                    d.get_temp::<bool>(egui::Id::new("command-visible"))
+                        .unwrap_or(false)
+                }))
+        {
             self.companion_toast(ctx);
             return;
         }

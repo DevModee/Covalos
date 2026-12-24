@@ -1,0 +1,92 @@
+@font-face {
+	font-family: Geist;
+	src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")
+		format("woff2");
+	font-weight: 100 900;
+	font-display: swap;
+}
+@font-face {
+	font-family: "JetBrains Mono";
+	src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2")
+		format("woff2");
+	font-weight: 100 800;
+	font-display: swap;
+}
+:root {
+	--meta: 12px;
+	font-family: Geist, "Segoe UI", system-ui, sans-serif;
+	font-size: 14px;
+	line-height: 1.45;
+	color: var(--text);
+	background: var(--canvas);
+	accent-color: var(--accent);
+	font-variant-numeric: tabular-nums;
+	-webkit-font-smoothing: antialiased;
+}
+* {
+	box-sizing: border-box;
+	scrollbar-width: thin;
+	scrollbar-color: var(--stroke) transparent;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+pre {
+	margin: 0;
+}
+body {
+	overflow: hidden;
+	background: var(--canvas);
+}
+h1 {
+	font-size: clamp(23px, 2vw, 32px);
+	font-weight: 700;
+	letter-spacing: -0.95px;
+	line-height: 1.15;
+	color: var(--heading);
+}
+h2 {
+	font-size: 1.07em;
+	font-weight: 610;
+	letter-spacing: -0.2px;
+	color: var(--heading);
+}
+strong {
+	font-weight: 610;
+	color: var(--heading);
+}
+small,
+.meta {
+	font-size: var(--meta);
+	font-weight: 440;
+	color: var(--muted);
+}
+svg.lucide {
+	width: 18px;
+	height: 18px;
+	flex: none;
+	stroke-width: 1.8;
+}
+code,
+pre {
+	font-family: var(--mono);
+	font-size: 0.93em;
+}
+.clip {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

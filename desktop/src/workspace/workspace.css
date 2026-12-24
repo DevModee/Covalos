@@ -1,0 +1,434 @@
+.ws-plain {
+	grid-column: 2 / -1;
+	align-self: center;
+	padding: 24px;
+}
+.ws-trigger[data-listening="true"] {
+	color: var(--accent);
+}
+.ws-dialog {
+	width: min(840px, calc(100vw - 36px));
+	height: min(568px, calc(100dvh - 36px));
+	max-width: none;
+	max-height: none;
+	border-radius: min(var(--card), 12px);
+	border: 1px solid var(--glass-edge);
+	background: color-mix(in srgb, var(--panel) 90%, transparent);
+	backdrop-filter: blur(28px) saturate(1.25);
+	box-shadow:
+		inset 0 1px var(--glass-edge),
+		0 20px 66px var(--shadow);
+	overflow: hidden;
+}
+:root[data-glass="false"] .ws-dialog {
+	background: var(--panel);
+}
+.ws-dialog[open] {
+	display: grid;
+	grid-template: auto minmax(0, 1fr) / 176px minmax(0, 1fr);
+	animation: ws-appear var(--enter) var(--ease);
+}
+.ws-top {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 54px;
+	padding: 8px 12px 8px 20px;
+	border-bottom: 1px solid var(--glass-edge);
+}
+:where(.ws-dialog) fieldset {
+	border: 0;
+	padding: 0;
+	margin: 0;
+	min-width: 0;
+}
+.ws-top > svg {
+	color: var(--accent);
+}
+.ws-top .icon {
+	margin-left: auto;
+}
+.ws-sections {
+	padding: 16px 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	overflow-y: auto;
+}
+.ws-sections button {
+	position: relative;
+	min-height: var(--row);
+	padding: 6px 10px;
+	color: var(--muted);
+	font-size: 0.94rem;
+}
+.ws-sections button:hover {
+	background: var(--hover);
+	color: var(--heading);
+}
+.ws-sections button[aria-pressed="true"] {
+	color: var(--heading);
+	background: var(--selected);
+	box-shadow: inset 0 0 0 1px var(--glass-edge);
+}
+.ws-sections button[aria-pressed="true"] svg {
+	color: var(--accent);
+}
+.ws-sections button[aria-pressed="true"]::before {
+	content: "";
+	height: 16px;
+	width: 2px;
+	background: var(--accent);
+	position: absolute;
+	left: 0;
+	border-radius: 1px;
+}
+.ws-on {
+	position: absolute;
+	right: 8px;
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--success);
+	overflow: hidden;
+	text-indent: -999px;
+}
+.ws-body {
+	min-width: 0;
+	overflow: auto;
+	padding: 25px clamp(18px, 3vw, 32px) 32px;
+	background: var(--surface);
+	border-left: 1px solid var(--glass-edge);
+	overflow-wrap: anywhere;
+}
+.ws-body h2 {
+	font-size: 1.26rem;
+	font-weight: 625;
+	margin-bottom: 4px;
+	letter-spacing: -0.4px;
+}
+.ws-body :is(p, small, .ws-intent) {
+	color: var(--muted);
+	line-height: 1.5;
+}
+.ws-body p {
+	font-size: 0.94rem;
+}
+.ws-body :is(.ws-error, p.ws-error) {
+	color: var(--error);
+}
+.ws-body > p,
+.ws-body > div > p,
+.ws-dialog > p {
+	margin-block: 14px;
+}
+.ws-dialog > p {
+	grid-column: 1 / -1;
+	padding-inline: 20px;
+}
+.ws-line,
+.ws-actions,
+.ws-target,
+.ws-policy,
+.ws-checks,
+.ws-filter,
+.ws-intent span {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.ws-line {
+	justify-content: space-between;
+}
+.ws-body .button,
+.ws-command .button {
+	flex: none;
+	justify-content: center;
+	gap: 7px;
+	padding: 0 13px;
+	height: 35px;
+	border-radius: min(var(--radius), 7px);
+	font-size: 0.94rem;
+}
+.ws-dialog svg.lucide,
+.ws-command svg.lucide {
+	width: 16px;
+	height: 16px;
+}
+.ws-body :is(.ws-form, .ws-task, label, .ws-intent, .ws-comparison article) {
+	display: grid;
+	gap: 9px;
+	min-width: 0;
+}
+.ws-form {
+	margin: 19px 0;
+	padding: 16px;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: min(var(--large-radius), 10px);
+}
+.ws-form.ws-arena {
+	margin: 12px 0 0;
+	padding-block: 13px;
+}
+.ws-form :is(label, .ws-target) {
+	font-size: 0.94rem;
+	color: var(--heading);
+	font-weight: 550;
+}
+.ws-form :is(input, textarea, select) {
+	display: block;
+	padding: 8px 10px;
+	font-weight: 410;
+	background: var(--surface);
+	border-radius: var(--small-radius);
+	border: 1px solid var(--stroke);
+	color: var(--text);
+	width: 100%;
+	min-width: 0;
+	resize: vertical;
+}
+.ws-form select {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-block: 0;
+}
+.ws-form :is(input, textarea)::placeholder {
+	color: var(--subtle);
+}
+.ws-form > .button {
+	justify-self: start;
+	margin-top: 4px;
+}
+.ws-filter {
+	margin-top: 18px;
+	border-bottom: 1px solid var(--line);
+	gap: 21px;
+}
+.ws-filter button {
+	color: var(--muted);
+	height: 38px;
+	font-size: 0.94rem;
+	border-bottom: 2px solid transparent;
+	border-radius: 0;
+}
+.ws-filter button[aria-pressed="true"] {
+	color: var(--heading);
+	border-color: var(--accent);
+}
+.ws-actions,
+.ws-checks {
+	flex-wrap: wrap;
+}
+.ws-actions button,
+.ws-body .ws-link {
+	color: var(--muted);
+	font-size: 0.92rem;
+	gap: 6px;
+	min-height: 28px;
+}
+.ws-actions button:hover:enabled {
+	color: var(--heading);
+}
+.ws-body .ws-link {
+	color: var(--link);
+}
+.ws-body .ws-link:hover:enabled {
+	text-decoration: underline;
+	color: var(--link);
+}
+.ws-task,
+.ws-decision,
+.ws-shadow {
+	padding: 17px 0;
+	border-bottom: 1px solid var(--line);
+}
+.ws-task .ws-line {
+	align-items: baseline;
+}
+.ws-task .ws-line small {
+	white-space: nowrap;
+}
+.ws-task strong,
+.ws-decision p {
+	white-space: pre-wrap;
+}
+.ws-intent {
+	font-size: var(--meta);
+	gap: 5px;
+}
+.ws-intent code {
+	display: block;
+	white-space: pre-wrap;
+}
+.ws-empty {
+	display: grid;
+	justify-items: center;
+	text-align: center;
+	align-content: center;
+	gap: 6px;
+	min-height: 235px;
+}
+.ws-empty svg.lucide {
+	width: 26px;
+	height: 26px;
+	margin-bottom: 7px;
+	color: var(--subtle);
+}
+.ws-checks {
+	margin-top: 18px;
+}
+.ws-shadow {
+	margin-top: 20px;
+	border-top: 1px solid var(--line);
+}
+.ws-shadow p,
+.ws-policy p {
+	margin-top: 3px;
+}
+.ws-policy {
+	align-items: flex-start;
+	border-block: 1px solid var(--line);
+	padding-block: 9px;
+	margin-top: 2px;
+}
+.ws-policy svg {
+	color: var(--accent);
+	margin-top: 2px;
+}
+.ws-pair {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 13px;
+}
+.ws-comparison article {
+	align-content: start;
+	margin-top: 10px;
+	border-top: 1px solid var(--stroke);
+	padding: 14px 0;
+}
+.ws-report {
+	margin-top: 18px;
+}
+.ws-report details {
+	border-bottom: 1px solid var(--line);
+}
+.ws-report > small {
+	display: block;
+	margin-top: 12px;
+	color: var(--muted);
+}
+.ws-report summary,
+.ws-intent summary {
+	cursor: pointer;
+}
+.ws-report summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 9px;
+	padding: 12px 0;
+}
+.ws-report summary span {
+	margin-left: auto;
+}
+.ws-report summary::after {
+	content: "›";
+	color: var(--muted);
+	font-size: 18px;
+}
+.ws-report details[open] summary::after {
+	transform: rotate(90deg);
+}
+.ws-report [data-result="passed"] :is(svg, span) {
+	color: var(--success);
+}
+.ws-report [data-result="failed"] :is(svg, span) {
+	color: var(--error);
+}
+.ws-report [data-result="unavailable"] :is(svg, span) {
+	color: var(--muted);
+}
+.ws-report pre,
+.ws-comparison pre {
+	border: 1px solid var(--line);
+	border-radius: var(--small-radius);
+	background: var(--canvas);
+	color: var(--text);
+	white-space: pre-wrap;
+	word-break: break-word;
+	max-height: 210px;
+	margin: 0 0 10px;
+	overflow: auto;
+	padding: 12px;
+	font-size: var(--meta);
+}
+.ws-command .button {
+	max-width: 100%;
+	color: var(--link);
+}
+@media (max-width: 790px) {
+	.ws-dialog[open] {
+		grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+	}
+	.ws-top {
+		min-height: 46px;
+	}
+	.ws-sections {
+		flex-direction: row;
+		flex-wrap: wrap;
+		padding: 6px 10px;
+	}
+	.ws-sections button {
+		min-height: 32px;
+		padding: 4px 10px;
+	}
+	.ws-sections button:has(.ws-on) {
+		padding-right: 20px;
+	}
+	.ws-body {
+		border: 0;
+		border-top: 1px solid var(--line);
+		padding-top: 18px;
+	}
+	.ws-empty {
+		min-height: 140px;
+	}
+}
+@media (max-width: 560px) {
+	.ws-pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ws-line {
+		flex-wrap: wrap;
+	}
+}
+.ws-dialog[data-compact="true"][open] {
+	width: min(570px, calc(100vw - 36px));
+	height: fit-content;
+	max-height: calc(100dvh - 36px);
+	grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+.ws-dialog[data-compact="true"] .ws-body {
+	border: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+	.ws-dialog {
+		background: var(--panel);
+		backdrop-filter: none;
+	}
+}
+@keyframes ws-appear {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	:root:not([data-icons="false"]) .ws-trigger:hover svg {
+		transform: translateY(-1px);
+		transition: transform var(--motion) var(--ease);
+	}
+}

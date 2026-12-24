@@ -171,7 +171,12 @@ fn bytes(name: &str) -> &'static [u8] {
         "covalos_mark" => crate::brand::MARK_PNG,
         "covalos_mark_mono" => crate::brand::MARK_MONO_PNG,
         "covalos_app" => crate::brand::APP_ICON_PNG,
-        "luma" => include_bytes!("../../assets/identity/luma.png"),
+        "luma-idle" => include_bytes!("../../assets/identity/luma-idle.png"),
+        "luma-coding" => include_bytes!("../../assets/identity/luma-coding.png"),
+        "luma-thinking" => include_bytes!("../../assets/identity/luma-thinking.png"),
+        "luma-approval" => include_bytes!("../../assets/identity/luma-approval.png"),
+        "luma-done" => include_bytes!("../../assets/identity/luma-done.png"),
+        "luma-sleep" => include_bytes!("../../assets/identity/luma-sleep.png"),
         "brand_claude" => include_bytes!("../../assets/brands/claude.png"),
         "brand_claudecode" => include_bytes!("../../assets/brands/claudecode.png"),
         "brand_gemini" => include_bytes!("../../assets/brands/googlegemini.png"),
@@ -324,12 +329,12 @@ fn project_icon(root: &Path) -> Option<egui::ColorImage> {
         })
 }
 
-/// Snap a square icon rect to whole physical pixels so small icons stay sharp.
+/// Snap both dimensions of an icon rect to whole physical pixels so small icons stay sharp.
 fn snap(ctx: &Context, rect: Rect) -> Rect {
     let ppp = ctx.pixels_per_point();
-    let side = (rect.width() * ppp).round() / ppp;
-    let min = ((rect.center() - egui::Vec2::splat(side / 2.0)).to_vec2() * ppp).round() / ppp;
-    Rect::from_min_size(min.to_pos2(), egui::Vec2::splat(side))
+    let size = (rect.size() * ppp).round() / ppp;
+    let min = ((rect.center() - size * 0.5).to_vec2() * ppp).round() / ppp;
+    Rect::from_min_size(min.to_pos2(), size)
 }
 
 pub(super) fn paint(ui: &egui::Ui, rect: Rect, name: &'static str) {
@@ -455,11 +460,22 @@ mod tests {
         assert_eq!(file_name(Path::new("App.sln")), "visualstudio");
         assert_eq!(file_name(Path::new("tsconfig.base.json")), "tsconfig");
         assert_eq!(folder_name(Path::new("src"), true), "folder-src-open");
+        let portrait = Rect::from_center_size(egui::pos2(50.0, 40.0), egui::vec2(80.0, 64.0));
+        assert_eq!(snap(&ctx, portrait).size(), portrait.size());
+        for pose in [
+            "luma-idle",
+            "luma-coding",
+            "luma-thinking",
+            "luma-approval",
+            "luma-done",
+            "luma-sleep",
+        ] {
+            assert_eq!(texture(&ctx, pose).size(), [480, 384]);
+        }
         for brand in [
             "covalos_mark",
             "covalos_mark_mono",
             "covalos_app",
-            "luma",
             "brand_claude",
             "brand_gemini",
             "brand_antigravity",

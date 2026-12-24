@@ -243,8 +243,8 @@ const SETTINGS_ITEMS: &[(&str, &str, SettingsSection)] = &[
         SettingsSection::Terminal,
     ),
     (
-        "ASCII Luma",
-        "terminal mascot mascota luma ascii",
+        "Luma",
+        "terminal mascot mascota luma",
         SettingsSection::Terminal,
     ),
     (

@@ -1,0 +1,448 @@
+:root[data-accent="ice"] {
+	--accent: #bcd9ff;
+	--accent-hover: #d6e8ff;
+}
+:root[data-accent="peach"] {
+	--accent: #ffc6a3;
+	--accent-hover: #ffd9c1;
+}
+:root[data-theme="light"][data-accent="ice"] {
+	--accent: #1d5fbf;
+	--accent-hover: #174d9c;
+}
+:root[data-theme="light"][data-accent="peach"] {
+	--accent: #9c4413;
+	--accent-hover: #80360d;
+}
+:root[data-contrast="true"] {
+	--muted: var(--text);
+	--subtle: var(--text);
+	--code-comment: var(--text);
+	--line: color-mix(in srgb, var(--text) 40%, var(--canvas));
+	--stroke: color-mix(in srgb, var(--heading) 55%, var(--canvas));
+}
+:root[data-density="compact"] {
+	--pad: clamp(14px, 1.5vw, 24px);
+	--gap: 11px;
+	--row: 32px;
+}
+:root[data-density="relaxed"] {
+	--pad: clamp(26px, 2.8vw, 52px);
+	--gap: 23px;
+	--row: 44px;
+}
+:root[data-text="large"] {
+	font-size: 16px;
+	--meta: 14px;
+}
+:root[data-thumbnails="small"] {
+	--tile: 145px;
+}
+:root[data-thumbnails="large"] {
+	--tile: 244px;
+}
+:root[data-round="less"] {
+	--small-radius: 3px;
+	--radius: 4px;
+	--large-radius: 5px;
+	--card: 6px;
+}
+:root[data-round="more"] {
+	--small-radius: 8px;
+	--radius: 11px;
+	--large-radius: 14px;
+	--card: 18px;
+}
+:root[data-glass="false"] {
+	--glass: var(--panel);
+	*,
+	::backdrop {
+		backdrop-filter: none !important;
+	}
+	.main[data-mode="ide"]:not([data-dock="folded"]) .chat {
+		background: var(--elevated);
+	}
+}
+:root[data-float="false"] .luma :is(.luma-float, .luma-sway, .luma-shadow) {
+	animation: none;
+}
+:root[data-chat-width="wide"] {
+	--chat-half: 500px;
+}
+:root[data-motion="quick"] {
+	--motion: 80ms;
+	--enter: 115ms;
+}
+:root[data-icons="false"] svg.lucide * {
+	animation: none !important;
+}
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after,
+:root[data-motion="off"] ::backdrop {
+	animation: none !important;
+	transition: none !important;
+	scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after,
+	::backdrop {
+		animation: none !important;
+		transition: none !important;
+		scroll-behavior: auto !important;
+	}
+}
+@media (forced-colors: active) {
+	button,
+	.composer,
+	.menu,
+	dialog {
+		border: 1px solid ButtonBorder;
+	}
+	[aria-current="true"],
+	[aria-pressed="true"],
+	[aria-selected="true"] {
+		outline: 2px solid Highlight;
+	}
+}
+
+/* The box: what comes next, in the place of the text. */
+.writing {
+	position: relative;
+	display: grid;
+}
+.writing:has(.take) textarea {
+	padding-right: 62px;
+}
+.take {
+	position: absolute;
+	top: 11px;
+	right: 12px;
+	height: 24px;
+	padding: 0 3px;
+	opacity: 0.75;
+}
+.take:is(:hover, :focus-visible) {
+	opacity: 1;
+}
+.quote[data-kind="lean"][data-on="true"] {
+	background: color-mix(in srgb, var(--accent) 9%, var(--hover));
+	border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+}
+.carried .quote:is([data-kind="lean"], [data-kind="reads"]) {
+	max-width: 100%;
+	padding-right: 11px;
+}
+.quote[data-kind="lean"][data-on="true"] svg.lucide,
+.bar .branch-button[data-ready="true"] {
+	color: var(--accent);
+}
+.remember {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 8px 12px;
+	font-size: 13px;
+	line-height: 1.45;
+	color: var(--muted);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+.remember svg {
+	flex: none;
+	width: 15px;
+	height: 15px;
+	color: var(--accent);
+}
+.remember span {
+	flex: 1;
+	min-width: 0;
+}
+.remember :is(small, .link) {
+	flex: none;
+}
+
+/* The main conversation and its branches. */
+.family {
+	display: flex;
+	flex: none;
+	gap: 2px;
+	align-items: center;
+	padding: 6px 12px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	border-bottom: 1px solid var(--line);
+}
+.family button {
+	flex: none;
+	gap: 7px;
+	max-width: 190px;
+	height: 28px;
+	padding: 0 10px;
+	font-size: 12.5px;
+	color: var(--muted);
+	border-radius: var(--small-radius);
+}
+.family button:hover {
+	color: var(--heading);
+	background: var(--hover);
+}
+.family button[aria-selected="true"] {
+	color: var(--heading);
+	background: var(--selected);
+}
+.family button.icon {
+	width: 28px;
+	padding: 0;
+}
+.family svg.lucide {
+	width: 14px;
+	height: 14px;
+}
+.family .ring {
+	color: var(--accent);
+}
+
+/* Tasks: project and time, subject, last message and who worked on it. */
+.task .latest .clip {
+	flex: 1;
+	font-size: 12px;
+}
+.task strong svg.lucide {
+	display: inline-block;
+	width: 13px;
+	height: 13px;
+	margin: 0 5px -2px 0;
+	color: var(--muted);
+}
+.task .state {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+	color: var(--muted);
+	white-space: nowrap;
+}
+.task .state .dot {
+	width: 6px;
+	height: 6px;
+}
+.task .provider-mini {
+	gap: 4px;
+}
+.task .provider-mini > span {
+	display: inline-flex;
+}
+[data-brief="true"] li:is(:hover, :focus-within):has(.quick-actions) .state {
+	visibility: hidden;
+}
+.foot {
+	justify-content: space-between;
+	gap: 0;
+}
+.foot > .icon {
+	flex: 0 1 32px;
+	min-width: 24px;
+}
+
+/* Pull requests and issues. */
+.menu.github {
+	width: min(340px, calc(100vw - 24px));
+	inset: auto auto 58px 12px;
+	max-height: min(420px, 70vh);
+	padding: 10px;
+	overflow-y: auto;
+}
+.menu.github h4 {
+	margin: 2px 6px 8px;
+	font-size: 13px;
+	color: var(--heading);
+}
+.menu.github p {
+	margin: 4px 6px 8px;
+	font-size: 13px;
+	color: var(--muted);
+}
+.menu.github ul {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.menu.github li {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+.menu.github li > button:first-child {
+	display: grid;
+	flex: 1;
+	gap: 2px;
+	justify-items: start;
+	min-width: 0;
+	height: auto;
+	padding: 7px 8px;
+	text-align: left;
+	border-radius: var(--small-radius);
+}
+.menu.github li > button:first-child:hover {
+	background: var(--hover);
+}
+.menu.github small {
+	color: var(--muted);
+}
+.menu.github li > button:first-child > :is(span, small) {
+	display: block;
+	max-width: 100%;
+}
+.menu.github li > .icon {
+	flex: none;
+	width: 30px;
+	height: 30px;
+	min-height: 0;
+	padding: 0;
+}
+nav .updates {
+	inset: auto auto calc(anchor(top) + 10px) 12px;
+	position-try-fallbacks: none;
+}
+.starter {
+	padding: 10px 12px;
+}
+.setting + .starter {
+	border-top: 1px solid var(--line);
+}
+.starter textarea {
+	display: block;
+	width: 100%;
+	min-height: 78px;
+	padding: 9px 11px;
+	line-height: 1.5;
+	color: var(--heading);
+	resize: vertical;
+	background: var(--canvas);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+.starter textarea:focus-visible {
+	border-color: var(--focus);
+	outline: 0;
+}
+
+/* Asked first: what is missing, with the best option chosen. */
+.bar .ask-button[aria-pressed="true"] {
+	color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.questions {
+	display: grid;
+	gap: 15px;
+	padding: 14px 15px;
+	background: var(--elevated);
+	border: 1px solid var(--stroke);
+	border-radius: var(--card);
+	box-shadow:
+		inset 0 1px var(--glass-edge),
+		0 8px 20px var(--shadow);
+}
+.questions h4 {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	margin: 0;
+	font-size: 13px;
+	font-weight: 560;
+	color: var(--muted);
+}
+.questions h4 svg {
+	width: 16px;
+	height: 16px;
+	color: var(--accent);
+}
+.questions fieldset {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+.questions legend {
+	overflow-wrap: anywhere;
+	margin-bottom: 8px;
+	padding: 0;
+	font-weight: 580;
+	color: var(--heading);
+}
+.questions fieldset > div {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.questions fieldset button {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+	height: auto;
+	min-height: 32px;
+	padding: 6px 11px;
+	font-size: 13px;
+	line-height: 1.35;
+	text-align: left;
+	white-space: normal;
+	background: var(--hover);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+.questions fieldset button:has(small) {
+	display: grid;
+	gap: 3px;
+}
+.questions fieldset small {
+	color: var(--muted);
+}
+.questions fieldset button[aria-pressed="false"]:hover:enabled {
+	border-color: var(--stroke);
+}
+.questions fieldset button[aria-pressed="true"] {
+	color: var(--heading);
+	background: color-mix(in srgb, var(--accent) 13%, var(--hover));
+	border-color: var(--accent);
+}
+.questions input {
+	flex: 1 1 110px;
+	min-width: 0;
+	height: 32px;
+	padding: 0 11px;
+	font-size: 13px;
+	color: var(--text);
+	background: transparent;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+.questions footer {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	justify-content: space-between;
+}
+.questions footer small {
+	color: var(--muted);
+}
+.questions footer .button {
+	flex: none;
+}
+.questions[data-open="false"] {
+	box-shadow: none;
+	opacity: 0.75;
+}
+.bar .send {
+	flex: none;
+}
+@container chat (width < 430px) {
+	.bar .gauge-button {
+		gap: 0;
+		padding: 0 7px;
+		font-size: 0;
+	}
+}

@@ -1,3 +1,3 @@
 # Luma
 
-Original COVALOS celestial silk moth artwork generated for this project. Blank face intentionally composed for native, event-driven eyes and expressions. No Coucou/Mochi assets used. PNG optimized to 256×256; rendered with a cached texture.
+The six transparent renders use the cubic outline and expressions from the mobile companion. Run `python tools/render_luma.py` with Blender 4.3 bpy. Append `-- /path/to/Luma.blend` for an editable model. The IDE caches each expression as an RGBA texture.

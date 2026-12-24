@@ -1,8 +1,39 @@
 # Changelog
 
-Notable changes per published build. Versions follow the internal build number in
-`Cargo.toml` (see [`docs/RELEASE.md`](docs/RELEASE.md)); the public name is "Beta" plus that
-number. Builds before 0.8.4 are described only in the git history.
+The [latest public release](https://github.com/DevModee/Covalos/releases/latest) lists the downloadable version. Desktop and the earlier IDE have separate builds. See [release tracks](docs/RELEASE.md).
+
+## Desktop 1.3.1 (preview)
+
+### Code and Chat
+
+- Switch between the editor and a conversation while keeping the same files and terminal open. Focus mode hides the surrounding panels.
+- Search files, imports and symbols locally. Explore the project graph or follow links from checks and a local web preview.
+- Branch a conversation, quote selected code, attach files and choose how much context to keep. Review per-project usage and provider limits where available.
+
+### Reviews and workspace tools
+
+- See which chats are working, waiting for approval or asking a question. A pending action keeps the original project and task attached.
+- Approve one action or decline it. Claude Code and Codex support interactive requests. OpenCode and terminal CLIs propose text for review by file.
+- Replay recorded edits and restore a previous step when the file still matches. Unsaved changes block approvals for the affected file.
+- Run project checks in a copy. Additional local profiles enable isolated worktrees and Arena, with separate progress, cancellation and results for two agents.
+- Manage bundled extensions, import local themes and guides, and optionally control Spotify for Windows from the sidebar.
+
+## Earlier IDE
+
+The following entries track the original application at the repository root. Builds before 0.8.4 are described in Git history.
+
+## [0.9.0] - 2026-12-22 (local build)
+
+### Added
+
+- Task details show token usage and cost when reported by the provider.
+- Agent Hub now keeps the task list, conversation, approvals and a live Git working tree together. Open a changed file or follow saved edits in the native editor with the same conversation docked. Shared folders include changes from other tools and people.
+- Drag files through nested Explorer folders and undo a move without overwriting an existing file.
+
+### Changed
+
+- Pick a provider and a sign-in method directly from an empty conversation. Luma uses the mobile app's six expressions in a minimal 3D style. Close the dock to make room for code and reopen it from Agents.
+- Rebalanced the file strip with symmetric spacing, aligned controls, clearer active labels and ellipses for long file names.
 
 ## [0.8.16] - 2026-12-22
 

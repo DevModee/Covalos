@@ -1,0 +1,50 @@
+[package]
+name = "covalos-desktop"
+version = "1.3.1"
+edition = "2024"
+description = "Covalos desktop: editor and coding agents in one window"
+publish = false
+
+# Kept apart from the native IDE workspace so neither build affects the other.
+[workspace]
+
+[features]
+# The signed updater and its network stack join these two with the installer.
+hosted-production = []
+hosted-preview = []
+local-simulation = []
+qa = ["local-simulation"]
+
+[build-dependencies]
+tauri-build = "2.8.1"
+
+[dependencies]
+cap-std = "4.0.3"
+reflink-copy = "0.1.34"
+covalos-acp = { path = "../../crates/covalos-acp" }
+covalos-agents = { path = "../../crates/covalos-agents" }
+covalos-engine = { path = "../../crates/covalos-engine" }
+tauri = { version = "2.13.1", features = ["custom-protocol"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+rfd = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11.3"
+getrandom = "0.4"
+base64 = "0.23"
+ignore = "0.4"
+regex = "1"
+portable-pty = "=0.9.0"
+notify = "8"
+tempfile = "3"
+trash = { version = "=5.4.2", default-features = false, features = ["coinit_apartmentthreaded", "freedesktop"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Media_Control", "Storage_Streams", "Foundation"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[profile.release]
+opt-level = 2
+strip = true

@@ -1,0 +1,247 @@
+/* What Luma notices, beside her. */
+.nudge {
+	position: absolute;
+	right: calc(100% + 10px);
+	bottom: 6px;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	width: max-content;
+	max-width: min(400px, calc(100cqw - 96px));
+	padding: 4px 4px 4px 12px;
+	font-size: 12.5px;
+	line-height: 1.35;
+	color: var(--text);
+	pointer-events: auto;
+	background: color-mix(in srgb, var(--elevated) 94%, transparent);
+	backdrop-filter: blur(12px) saturate(1.4);
+	border: 1px solid var(--glass-edge);
+	border-radius: var(--radius);
+	box-shadow:
+		inset 0 1px var(--glass-edge),
+		0 8px 24px var(--shadow);
+	transform-origin: 100% 80%;
+	animation: said 260ms var(--ease);
+}
+@keyframes said {
+	from {
+		opacity: 0;
+		transform: translateX(10px) scale(0.94);
+	}
+}
+.nudge > span {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+}
+.nudge .button {
+	flex: none;
+	height: 26px;
+	margin-left: 6px;
+	padding: 0 9px;
+	font-size: 12px;
+	color: var(--heading);
+}
+.nudge .icon {
+	flex: none;
+	width: 24px;
+	height: 24px;
+}
+.nudge .icon svg.lucide {
+	width: 13px;
+	height: 13px;
+	color: var(--muted);
+}
+.dock-luma .nudge {
+	max-width: min(400px, calc(100vw - 420px));
+	bottom: 8px;
+}
+
+/* What goes with the message. */
+.carried {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	max-height: 104px;
+	padding: 10px 12px 0;
+	overflow-y: auto;
+}
+.carried .quote {
+	max-width: min(100%, 260px);
+	margin: 0;
+}
+.quote img {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	margin-left: -6px;
+	object-fit: cover;
+	border-radius: calc(var(--small-radius) - 2px);
+}
+.quote[data-kind] {
+	background: var(--hover);
+	border-color: var(--line);
+}
+.quote[data-kind] svg.lucide {
+	color: var(--muted);
+}
+.quote button.clip {
+	display: block;
+	height: auto;
+	padding: 0;
+	font-size: inherit;
+	color: inherit;
+	background: none;
+	border: 0;
+}
+.quote button.clip:hover {
+	color: var(--heading);
+}
+.composer[data-over="true"] {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.bar > .icon {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	color: var(--muted);
+}
+.bar > .icon svg.lucide {
+	width: 16px;
+	height: 16px;
+}
+.bar > .icon.mention-button {
+	margin: 0 auto 0 -4px;
+}
+.mention {
+	position: absolute;
+	right: 10px;
+	bottom: calc(100% + 6px);
+	left: 10px;
+	z-index: 4;
+	padding: 5px;
+	background: var(--elevated);
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+	box-shadow: 0 14px 40px var(--shadow);
+	transform-origin: 20% 100%;
+	animation: named 140ms var(--ease);
+}
+@keyframes named {
+	from {
+		opacity: 0;
+		transform: translateY(5px);
+	}
+}
+.mention > div {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	height: 31px;
+	padding: 0 9px;
+	font-size: 13px;
+	color: var(--text);
+	cursor: pointer;
+	border-radius: var(--small-radius);
+}
+.mention > div[aria-selected="true"] {
+	color: var(--heading);
+	background: var(--hover);
+}
+.mention span {
+	flex: none;
+	max-width: 60%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.mention small {
+	min-width: 0;
+	color: var(--muted);
+}
+
+.refused {
+	margin: 9px 16px 0;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--error);
+}
+
+/* What was sent. */
+.asked .named {
+	display: inline;
+	height: auto;
+	padding: 0 3px;
+	font: inherit;
+	color: var(--accent);
+	overflow-wrap: anywhere;
+	white-space: normal;
+	background: color-mix(in srgb, var(--accent) 9%, transparent);
+	border: 0;
+	border-radius: 4px;
+}
+.asked .named:hover {
+	background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.asked .sent {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	margin: 8px 0 0;
+	font-size: 12px;
+	color: var(--muted);
+}
+.asked .sent svg.lucide {
+	flex: none;
+	width: 14px;
+	height: 14px;
+}
+.resume svg.lucide[data-kind="conflict"],
+.resume svg.lucide[data-kind="check"],
+.resume svg.lucide[data-kind="issue"] {
+	color: var(--warning);
+}
+.resume span i {
+	font-style: normal;
+	color: var(--accent);
+}
+
+/* Preferences of the project, in settings. */
+.rule {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 46px;
+	padding: 6px 8px 6px 6px;
+}
+.rule + .rule {
+	border-top: 1px solid var(--line);
+}
+.rule input {
+	flex: 1;
+	min-width: 0;
+	height: 32px;
+	padding: 0 10px;
+	color: var(--heading);
+	background: none;
+	border: 1px solid transparent;
+	border-radius: var(--small-radius);
+}
+.rule input:hover {
+	border-color: var(--line);
+}
+.rule input:focus-visible {
+	background: var(--panel);
+	border-color: var(--focus);
+	outline: 0;
+}
+@container chat (width < 430px) {
+	.bar > .icon.mention-button {
+		display: none;
+	}
+	.bar > .icon:first-of-type {
+		margin-right: auto;
+	}
+}

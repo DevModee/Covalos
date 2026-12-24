@@ -1,0 +1,84 @@
+.project-search {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	gap: 8px;
+	padding: 8px;
+	flex: 1;
+}
+.project-search > small {
+	padding-inline: 4px;
+	overflow-wrap: anywhere;
+}
+.search-row {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	border: 1px solid var(--stroke);
+	border-radius: 7px;
+	background: var(--surface);
+	padding: 2px 4px 2px 8px;
+	color: var(--muted);
+}
+.search-row:focus-within {
+	border-color: var(--focus);
+	box-shadow: var(--control-ring);
+}
+.search-row input {
+	flex: 1;
+	width: 0;
+	min-width: 0;
+	border: none;
+	outline: none;
+	background: none;
+	color: var(--heading);
+	font-size: 13px;
+}
+.search-row .icon {
+	width: 24px;
+	height: 26px;
+}
+.search-row svg.lucide {
+	width: 15px;
+	height: 15px;
+	flex: none;
+}
+.search-results {
+	min-height: 0;
+	overflow: auto;
+}
+.search-results summary,
+.search-results button {
+	display: flex;
+	align-items: center;
+	width: 100%;
+	gap: 6px;
+	padding: 6px;
+	cursor: pointer;
+	border-radius: 6px;
+	font-size: 13px;
+}
+.search-results summary:before {
+	content: "›";
+	color: var(--muted);
+}
+.search-results details[open] summary:before {
+	transform: rotate(90deg);
+}
+.search-results summary:hover,
+.search-results button:hover {
+	background: var(--hover);
+}
+.search-results button small {
+	width: 3ch;
+	text-align: right;
+}
+.search-results button code {
+	font: 12px / 1.45 var(--mono);
+	text-align: left;
+}
+.search-results mark {
+	background: color-mix(in srgb, var(--accent) 20%, transparent);
+	color: var(--accent);
+	border-radius: 2px;
+}

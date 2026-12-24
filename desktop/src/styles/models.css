@@ -1,0 +1,218 @@
+.mark-of {
+	width: 16px;
+	height: 16px;
+	flex: none;
+	color: #e08a68;
+	background: currentColor;
+	mask: url("/brands/claude.svg") center / contain no-repeat;
+}
+.mark-of[data-provider="codex"] {
+	scale: 1.35;
+	color: var(--heading);
+	mask-image: url("/brands/openai.svg");
+}
+.mark-of[data-provider="antigravity"] {
+	color: var(--heading);
+	mask-image: url("/brands/antigravity.svg");
+}
+.model-button {
+	anchor-name: --model-button;
+	min-width: 0;
+	height: 36px;
+	gap: 8px;
+	padding: 0 11px 0 12px;
+	color: var(--heading);
+	border-radius: var(--pill);
+}
+.model-button:hover,
+.model-button:has(+ :popover-open) {
+	background: var(--glass);
+}
+.model-button small {
+	color: var(--muted);
+}
+.model-button .lucide {
+	width: 14px;
+	height: 14px;
+	color: var(--muted);
+}
+/* The window shows through every floating layer, blurred enough to keep the text readable. */
+.glass {
+	background: color-mix(in srgb, var(--elevated) 58%, transparent);
+	border-color: var(--glass-edge);
+	backdrop-filter: blur(30px) saturate(1.6);
+}
+.models:popover-open {
+	position-anchor: --model-button;
+	inset: auto;
+	bottom: calc(anchor(top) + 10px);
+	right: max(12px, anchor(right));
+	display: grid;
+	grid-template: minmax(0, 1fr) auto / 52px minmax(0, 1fr) 188px;
+	width: min(560px, calc(100vw - 24px));
+	max-height: min(440px, calc(100dvh - 190px));
+	padding: 0;
+	overflow: hidden;
+	border-radius: var(--card);
+}
+.models fieldset {
+	min-width: 0;
+	margin: 0;
+	padding: 8px;
+	border: 0;
+}
+.models .provider-rail {
+	display: grid;
+	align-content: start;
+	gap: 4px;
+	border-right: 1px solid var(--glass-edge);
+}
+.models .provider-rail button {
+	justify-content: center;
+	width: 36px;
+	min-height: 36px;
+	padding: 0;
+	border-radius: var(--small-radius);
+}
+.models .provider-rail [aria-pressed="true"] {
+	background: var(--glass);
+}
+.models .provider-rail .mark-of {
+	width: 19px;
+	height: 19px;
+}
+.model-list,
+.models .efforts {
+	min-height: 0;
+	overflow-y: auto;
+}
+.model-list {
+	padding: 6px 8px 8px;
+}
+.model-search {
+	position: sticky;
+	top: -6px;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	margin-bottom: 5px;
+	padding: 0 9px;
+	color: var(--muted);
+	border-bottom: 1px solid var(--glass-edge);
+}
+.model-search input {
+	flex: 1;
+	min-width: 0;
+	height: 38px;
+	color: var(--heading);
+	background: none;
+	border: 0;
+	outline: 0;
+}
+.model-search svg {
+	width: 16px;
+}
+.models button {
+	border-radius: var(--small-radius);
+}
+.models :is(.model-list, .efforts) > button {
+	min-height: 34px;
+	color: var(--heading);
+}
+.models button:hover:enabled {
+	background: var(--glass);
+}
+.models .lucide-check {
+	width: 15px;
+}
+.model-list > button > span {
+	flex: 0 1 auto;
+}
+.models kbd {
+	margin-left: auto;
+	padding: 2px 7px;
+	font:
+		500 11px / 1.4 Geist,
+		sans-serif;
+	color: var(--muted);
+	background: var(--glass);
+	border-radius: 7px;
+}
+.models .more {
+	color: var(--muted) !important;
+}
+.models .efforts {
+	border-left: 1px solid var(--glass-edge);
+}
+.models .efforts p {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 9px 10px;
+	color: var(--muted);
+}
+.models .efforts button > span {
+	flex: 1;
+}
+.models .access-mode {
+	grid-column: 1 / -1;
+	justify-content: flex-end;
+	height: auto;
+	padding: 8px;
+	background: none;
+	border: 0;
+	border-top: 1px solid var(--glass-edge);
+	border-radius: 0;
+}
+.models .access-mode button {
+	width: auto;
+	min-height: 32px;
+	padding: 0 13px;
+	border-radius: var(--pill);
+}
+.models .access-mode [aria-pressed="true"] {
+	background: var(--glass);
+}
+.models .access-mode svg {
+	width: 15px;
+	height: 15px;
+}
+.model-note {
+	padding: 12px 9px;
+	color: var(--muted);
+	text-wrap: pretty;
+}
+.model-note .button {
+	width: auto;
+	margin-top: 10px;
+}
+@media (max-width: 560px) {
+	.models:popover-open {
+		grid-template-columns: 52px minmax(0, 1fr) 140px;
+	}
+}
+@media (prefers-reduced-transparency: reduce) {
+	.glass,
+	.composer,
+	.to-end {
+		background: var(--elevated);
+		backdrop-filter: none;
+	}
+}
+.models .auto-model {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	color: var(--heading);
+	padding: 6px 10px;
+	border-radius: var(--small-radius);
+}
+.auto-model small {
+	color: var(--muted);
+	margin-left: auto;
+}
+.auto-model[aria-pressed="true"] {
+	background: var(--glass);
+}

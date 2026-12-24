@@ -10,7 +10,6 @@ use eframe::egui::{self, Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, Vec2
 use std::f32::consts::{PI, TAU};
 
 const BODY_ROUNDNESS: f32 = 3.4;
-const PAW_OFFSET: f32 = 1.24;
 const EYE_SPREAD: f32 = 0.28;
 
 /// Everything the drawing needs. `t` is a monotonic phase in seconds that only advances
@@ -169,45 +168,6 @@ pub(super) fn paint(painter: &Painter, rect: Rect, pose: Pose) {
         vec2(w * 1.45, h * 1.45),
         pal.signal.gamma_multiply(glow * 0.45),
     );
-
-    // Paws: the right one waves on hover and on greeting.
-    if size >= 34.0 {
-        let paw_r = (size * 0.058).clamp(2.4, 5.5);
-        // Left paw, resting.
-        let left_bob = if pose.mood == Mood::Coding {
-            (t * 9.0).sin() * paw_r * 0.45
-        } else {
-            (t * 1.7 + 0.5).sin() * paw_r * 0.25 * m
-        };
-        painter.circle_filled(
-            center + vec2(-w * PAW_OFFSET, h * 0.38 + left_bob),
-            paw_r,
-            pal.body,
-        );
-        // Right waving paw (raises & waves gently on hover or Success, bobs when Coding)
-        let waving = pose.hover > 0.15 || pose.mood == Mood::Success;
-        if waving {
-            let wave = (t * 7.5).sin() * 0.38 * m;
-            let base = center + vec2(w * 1.18, h * 0.18);
-            let tip = base
-                + vec2(
-                    paw_r * 1.35 * (0.8 + wave * 0.3),
-                    -paw_r * 1.45 + wave * paw_r,
-                );
-            painter.line_segment([base, tip], Stroke::new(paw_r * 1.65, pal.body));
-        } else {
-            let right_bob = if pose.mood == Mood::Coding {
-                (t * 9.0 + PI).sin() * paw_r * 0.45
-            } else {
-                (t * 1.7 + 1.2).sin() * paw_r * 0.25 * m
-            };
-            painter.circle_filled(
-                center + vec2(w * PAW_OFFSET, h * 0.38 + right_bob),
-                paw_r,
-                pal.body,
-            );
-        }
-    }
 
     // Squircle body with a vertical gradient.
     let mut mesh = Mesh::default();
@@ -440,73 +400,22 @@ pub(super) fn paint(painter: &Painter, rect: Rect, pose: Pose) {
     }
 }
 
-/// Sample Luma's squircle, eyes and paws on a monospace grid for the terminal.
-pub(super) fn paint_ascii(ui: &egui::Ui, rect: Rect, mood: Mood, t: f32) {
-    let palette = palette(mood);
-    let painter = ui.painter_at(rect);
-    let font = egui::FontId::monospace(10.0);
-    let cell = vec2(ui.fonts_mut(|f| f.glyph_width(&font, 'M')), 7.0);
-    let resting = mood == Mood::Sleeping;
-    let working = mood == Mood::Coding;
-    let blink = !resting && t.rem_euclid(3.2) > 3.05;
-    let lift = if working { -(t * 5.0).sin() * 2.0 } else { 0.0 };
-    let center = rect.center() + vec2(0.0, lift);
-    // The terminal is left of the mascot. Shift both eyes toward it while awake.
-    let face = if resting {
-        0.0
-    } else {
-        -0.15 + (t * 2.8).sin() * 0.05
+/// Pre-rendered mobile silhouette. Only the current expression is uploaded.
+pub(super) fn portrait(ui: &egui::Ui, rect: Rect, mood: Mood) {
+    let asset = match mood {
+        Mood::Idle => "luma-idle",
+        Mood::Coding => "luma-coding",
+        Mood::Thinking | Mood::Searching => "luma-thinking",
+        Mood::Approval | Mood::Error => "luma-approval",
+        Mood::Success => "luma-done",
+        Mood::Sleeping => "luma-sleep",
     };
-    let body_color = |y: f32| blend(palette.light, palette.edge, (y + 1.0) * 0.35);
-
-    for row in -4..=4 {
-        for column in -9..=9 {
-            let x = column as f32 / 5.9;
-            let y = row as f32 / 3.2;
-            let edge = x.abs().powf(BODY_ROUNDNESS) + y.abs().powf(BODY_ROUNDNESS);
-            let eye = ((x - face).abs() - EYE_SPREAD).abs() < 0.14;
-            let paw_y = y
-                - 0.36
-                - if working {
-                    (t * 8.0 * x.signum()).sin() * 0.14
-                } else {
-                    0.0
-                };
-            let (glyph, color) = if eye && (resting || blink) && row == 0 {
-                ("-", palette.eye)
-            } else if eye && !resting && !blink && matches!(row, 0 | 1) {
-                ("|", palette.eye)
-            } else if edge < 0.82 {
-                ("#", body_color(y))
-            } else if edge <= 1.05 {
-                ("+", body_color(y))
-            } else if (x.abs() - PAW_OFFSET).abs() < 0.10 && paw_y.abs() < 0.16 {
-                ("o", palette.body)
-            } else {
-                continue;
-            };
-            painter.text(
-                center + vec2(column as f32 * cell.x, row as f32 * cell.y),
-                egui::Align2::CENTER_CENTER,
-                glyph,
-                font.clone(),
-                color,
-            );
-        }
-    }
-    if resting || working {
-        painter.text(
-            center + vec2(6.0 * cell.x, -4.5 * cell.y),
-            egui::Align2::CENTER_CENTER,
-            if resting {
-                "z"
-            } else {
-                [".", "..", "..."][(t * 4.0) as usize % 3]
-            },
-            font,
-            palette.signal,
-        );
-    }
+    let width = rect.width().min(rect.height() * 1.25);
+    super::assets::paint(
+        ui,
+        Rect::from_center_size(rect.center(), vec2(width, width * 0.8)),
+        asset,
+    );
 }
 
 fn arc(painter: &Painter, center: Pos2, r: f32, from: f32, to: f32, stroke: Stroke) {

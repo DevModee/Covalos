@@ -67,6 +67,15 @@ fn usage(value: &Value) -> Option<AgentEvent> {
     }))
 }
 
+fn cost(json: &Value) -> Option<AgentEvent> {
+    let usd = json["total_cost_usd"]
+        .as_f64()
+        .filter(|c| c.is_finite() && *c >= 0.0)?;
+    Some(AgentEvent::Cost {
+        usd_micros: (usd * 1_000_000.0).round() as u64,
+    })
+}
+
 fn exit_events(failure: Option<String>, completed: bool, exit_ok: bool) -> Vec<AgentEvent> {
     match failure {
         Some(message) => vec![AgentEvent::Failed { message }],
@@ -116,14 +125,23 @@ impl StreamDecoder for ClaudeDecoder {
                     name: name.to_owned(),
                 })
                 .collect(),
-            Some("result") if json["is_error"] == true => {
+            Some("result")
+                if json["is_error"] == true
+                    || json["subtype"]
+                        .as_str()
+                        .is_some_and(|s| s.starts_with("error")) =>
+            {
                 self.failure = Some(
                     json["result"]
                         .as_str()
+                        .or_else(|| json["errors"][0].as_str())
                         .unwrap_or("Claude Code reported an error")
                         .to_owned(),
                 );
-                Vec::new()
+                // A turn that failed was spent all the same.
+                let mut events = Vec::from_iter(usage(&json["usage"]));
+                events.extend(cost(&json));
+                events
             }
             Some("result") => {
                 self.completed = true;
@@ -134,14 +152,7 @@ impl StreamDecoder for ClaudeDecoder {
                     });
                 }
                 events.extend(usage(&json["usage"]));
-                if let Some(usd) = json["total_cost_usd"]
-                    .as_f64()
-                    .filter(|c| c.is_finite() && *c >= 0.0)
-                {
-                    events.push(AgentEvent::Cost {
-                        usd_micros: (usd * 1_000_000.0).round() as u64,
-                    });
-                }
+                events.extend(cost(&json));
                 events.push(AgentEvent::TurnCompleted);
                 events
             }

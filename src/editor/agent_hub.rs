@@ -203,6 +203,38 @@ impl State {
     }
 }
 
+pub(super) fn login_choices(
+    ui: &mut Ui,
+    runtime: &Runtime,
+    kind: &ProviderKind,
+) -> Option<ConnectionMethod> {
+    let isolated = runtime
+        .registry
+        .get(kind)
+        .is_ok_and(|spec| spec.supports_isolated_login());
+    if isolated && ui.button(tr("Isolated sign-in")).clicked() {
+        ui.close();
+        return Some(ConnectionMethod::OfficialLogin);
+    }
+    let existing =
+        runtime.profiles.accounts().iter().any(|account| {
+            &account.provider == kind && account.method == ConnectionMethod::SystemCli
+        });
+    let sign_in = if *kind == ProviderKind::Antigravity {
+        "Shared Google sign-in"
+    } else {
+        "Use PC login"
+    };
+    if ui
+        .add_enabled(!existing, egui::Button::new(tr(sign_in)))
+        .clicked()
+    {
+        ui.close();
+        return Some(ConnectionMethod::SystemCli);
+    }
+    None
+}
+
 fn add_provider(
     runtime: &mut Runtime,
     selection: &mut Option<AccountId>,
@@ -845,7 +877,7 @@ fn provider_detail(
 
 /// Providers offered when adding an account. Gemini CLI is left out: Google moved it to
 /// Antigravity. Saved Gemini CLI accounts still load and are marked as replaced.
-const PROVIDERS: [(ProviderKind, &str); 4] = [
+pub(super) const PROVIDERS: [(ProviderKind, &str); 4] = [
     (ProviderKind::ClaudeCode, "Claude Code"),
     (ProviderKind::Codex, "OpenAI Codex"),
     (ProviderKind::Antigravity, "Antigravity"),
@@ -1118,6 +1150,20 @@ impl Editor {
         self.open_providers();
     }
 
+    pub(super) fn connect_chat_provider(&mut self, kind: ProviderKind, method: ConnectionMethod) {
+        let state = &mut self.hub.agents;
+        if let Some(runtime) = &mut state.runtime {
+            add_provider(
+                runtime,
+                &mut state.provider_selection,
+                &kind,
+                super::agent_chat::provider_name(&kind),
+                method,
+            );
+        }
+        self.open_providers();
+    }
+
     pub(super) fn open_providers(&mut self) {
         self.hub.focus_agents("accounts");
         if !self.connectors.hub_in_window() {
@@ -1293,42 +1339,14 @@ impl Editor {
                                 super::agent_chat::provider_mark(ui, kind, 16.0);
                                 ui.label(RichText::new(*name).strong());
                             });
-                            if runtime
-                                .registry
-                                .get(kind)
-                                .is_ok_and(|spec| spec.supports_isolated_login())
-                                && ui.button(tr("Isolated sign-in")).clicked()
-                            {
+                            if let Some(method) = login_choices(ui, runtime, kind) {
                                 add_provider(
                                     runtime,
                                     &mut state.provider_selection,
                                     kind,
                                     name,
-                                    ConnectionMethod::OfficialLogin,
+                                    method,
                                 );
-                                ui.close();
-                            }
-                            let existing = accounts.iter().any(|account| {
-                                &account.provider == kind
-                                    && account.method == ConnectionMethod::SystemCli
-                            });
-                            let sign_in = if *kind == ProviderKind::Antigravity {
-                                "Shared Google sign-in"
-                            } else {
-                                "Use PC login"
-                            };
-                            if ui
-                                .add_enabled(!existing, egui::Button::new(tr(sign_in)))
-                                .clicked()
-                            {
-                                add_provider(
-                                    runtime,
-                                    &mut state.provider_selection,
-                                    kind,
-                                    name,
-                                    ConnectionMethod::SystemCli,
-                                );
-                                ui.close();
                             }
                             ui.separator();
                         }
@@ -1385,7 +1403,11 @@ impl Editor {
             self.hub.agents.chat.page = Some(id);
         }
         let rect = ui.available_rect_before_wrap();
-        let side = if rect.width() > 960.0 { 290.0 } else { 0.0 };
+        let side = if rect.width() > 820.0 {
+            (rect.width() * 0.27).clamp(260.0, 316.0)
+        } else {
+            0.0
+        };
         let main = egui::Rect::from_min_max(
             rect.min,
             egui::pos2(
@@ -1396,6 +1418,12 @@ impl Editor {
         ui.scope_builder(egui::UiBuilder::new().max_rect(main), |ui| {
             if side == 0.0 {
                 if runtime_available {
+                    egui::CollapsingHeader::new(tr("Working tree")).show(ui, |ui| {
+                        ScrollArea::vertical()
+                            .id_salt("mobile-task-tree")
+                            .max_height(240.0)
+                            .show(ui, |ui| self.task_inspector(ui));
+                    });
                     self.approvals_strip(ui);
                 }
                 egui::CollapsingHeader::new(tr("Morning Work Hub")).show(ui, |ui| {
@@ -1433,11 +1461,15 @@ impl Editor {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         if runtime_available {
-                            self.approvals_strip(ui);
+                            self.task_inspector(ui);
+                            if self.hub.agents.chat.page.is_none() {
+                                self.approvals_strip(ui);
+                            }
                         }
-                        self.lateral_agents_panel(ui);
+                        egui::CollapsingHeader::new(tr("Worktrees"))
+                            .show(ui, |ui| self.lateral_agents_panel(ui));
                         egui::CollapsingHeader::new(tr("Morning Work Hub"))
-                            .default_open(true)
+                            .default_open(false)
                             .show(ui, |ui| {
                                 if ui.small_button(tr("Full view")).clicked() {
                                     self.hub.focus_agents("workhub");
@@ -1445,8 +1477,10 @@ impl Editor {
                                 self.work_hub_panel(ui);
                             });
                         if runtime_available {
-                            self.team_run(ui);
-                            self.context_panel(ui);
+                            egui::CollapsingHeader::new(tr("Team"))
+                                .show(ui, |ui| self.team_run(ui));
+                            egui::CollapsingHeader::new(tr("Shared context"))
+                                .show(ui, |ui| self.context_panel(ui));
                         }
                     });
             });
@@ -1474,8 +1508,8 @@ impl Editor {
         }
         card(ui, |ui| {
             ui.horizontal(|ui| {
-                badge(ui, "APPROVALS WAITING", colors().warning);
-                ui.label(small(format!("{} pending", pending.len())));
+                badge(ui, tr("Approval needed"), colors().warning);
+                ui.label(small(pending.len().to_string()));
             });
             for request in &pending {
                 let title = runtime
@@ -1486,8 +1520,11 @@ impl Editor {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(&title).strong());
                     ui.label(small(format!("· {} · {}", request.tool, request.reason)));
-                    let left = request.expires_ms.saturating_sub(covalos_agents::now_ms()) / 1000;
-                    ui.label(small(format!("· {left}s")));
+                    if request.expires_ms != u64::MAX {
+                        let left =
+                            request.expires_ms.saturating_sub(covalos_agents::now_ms()) / 1000;
+                        ui.label(small(format!("· {left}s")));
+                    }
                 });
                 ui.label(
                     RichText::new(crate::agent_gate::redact(&crate::agent_gate::describe(
@@ -1496,7 +1533,7 @@ impl Editor {
                     .monospace()
                     .size(SMALL),
                 );
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     if ui.add(primary("Allow once")).clicked() {
                         runtime.answer(request, true, false);
                     }

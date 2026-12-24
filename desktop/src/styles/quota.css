@@ -1,0 +1,65 @@
+.usage-limit {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 0 10px;
+	align-content: start;
+	font-size: 13px;
+}
+.usage-limit > span {
+	color: var(--muted);
+}
+.usage-limit > strong {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--heading);
+}
+.usage-limit > small {
+	font-size: 12.5px;
+	color: var(--muted);
+	display: flex;
+	flex-wrap: wrap;
+	grid-column: 1 / -1;
+	column-gap: 10px;
+}
+.usage-limit em {
+	font-style: normal;
+	color: var(--warning);
+}
+.usage-limit[data-state="out"] em {
+	color: var(--error);
+}
+.usage-track {
+	position: relative;
+	grid-column: 1 / -1;
+	height: 4px;
+	margin: 7px 0 6px;
+	background: var(--stroke);
+	border-radius: 2px;
+}
+.usage-track i {
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: var(--value);
+	background: var(--accent);
+	border-radius: inherit;
+	transition: width var(--enter) var(--ease);
+}
+.usage-limit[data-state] i,
+.usage-track[data-state] i {
+	background: var(--warning);
+}
+.usage-limit[data-state="out"] i,
+.usage-track[data-state="out"] i {
+	background: var(--error);
+}
+.usage-track b {
+	position: absolute;
+	top: -3px;
+	left: var(--pace);
+	width: 2px;
+	height: 10px;
+	margin-left: -1px;
+	background: var(--heading);
+	border-radius: 1px;
+	box-shadow: 0 0 0 2px var(--surface);
+}

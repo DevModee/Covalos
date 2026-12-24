@@ -1,0 +1,238 @@
+.web {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+.web-bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	height: 44px;
+	padding: 0 8px;
+	background: color-mix(in srgb, var(--canvas) 35%, var(--surface));
+	border-bottom: 1px solid var(--line);
+}
+.web-bar input {
+	flex: 1;
+	min-width: 60px;
+	height: 30px;
+	margin: 0 4px;
+	padding: 0 11px;
+	color: var(--text);
+	font-size: 13px;
+	background: var(--canvas);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+.web-bar input:focus {
+	border-color: var(--focus);
+	outline: none;
+	box-shadow: var(--control-ring);
+}
+.web-bar input[aria-invalid="true"] {
+	border-color: var(--error);
+}
+.web-bar .segmented {
+	height: 30px;
+	padding: 2px;
+}
+.web-bar .segmented button {
+	padding: 0 8px;
+}
+.web-bar .icon[aria-pressed="true"] {
+	color: var(--accent);
+}
+.web-bar svg.lucide {
+	width: 16px;
+	height: 16px;
+}
+.web-failures {
+	gap: 5px;
+	height: 26px;
+	padding: 0 8px;
+	color: var(--error);
+	font-size: 12.5px;
+	font-weight: 560;
+	background: var(--error-bg);
+	border-radius: var(--small-radius);
+}
+.web-note {
+	flex: none;
+	margin: 0;
+	padding: 8px 14px;
+	color: var(--muted);
+	font-size: 12.5px;
+	border-bottom: 1px solid var(--line);
+}
+.web-room {
+	position: relative;
+	display: grid;
+	flex: 1;
+	place-items: center;
+	min-height: 0;
+	overflow: hidden;
+	background: var(--canvas);
+}
+.web-page {
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
+}
+.web-room:not([data-size="desktop"]) .web-page {
+	background: #fff;
+	border-radius: var(--card);
+	box-shadow:
+		0 0 0 1px var(--stroke),
+		0 18px 50px var(--shadow);
+}
+.web iframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	background: #fff;
+	border: 0;
+}
+.web-room:not([data-size="desktop"]) iframe {
+	width: var(--w);
+	height: var(--h);
+	transform: scale(var(--fit));
+	transform-origin: 0 0;
+}
+.web-silent,
+.web-start {
+	display: grid;
+	justify-items: center;
+	gap: 9px;
+	max-width: 400px;
+	padding: 24px;
+	text-align: center;
+}
+.web-silent {
+	position: absolute;
+	inset: 0;
+	align-content: center;
+	max-width: none;
+	background: var(--canvas);
+}
+.web-silent p,
+.web-start p {
+	max-width: 42ch;
+	margin: 0 0 8px;
+	color: var(--muted);
+}
+.web-silent div {
+	display: flex;
+	gap: 8px;
+}
+.web-start > svg.lucide {
+	width: 26px;
+	height: 26px;
+	color: var(--subtle);
+	stroke-width: 1.5;
+}
+.web-start h3 {
+	margin: 0;
+	font-size: 17px;
+	font-weight: 610;
+}
+.web-known {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	margin-top: 10px;
+}
+.web-known > small {
+	width: 100%;
+	color: var(--subtle);
+}
+.web-known .button small {
+	color: var(--subtle);
+	font-weight: 400;
+}
+.web-card {
+	position: absolute;
+	right: 14px;
+	bottom: 14px;
+	left: 14px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: 620px;
+	margin: 0 auto;
+	padding: 10px 10px 10px 15px;
+	background: var(--elevated);
+	border: 1px solid var(--stroke);
+	border-radius: var(--card);
+	box-shadow: 0 14px 40px var(--shadow);
+}
+.web-card > div:first-child {
+	display: grid;
+	flex: 1;
+	gap: 2px;
+	min-width: 0;
+}
+.web-card strong {
+	color: var(--heading);
+	font-weight: 560;
+}
+.web-card small {
+	color: var(--muted);
+}
+.web-card dl {
+	display: grid;
+	gap: 3px;
+	margin: 5px 0 2px;
+	font-size: 13px;
+}
+.web-card dl div {
+	display: flex;
+	gap: 10px;
+	min-width: 0;
+}
+.web-card dt {
+	flex: none;
+	width: 104px;
+	color: var(--subtle);
+}
+.web-card dd {
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.web-swatch {
+	display: inline-block;
+	width: 11px;
+	height: 11px;
+	margin-right: 5px;
+	vertical-align: -1px;
+	border: 1px solid var(--stroke);
+	border-radius: 3px;
+}
+.web-card dd {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 12px;
+}
+.web-card del {
+	color: var(--subtle);
+}
+.web-card ins {
+	color: var(--success);
+	text-decoration: none;
+}
+@container files (width < 470px) {
+	.web-card {
+		flex-wrap: wrap;
+	}
+	.web-card > div:first-child {
+		flex-basis: calc(100% - 44px);
+	}
+}
+.files {
+	container: files / inline-size;
+}

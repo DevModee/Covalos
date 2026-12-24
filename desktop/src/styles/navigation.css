@@ -1,0 +1,131 @@
+.crumb {
+	display: flex;
+	gap: 8px;
+	height: 28px;
+	align-items: center;
+	padding: 0 10px 0 14px;
+	color: var(--muted);
+	font-size: 12px;
+	border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+.crumb button {
+	height: 25px;
+	min-width: 0;
+	gap: 7px;
+	font-weight: 440;
+}
+.crumb button:hover {
+	color: var(--heading);
+}
+.crumb button:first-child {
+	margin-right: auto;
+}
+.crumb button:last-child {
+	flex: none;
+	padding: 0 4px;
+}
+.crumb svg.lucide {
+	width: 14px;
+	height: 14px;
+}
+.crumb strong {
+	font-weight: 500;
+	color: var(--code-name);
+}
+.navigator {
+	width: min(480px, 90vw);
+}
+.navigator p {
+	margin: 10px 0;
+}
+.navigator .nav-field {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 14px 0 8px;
+	padding: 0 10px;
+	background: var(--surface);
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+}
+.navigator .nav-field:focus-within {
+	border-color: var(--focus);
+}
+.navigator .nav-field svg {
+	flex: none;
+	width: 16px;
+	height: 16px;
+}
+.navigator .nav-field input {
+	flex: 1;
+	height: 38px;
+	padding: 0;
+	outline: none;
+	background: none;
+	border: none;
+}
+.symbol-list {
+	max-height: 46vh;
+	overflow: auto;
+}
+.symbol-list button {
+	width: 100%;
+	justify-content: space-between;
+	padding: 8px 12px;
+}
+.symbol-list button[aria-current="true"] {
+	background: var(--selected);
+	color: var(--accent);
+}
+.symbol-list button:hover {
+	background: var(--hover);
+}
+.cm-inline-hint {
+	color: var(--muted);
+	opacity: 0.79;
+	white-space: pre-wrap;
+	pointer-events: none;
+	font-style: italic;
+}
+.cm-diagnostic-error {
+	text-decoration: underline wavy var(--error);
+	text-underline-offset: 3px;
+}
+.issue-count {
+	color: var(--error);
+	font-size: 12px;
+	font-weight: 650;
+}
+.status button {
+	gap: 4px;
+	height: 100%;
+}
+.status button:hover {
+	color: var(--heading);
+}
+.cm-editor .cm-tooltip:has(> .ask-luma),
+.cm-editor .cm-tooltip.ask-luma {
+	background: color-mix(in srgb, var(--elevated) 88%, transparent);
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+	box-shadow: 0 8px 24px var(--shadow);
+	backdrop-filter: blur(12px);
+}
+.ask-luma button {
+	gap: 9px;
+	height: 28px;
+	padding: 0 9px;
+	font-size: 12px;
+	font-weight: 560;
+	color: var(--heading);
+	border-radius: 7px;
+}
+.ask-luma button:hover {
+	background: var(--hover);
+}
+.ask-luma kbd {
+	font: inherit;
+	font-size: 11px;
+	font-weight: 450;
+	color: var(--muted);
+}

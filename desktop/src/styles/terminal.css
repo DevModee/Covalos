@@ -1,0 +1,79 @@
+.console:not([hidden]) {
+	display: flex;
+	flex-direction: column;
+	flex: none;
+	max-height: calc(100% - 156px);
+	min-height: 110px;
+	position: relative;
+	border-top: 1px solid var(--stroke);
+	background: var(--surface);
+}
+.console[data-full="true"] {
+	flex: 1;
+	max-height: 100%;
+	border: none;
+}
+.resize-console {
+	position: absolute;
+	z-index: 2;
+	inset: -4px 0 auto;
+	cursor: row-resize;
+	height: 8px;
+	touch-action: none;
+}
+.resize-console:before {
+	content: "";
+	height: 2px;
+	border-radius: 2px;
+	width: 28px;
+	position: absolute;
+	left: calc(50% - 14px);
+	top: 2px;
+	background: var(--subtle);
+	opacity: 0.5;
+	transition: width var(--motion);
+}
+.resize-console:is(:hover, :focus-visible, :active):before {
+	background: var(--focus);
+	opacity: 1;
+	left: 2%;
+	width: 96%;
+}
+.console-bar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px 8px 3px 14px;
+	height: 36px;
+	background: color-mix(in srgb, var(--canvas) 38%, transparent);
+}
+.console-bar strong {
+	font-weight: 560;
+	font-size: 13px;
+	color: var(--heading);
+}
+.console-bar small {
+	margin-right: auto;
+	margin-left: 6px;
+}
+.console-bar .icon {
+	height: 28px;
+	width: 28px;
+}
+.console-bar .icon svg {
+	width: 15px;
+	height: 15px;
+}
+.terminal-host {
+	flex: 1;
+	min-height: 0;
+	min-width: 0;
+	padding: 7px 4px 4px 13px;
+	overflow: hidden;
+}
+.terminal-host .xterm {
+	height: 100%;
+}
+.terminal-host .xterm textarea {
+	field-sizing: fixed;
+}

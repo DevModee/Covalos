@@ -18,6 +18,7 @@ mod discord;
 mod dither;
 mod dot_loader;
 mod editing;
+mod file_drop;
 mod files;
 mod ghost;
 mod git_gutter;
@@ -26,6 +27,7 @@ mod i18n;
 mod icons;
 mod identity;
 mod ligatures;
+mod live;
 mod lsp;
 mod luma_ui;
 mod mascot;
@@ -154,6 +156,8 @@ pub struct Editor {
     pending: Option<Pending>,
     force_close: bool,
     entry_draft: Option<files::EntryDraft>,
+    file_drop: file_drop::FileDrop,
+    live: live::Live,
     pending_delete: Option<PathBuf>,
     syntax: egui_extras::syntax_highlighting::CodeTheme,
     clean: clean::Clean,
@@ -269,6 +273,8 @@ impl Editor {
             pending: None,
             force_close: false,
             entry_draft: None,
+            file_drop: Default::default(),
+            live: Default::default(),
             pending_delete: None,
             clean: clean::Clean::default(),
             nav: navigation::Navigation::default(),
@@ -348,6 +354,8 @@ impl Editor {
         );
         self.include_project_note = false;
         self.entry_draft = None;
+        self.file_drop = Default::default();
+        self.live = Default::default();
         self.root = Some(root.clone());
         self.vde.reset_pool();
         self.hub_open = false;
@@ -391,6 +399,8 @@ impl Editor {
         self.hub.change_workspace(String::new(), Vec::new());
         self.include_project_note = false;
         self.entry_draft = None;
+        self.file_drop = Default::default();
+        self.live = Default::default();
         self.root = None;
         self.vde.reset_pool();
         self.hub_open = false;
@@ -893,8 +903,23 @@ impl Editor {
         ctx.request_repaint_after(std::time::Duration::from_secs(1));
         let mut log = Vec::new();
         for doc in &mut self.documents {
+            let prior = if self.live.follow && doc.path.starts_with(&self.live.dir) {
+                Some(doc.text.as_str())
+            } else {
+                None
+            };
+            let prev = prior.filter(|_| doc.has_disk_changes()).map(str::to_owned);
             match doc.sync_from_disk() {
                 workspace::DiskState::Reloaded => {
+                    if let Some(before) = prev {
+                        let index = before
+                            .chars()
+                            .zip(doc.text.chars())
+                            .take_while(|(a, b)| a == b)
+                            .count();
+                        self.live.marker =
+                            Some((doc.path.clone(), index, std::time::Instant::now()));
+                    }
                     log.push(format!("Reloaded {} (changed on disk)", doc.path.display()));
                 }
                 workspace::DiskState::Conflict => {
@@ -999,6 +1024,7 @@ impl Editor {
         self.cloud_tick(ctx);
         self.tools.poll();
         self.terminals.poll();
+        self.live_tick(ctx);
         self.check_disk(ctx);
         self.lsp_sync(ctx);
         if self.terminals.busy() {

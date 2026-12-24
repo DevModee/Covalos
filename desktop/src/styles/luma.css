@@ -1,0 +1,239 @@
+/* Luma keeps the 5:4 outline of the app icon. Each layer moves only with transform or
+   opacity, so the compositor animates it even while the editor is busy. */
+.luma {
+	--tempo: 1;
+	position: relative;
+	display: block;
+	flex: none;
+	width: var(--size);
+	height: calc(var(--size) * 0.8);
+	pointer-events: none;
+}
+.luma > *,
+.luma-sway,
+.luma-body,
+.luma-face {
+	position: absolute;
+	inset: 0;
+}
+.luma svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+.luma-shadow {
+	inset: auto 24% -9% !important;
+	height: 9%;
+	border-radius: 50%;
+	background: radial-gradient(closest-side, #000a, transparent);
+}
+:root[data-theme="light"] .luma-shadow {
+	background: radial-gradient(closest-side, #0b0d0b38, transparent);
+}
+.luma-edge {
+	stroke: #fff;
+	stroke-width: 1;
+}
+:root[data-theme="light"] .luma-edge {
+	stroke: #c3c5d3;
+	stroke-width: 1.4;
+}
+.luma-gaze {
+	position: absolute;
+	inset: 0;
+	transform: translate(
+		calc(var(--look-x, 0) * var(--u) * 1px),
+		calc(var(--look-y, 0) * var(--u) * 1px)
+	);
+	transition: transform 260ms var(--ease);
+}
+.luma-eye {
+	position: absolute;
+	top: 41%;
+	left: 40%;
+	width: 7%;
+	height: 17.5%;
+	margin-left: -3.5%;
+}
+.luma-eye + .luma-eye {
+	left: 60%;
+}
+.luma-eye i {
+	position: absolute;
+	inset: 0;
+	border-radius: 99px;
+	background: #101116;
+	transition:
+		transform 220ms var(--ease),
+		opacity 160ms;
+}
+.luma-eye svg {
+	inset: 30% -20% auto;
+	width: 140%;
+	height: 50%;
+	opacity: 0;
+	transition: opacity 160ms;
+}
+.luma[data-mood="working"] i {
+	transform: scaleY(0.72);
+}
+.luma[data-mood="waiting"] i {
+	transform: scale(1.12);
+}
+.luma:is([data-mood="done"], [data-mood="offline"]) i {
+	opacity: 0;
+}
+.luma:is([data-mood="done"], [data-mood="offline"]) .luma-eye svg {
+	opacity: 1;
+}
+.luma[data-mood="offline"] .luma-eye svg {
+	transform: scaleY(-1);
+}
+.luma[data-mood="thinking"] {
+	--tempo: 0.78;
+}
+.luma[data-mood="working"] {
+	--tempo: 0.55;
+}
+.luma[data-mood="offline"] {
+	--tempo: 1.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.luma-float,
+	.luma-sway,
+	.luma-body,
+	.luma-shadow,
+	.luma-face {
+		will-change: transform;
+	}
+	/* Coprime periods keep the drift from ever looking like a loop. */
+	.luma-float {
+		animation: lumaFloat calc(3.4s * var(--tempo)) ease-in-out infinite
+			alternate;
+	}
+	.luma-sway {
+		animation: lumaSway calc(5.3s * var(--tempo)) ease-in-out infinite alternate;
+	}
+	.luma-body {
+		transform-origin: 50% 100%;
+		animation: lumaBreathe calc(3.4s * var(--tempo)) ease-in-out infinite
+			alternate;
+	}
+	.luma-shadow {
+		animation: lumaShadow calc(3.4s * var(--tempo)) ease-in-out infinite
+			alternate;
+	}
+	.luma-face {
+		transform-origin: 50% 50%;
+		animation: lumaBlink 5.2s infinite;
+	}
+	.luma[data-mood="idle"] .luma-look {
+		animation: lumaLook 11s var(--ease) infinite;
+	}
+	.luma[data-mood="working"] .luma-look {
+		animation: lumaRead 1.9s ease-in-out infinite;
+	}
+	.luma[data-mood="done"] .luma-float {
+		animation:
+			lumaHop 720ms var(--ease) 2,
+			lumaFloat 3.4s 1440ms ease-in-out infinite alternate;
+	}
+	.luma[data-mood="offline"] .luma-face {
+		animation: none;
+	}
+}
+.luma-look {
+	position: absolute;
+	inset: 0;
+}
+.luma[data-mood="thinking"] .luma-look {
+	transform: translate(4.5%, -5%);
+	transition: transform 260ms var(--ease);
+}
+@keyframes lumaFloat {
+	from {
+		transform: translateY(3%);
+	}
+	to {
+		transform: translateY(-7%);
+	}
+}
+@keyframes lumaSway {
+	from {
+		transform: translateX(-1.8%) rotate(-2.2deg);
+	}
+	to {
+		transform: translateX(1.8%) rotate(2.2deg);
+	}
+}
+@keyframes lumaBreathe {
+	from {
+		transform: scale(1.022, 0.976);
+	}
+	to {
+		transform: scale(0.988, 1.018);
+	}
+}
+@keyframes lumaShadow {
+	from {
+		transform: scaleX(1.05);
+		opacity: 0.75;
+	}
+	to {
+		transform: scaleX(0.78);
+		opacity: 0.38;
+	}
+}
+@keyframes lumaBlink {
+	0%,
+	93%,
+	100% {
+		transform: none;
+	}
+	95.5% {
+		transform: scaleY(0.1);
+	}
+	98% {
+		transform: scaleY(1.06);
+	}
+}
+@keyframes lumaLook {
+	0%,
+	22%,
+	100% {
+		transform: none;
+	}
+	27%,
+	42% {
+		transform: translate(-4.5%, -1%);
+	}
+	48%,
+	66% {
+		transform: translate(5%, 1%);
+	}
+	72% {
+		transform: none;
+	}
+}
+@keyframes lumaRead {
+	0% {
+		transform: translate(-3.5%, 3%);
+	}
+	72% {
+		transform: translate(3.5%, 3%);
+	}
+	100% {
+		transform: translate(-3.5%, 3%);
+	}
+}
+@keyframes lumaHop {
+	0%,
+	100% {
+		transform: translateY(3%) scale(1.04, 0.95);
+	}
+	45% {
+		transform: translateY(-17%) scale(0.97, 1.04);
+	}
+}

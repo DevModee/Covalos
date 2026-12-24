@@ -1,0 +1,162 @@
+/* SVG viewports clip strokes that cross the 24-unit box during a transform. */
+svg.lucide {
+	overflow: visible;
+	pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+	:is(.surface, .menu:popover-open, dialog[open]) {
+		animation: surfaceIn var(--enter) var(--ease) both;
+	}
+	dialog[open]::backdrop {
+		animation: backdropIn var(--enter) var(--ease);
+	}
+	.files,
+	.to-end {
+		animation: surfaceIn var(--enter) var(--ease);
+	}
+	:root:not([data-icons="false"]) {
+		.ring,
+		.spin {
+			animation: signal 1.5s ease-in-out infinite;
+		}
+		/* Move only the working part. Translation in SVG units keeps strokes crisp
+		   and leaves room for both the 14px and 18px versions of these icons. */
+		:is(button:enabled, summary):is(:hover, :focus-visible) {
+			--gesture: calc(var(--enter) + var(--motion)) ease-in-out;
+			:is(.lucide-panel-left, .lucide-columns-2) path,
+			.lucide-eye circle,
+			.lucide-chevron-right path,
+			.lucide-folder-tree path:nth-child(-n + 2) {
+				--dx: 2.5px;
+				animation: nudge var(--gesture);
+			}
+			.lucide-folder-tree path:nth-child(2) {
+				animation-delay: calc(var(--motion) * 0.4);
+			}
+			/* Each of the two sliders consists of a line and its handle. */
+			.lucide-settings-2 > *,
+			.lucide-code path {
+				--dx: 1.5px;
+				animation: nudge var(--gesture);
+			}
+			.lucide-settings-2 > :nth-child(odd),
+			.lucide-code path:last-child {
+				--dx: -1.5px;
+			}
+			.lucide-search,
+			:is(.lucide-square-pen, .lucide-pen-line) path:last-child {
+				animation: sketch var(--gesture);
+			}
+			.lucide-folder-open,
+			.lucide-folder-plus path:nth-child(-n + 2),
+			.lucide-trash-2 path:nth-last-child(-n + 2),
+			.lucide-arrow-up,
+			.lucide-message-square,
+			.lucide-check {
+				--dy: -2px;
+				animation: nudge var(--gesture);
+			}
+			.lucide-arrow-down,
+			.lucide-minus,
+			.lucide-chevron-down path,
+			.lucide-save path:last-child {
+				--dy: 2px;
+				animation: nudge var(--gesture);
+			}
+			.lucide-git-compare circle,
+			.lucide-git-pull-request circle,
+			.lucide-history path:last-child,
+			.lucide-shield-question-mark path:last-child,
+			.lucide-git-branch circle,
+			.lucide-terminal path:first-child,
+			.lucide-x path,
+			.lucide-plus path {
+				animation: signal var(--gesture);
+			}
+			.lucide-git-compare circle:first-child,
+			.lucide-git-pull-request circle:first-of-type,
+			.lucide-git-branch circle:first-of-type,
+			.lucide-x path:last-child,
+			.lucide-plus path:last-child {
+				animation-delay: calc(var(--motion) * 0.5);
+			}
+			.lucide-copy rect,
+			.lucide-undo-2 {
+				--dx: -2px;
+				animation: nudge var(--gesture);
+			}
+			.mark-of {
+				--dy: -1.5px;
+				animation:
+					nudge var(--gesture),
+					signal var(--gesture);
+			}
+		}
+		.welcome-name .mark-eyes {
+			animation: glance 690ms var(--ease) 180ms;
+		}
+		/* Its eyes blink, or the signs open to make room. */
+		button:is(:hover, :focus-visible) .mode-eyes {
+			transform-box: fill-box;
+			transform-origin: center;
+			animation: modeBlink 420ms var(--ease);
+		}
+		button:is(:hover, :focus-visible) .mode-code path {
+			--dx: -9px;
+			animation: nudge 420ms var(--ease);
+			&:last-child {
+				--dx: 9px;
+			}
+		}
+		.resume button:is(:hover, :focus-visible) .lucide-arrow-up-right {
+			--dy: -1.5px;
+			--dx: 1.5px;
+			animation: nudge var(--gesture);
+		}
+		nav button:is(:hover, :focus-visible) .lucide-panel-left path {
+			--dx: -2.5px;
+		}
+		.caption button:is(:hover, :focus-visible) .lucide-square {
+			--dy: -1.5px;
+			animation: nudge var(--gesture);
+		}
+	}
+}
+@keyframes surfaceIn {
+	from {
+		opacity: 0;
+		transform: translateY(5px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes backdropIn {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes nudge {
+	45% {
+		transform: translate(var(--dx, 0), var(--dy, 0));
+	}
+}
+@keyframes sketch {
+	30% {
+		transform: translate(-1.5px, 1px);
+	}
+	65% {
+		transform: translate(1px, -1px);
+	}
+}
+@keyframes signal {
+	45% {
+		opacity: 0.56;
+	}
+}
+@keyframes modeBlink {
+	45% {
+		transform: scaleY(0.12);
+	}
+}

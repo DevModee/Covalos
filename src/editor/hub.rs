@@ -485,19 +485,19 @@ impl Editor {
             colors().canvas.gamma_multiply(0.84),
         );
         let ctx = ui.ctx().clone();
-        let width = ui.available_width().min(1280.0);
+        let width = (ui.available_width() - 40.0).clamp(1.0, 1550.0);
         let rect = ui.available_rect_before_wrap();
         let content = egui::Rect::from_min_size(
             egui::pos2(rect.center().x - width * 0.5, rect.top() + 20.0),
             egui::vec2(width, (rect.height() - 28.0).max(1.0)),
         );
         ui.scope_builder(egui::UiBuilder::new().max_rect(content), |ui| {
-            let nav_width = 184.0;
+            let nav_width = (width * 0.17).clamp(158.0, 242.0);
             let nav =
                 egui::Rect::from_min_size(content.min, egui::vec2(nav_width, content.height()));
             ui.scope_builder(egui::UiBuilder::new().max_rect(nav), |ui| {
                 ui.add_space(8.0);
-                ui.label(RichText::new(tr("Agent Hub")).size(HEADING).strong());
+                ui.label(RichText::new(tr("Agent Hub")).font(heading_font(21.0)));
                 ui.add_space(24.0);
                 let work_hub_row = row(
                     ui,
@@ -530,13 +530,18 @@ impl Editor {
                 {
                     self.detach_agent_hub();
                 }
-                ui.add_space(24.0);
+                ui.add_space(10.0);
                 if row(ui, "Back to editor", "", false).clicked() {
                     if self.connectors.hub_in_window() {
                         self.open_connectors(super::connectors::Page::Docs);
                     } else {
                         self.hub_open = false;
                     }
+                }
+                if self.hub.tab == HubTab::Sessions {
+                    ui.add_space(14.0);
+                    ui.separator();
+                    self.task_rail(ui);
                 }
             });
             ui.painter().vline(
@@ -545,7 +550,7 @@ impl Editor {
                 egui::Stroke::new(1.0_f32, colors().border),
             );
             let body = egui::Rect::from_min_max(
-                egui::pos2(nav.right() + 40.0, content.top()),
+                egui::pos2(nav.right() + 30.0, content.top()),
                 content.max,
             );
             ui.scope_builder(egui::UiBuilder::new().max_rect(body), |ui| {

@@ -87,10 +87,9 @@ jobs:
   macos:
     name: macOS ${{ matrix.arch }}
     needs: meta
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix:
         include:
           - target: aarch64-apple-darwin

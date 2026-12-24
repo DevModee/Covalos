@@ -390,11 +390,60 @@ impl Editor {
         self.entry_draft = Some(draft);
     }
 
+    pub(super) fn move_dropped_file(
+        &mut self,
+        source: &Path,
+        destination: &Path,
+    ) -> std::io::Result<PathBuf> {
+        let root = self
+            .root
+            .as_ref()
+            .ok_or_else(|| std::io::Error::other("No project"))?;
+        let relative = destination
+            .strip_prefix(root)
+            .map_err(std::io::Error::other)?;
+        if !source.starts_with(root)
+            || !source.is_file()
+            || source.file_name() != destination.file_name()
+            || !relative.to_str().is_some_and(|p| p == p.trim())
+        {
+            return Err(std::io::Error::other(tr("Invalid move destination.")));
+        }
+        if self.documents.iter().any(|d| d.path == destination) {
+            return Err(std::io::Error::other(tr("That name is already in use.")));
+        }
+        let draft = EntryDraft {
+            parent: root.clone(),
+            source: Some(source.to_owned()),
+            kind: EntryKind::File,
+            name: String::new(),
+            focus: false,
+            error: None,
+        };
+        self.commit_entry(&draft, relative)
+    }
+
     fn commit_entry(&mut self, draft: &EntryDraft, relative: &Path) -> std::io::Result<PathBuf> {
         let root = draft.base_directory(self.root.as_deref());
         let name = relative.to_string_lossy();
         let target = if let Some(source) = &draft.source {
             let target = workspace::move_entry(root, source, &name)?;
+            for path in self
+                .clean
+                .floating
+                .iter_mut()
+                .map(|f| &mut f.path)
+                .chain(self.clean.focused.iter_mut())
+                .chain(self.disk_conflicts.iter_mut())
+            {
+                if let Ok(suffix) = path.strip_prefix(source) {
+                    *path = if suffix.as_os_str().is_empty() {
+                        target.clone()
+                    } else {
+                        target.join(suffix)
+                    };
+                }
+            }
             for doc in &mut self.documents {
                 if let Ok(suffix) = doc.path.strip_prefix(source) {
                     doc.path = if suffix.as_os_str().is_empty() {

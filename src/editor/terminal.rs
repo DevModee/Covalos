@@ -572,7 +572,7 @@ impl Editor {
                 },
             );
         }
-        setting_row(ui, "ASCII Luma", "Show Luma next to the terminal.", |ui| {
+        setting_row(ui, "Luma", "Show Luma next to the terminal.", |ui| {
             checkbox(ui, &mut self.preferences.terminal_mascot, "");
         });
     }
@@ -1079,7 +1079,7 @@ fn mascot_area(enabled: bool, terminal: &mut egui::Rect) -> Option<egui::Rect> {
     if !enabled || terminal.width() < 580.0 || terminal.height() < 76.0 {
         return None;
     }
-    let aside = terminal.with_min_x(terminal.right() - 112.0);
+    let aside = terminal.with_min_x(terminal.right() - 84.0);
     terminal.set_right(aside.left() - 8.0);
     Some(aside)
 }
@@ -1102,23 +1102,22 @@ fn terminal_luma(ui: &Ui, rect: egui::Rect, busy: bool, age: Option<Duration>) {
     } else {
         Mood::Sleeping
     };
-    let t = if motion {
-        ui.input(|input| input.time as f32)
+    let painter = ui.painter_at(rect);
+    let palette = colors();
+    let bob = if awake && motion {
+        (ui.input(|i| i.time) as f32 * 2.4).sin() * 1.4
     } else {
         0.0
     };
-    let painter = ui.painter_at(rect);
-    let palette = colors();
-    painter.rect_filled(rect, 7, palette.inset);
     let portrait = egui::Rect::from_center_size(
-        rect.center() - egui::vec2(0.0, 8.0),
-        egui::vec2(rect.width(), 60.0),
+        rect.center() - egui::vec2(0.0, 9.0 + bob),
+        egui::vec2(55.0, 44.0),
     );
-    super::mascot::paint_ascii(ui, portrait, mood, t);
+    super::mascot::portrait(ui, portrait, mood);
     let status = if busy {
         "Working"
     } else if awake {
-        "Watching terminal"
+        "Ready"
     } else {
         "Resting"
     };

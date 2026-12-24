@@ -114,6 +114,8 @@ enum Action {
     Objective(String),
     OpenOrchestrator,
     AddAi,
+    CollapseDock,
+    Connect(ProviderKind, ConnectionMethod),
 }
 
 pub(super) fn provider_mark(ui: &mut Ui, kind: &ProviderKind, side: f32) {
@@ -774,7 +776,7 @@ fn ensure_connection(runtime: &mut Runtime, account: &AccountId) {
     }
 }
 
-fn status_color(status: Status) -> egui::Color32 {
+pub(super) fn status_color(status: Status) -> egui::Color32 {
     match status {
         Status::Running => colors().accent,
         Status::Completed => colors().success,
@@ -1046,6 +1048,17 @@ impl Editor {
 
     /// The editor's right dock.
     pub(super) fn agent_dock(&mut self, ui: &mut Ui) {
+        if self.live.follow {
+            ui.horizontal_wrapped(|ui| {
+                let (portrait, _) =
+                    ui.allocate_exact_size(egui::vec2(30.0, 24.0), egui::Sense::hover());
+                super::mascot::portrait(ui, portrait, self.agent_mood(true));
+                ui.label(secondary("Following folder"));
+                if ui.small_button(tr("Pause")).clicked() {
+                    self.live.follow = false;
+                }
+            });
+        }
         self.conversation(ui, Slot::Dock);
     }
 
@@ -1267,6 +1280,7 @@ impl Editor {
         }
         for action in actions {
             match action {
+                Action::Select(Slot::Page | Slot::Dock, id) => self.select_task(id),
                 Action::Select(slot, id) => self.hub.agents.chat.set(&slot, id),
                 Action::Detach(id) => {
                     let chat = &mut self.hub.agents.chat;
@@ -1277,7 +1291,15 @@ impl Editor {
                         chat.dock = None;
                     }
                 }
-                Action::Open(path) => self.open_file(path),
+                Action::Open(path) => {
+                    if slot == Slot::Page || slot == Slot::Split {
+                        let id = self.hub.agents.chat.slot(&slot);
+                        self.select_task(id);
+                        self.preferences.assistant_open = true;
+                        self.hub_open = false;
+                    }
+                    self.open_file(path);
+                }
                 Action::Document {
                     title,
                     body,
@@ -1307,6 +1329,8 @@ impl Editor {
                     self.hub.agents.luma.focus = true;
                 }
                 Action::AddAi => self.open_providers(),
+                Action::CollapseDock => self.preferences.assistant_open = false,
+                Action::Connect(kind, method) => self.connect_chat_provider(kind, method),
             }
         }
         self.remember_chat_layout();
@@ -1422,9 +1446,14 @@ fn header(
 ) {
     ui.horizontal(|ui| {
         if !matches!(slot,Slot::Window(_)) {
-            ui.label(RichText::new(tr("Conversation")).font(heading_font(18.0)).strong());
+            let title=current.map(|i|runtime.sessions[i].meta.title.as_str()).filter(|s|!s.is_empty()).unwrap_or(tr("Conversation"));
+            let width=(ui.available_width()-if current.is_some(){158.0}else{116.0}).max(35.0);
+            ui.allocate_ui_with_layout(egui::vec2(width,30.0),Layout::left_to_right(Align::Center),|ui|{ui.add(egui::Label::new(RichText::new(title).font(heading_font(17.0))).truncate()).on_hover_text(title);});
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if *slot == Slot::Dock && icon_button(ui, Icon::Close, tr("Hide conversation"), false).clicked() {
+                actions.push(Action::CollapseDock);
+            }
             let more = icon_button(ui, Icon::More, tr("Conversation options"), false);
             egui::Popup::menu(&more).show(|ui| {
                 if let Some(i) = current {
@@ -1449,14 +1478,13 @@ fn header(
                 if ui.button(tr("Agent usage")).clicked() {ui.ctx().data_mut(|d| d.insert_temp(Id::new("agent-usage-open"), true)); ui.close();}
                 if ui.button(tr("Manage providers")).clicked() {actions.push(Action::AddAi); ui.close();}
             });
-            if !matches!(slot, Slot::Window(_)) && icon_button(ui, Icon::Add, tr("New chat"), false).clicked() {
+            if current.is_some() && !matches!(slot, Slot::Window(_)) && icon_button(ui, Icon::Add, tr("New chat"), false).clicked() {
                 actions.push(Action::Select(slot.clone(), None));
             }
-            if !matches!(slot, Slot::Window(_)) {
+            if !runtime.sessions.is_empty() && !matches!(slot, Slot::Window(_)) {
                 let history = icon_button(ui,Icon::History,tr("Conversation history"),false);
                 egui::Popup::menu(&history).show(|ui| {
                     ui.set_min_width(190.0);
-                    if runtime.sessions.is_empty() {ui.label(muted(tr("No conversations yet")));}
                     ScrollArea::vertical().max_height(300.0).show(ui,|ui| {
                         for (i, session) in runtime.sessions.iter().enumerate().rev() {
                             if ui.selectable_label(current == Some(i),&session.meta.title).clicked() {
@@ -1579,7 +1607,8 @@ fn session_body(
         .stick_to_bottom(true)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            timeline(ui, &runtime.sessions[index], actions);
+            let waiting = runtime.approvals.iter().any(|a| a.session == id);
+            timeline(ui, &runtime.sessions[index], actions, waiting);
             Editor::conversation_approvals(ui, runtime, Some(&id));
             if details {
                 changes_block(ui, chat, &runtime.sessions[index], actions);
@@ -1696,7 +1725,7 @@ fn with_file(text: &str, file: Option<&str>) -> String {
 }
 
 /// Messages and a compact activity trail; raw events live in the technical log.
-fn timeline(ui: &mut Ui, session: &LiveSession, actions: &mut Vec<Action>) {
+fn timeline(ui: &mut Ui, session: &LiveSession, actions: &mut Vec<Action>, waiting: bool) {
     let meta = &session.meta;
     let mut tools: Vec<&str> = Vec::new();
     let flush = |ui: &mut Ui, tools: &mut Vec<&str>| {
@@ -1829,7 +1858,9 @@ fn timeline(ui: &mut Ui, session: &LiveSession, actions: &mut Vec<Action>) {
                 let keep = done_steps.len() - 6;
                 done_steps.drain(..keep);
             }
-            progress_card(ui, &done_steps, phase, elapsed);
+            if !waiting {
+                progress_card(ui, &done_steps, phase, elapsed);
+            }
             if !session.streaming.is_empty() {
                 let (path, _, _) = agent_message(
                     ui,
@@ -1926,11 +1957,7 @@ fn progress_card(ui: &mut Ui, done_steps: &[String], active_step: &str, elapsed:
     };
     ui.horizontal(|ui| {
         ui.add_space(4.0);
-        ui.label(
-            RichText::new(format!("{active_step}   {time_str}  ›"))
-                .size(SMALL)
-                .color(colors().muted),
-        );
+        ui.label(RichText::new(time_str).size(SMALL).color(colors().muted));
     });
     if live {
         ui.ctx()
@@ -2416,6 +2443,108 @@ fn composer(
     result
 }
 
+fn provider_picker(ui: &mut Ui, runtime: &Runtime, height: f32, actions: &mut Vec<Action>) {
+    let c = colors();
+    let width = (ui.available_width() - 16.0).clamp(1.0, 256.0);
+    ui.add_space(((height - 336.0) * 0.32).clamp(0.0, 120.0));
+    ui.vertical_centered(|ui| {
+        ui.set_max_width(width);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        if height > 310.0 {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 82.0), egui::Sense::hover());
+            let p = ui.painter_at(rect);
+            let center = rect.center();
+            super::mascot::soft_ellipse(
+                &p,
+                center,
+                egui::vec2(96.0, 40.0),
+                c.accent.gamma_multiply(0.105),
+            );
+            super::mascot::portrait(
+                ui,
+                rect.shrink2(egui::vec2(0.0, 12.0)),
+                super::identity::Mood::Idle,
+            );
+        }
+        ui.label(
+            RichText::new(tr("Choose a provider"))
+                .font(heading_font(19.0))
+                .color(c.text),
+        );
+        ui.add_space(4.0);
+        ui.label(secondary("Sign in with your own account."));
+        ui.add_space(18.0);
+        Frame::new()
+            .fill(c.inset)
+            .stroke(egui::Stroke::new(1.0_f32, c.border))
+            .corner_radius(12)
+            .inner_margin(Margin::same(4))
+            .show(ui, |ui| {
+                for (index, (kind, name)) in super::agent_hub::PROVIDERS.iter().enumerate() {
+                    let response = ui.add_sized(
+                        [(width - 10.0).max(1.0), 40.0],
+                        egui::Button::new("").frame(false),
+                    );
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, *name)
+                    });
+                    let rect = response.rect;
+                    let p = ui.painter_at(rect);
+                    let selected = response.hovered()
+                        || response.has_focus()
+                        || egui::Popup::is_id_open(
+                            ui.ctx(),
+                            egui::Popup::default_response_id(&response),
+                        );
+                    if index > 0 {
+                        p.hline(
+                            rect.left() + 42.0..=rect.right() - 12.0,
+                            rect.top(),
+                            egui::Stroke::new(1.0_f32, c.border),
+                        );
+                    }
+                    if selected {
+                        p.rect_filled(rect, 8, c.accent_bg);
+                    }
+                    draw_provider_mark(
+                        ui,
+                        egui::Rect::from_center_size(
+                            rect.left_center() + egui::vec2(21.0, 0.0),
+                            egui::Vec2::splat(19.0),
+                        ),
+                        kind,
+                    );
+                    p.text(
+                        rect.left_center() + egui::vec2(42.0, 0.0),
+                        egui::Align2::LEFT_CENTER,
+                        *name,
+                        heading_font(15.0),
+                        c.text,
+                    );
+                    draw_icon_sized(
+                        &p,
+                        rect.right_center() - egui::vec2(18.0, 0.0),
+                        Icon::ChevronRight,
+                        if selected { c.accent } else { c.muted },
+                        14.0,
+                    );
+                    egui::Popup::menu(&response).show(|ui| {
+                        ui.set_min_width(164.0);
+                        ui.label(RichText::new(*name).font(heading_font(15.0)));
+                        ui.separator();
+                        if let Some(method) = super::agent_hub::login_choices(ui, runtime, kind) {
+                            actions.push(Action::Connect(kind.clone(), method));
+                        }
+                        if ui.button(tr("Manage providers")).clicked() {
+                            actions.push(Action::AddAi);
+                            ui.close();
+                        }
+                    });
+                }
+            });
+    });
+}
+
 #[allow(clippy::too_many_arguments)]
 fn new_conversation(
     ui: &mut Ui,
@@ -2461,36 +2590,7 @@ fn new_conversation(
                 return;
             }
             if accounts.is_empty() {
-                ui.add_space((height * 0.12).min(84.0));
-                ui.vertical_centered(|ui| {
-                    let (rect, _) = ui.allocate_exact_size(
-                        egui::vec2(ui.available_width(), 68.0),
-                        egui::Sense::hover(),
-                    );
-                    super::mascot::soft_ellipse(
-                        ui.painter(),
-                        rect.center(),
-                        egui::vec2(70.0, 34.0),
-                        colors().accent.gamma_multiply(0.13),
-                    );
-                    super::mascot::paint_ascii(ui, rect, super::identity::Mood::Idle, 0.0);
-                    ui.add_space(6.0);
-                    ui.label(RichText::new(tr("Connect an AI to start")).font(heading_font(19.0)));
-                    ui.add_space(5.0);
-                    ui.label(secondary(tr(
-                        "Use your own account to start a conversation in this project.",
-                    )));
-                    ui.add_space(12.0);
-                    if ui
-                        .add_sized(
-                            [ui.available_width().min(210.0), 36.0],
-                            primary(tr("Connect provider")),
-                        )
-                        .clicked()
-                    {
-                        actions.push(Action::AddAi);
-                    }
-                });
+                provider_picker(ui, runtime, height, actions);
                 return;
             }
             ui.add_space(18.0);

@@ -159,6 +159,15 @@ impl Editor {
     pub(super) fn toggle_agents(&mut self) {
         self.connectors.close_docked();
         self.hub_open = !self.hub_open;
+        if self.hub_open {
+            self.hub.focus_agents("sessions");
+            self.hub
+                .agents
+                .chat
+                .page
+                .clone_from(&self.hub.agents.chat.dock);
+            self.live.follow = false;
+        }
     }
 
     /// Jumps straight into the Morning Work Hub view inside Agent Hub.
@@ -282,6 +291,7 @@ impl Editor {
                 // Keep room for the back/forward arrows between the left zone and the field.
                 command.min.x = command.min.x.max(rect.left() + left_width + 68.0);
                 let command_width = command.width();
+                ctx.data_mut(|d| d.insert_temp(Id::new("command-visible"), command_width >= 140.0));
                 if command_width >= 140.0 {
                     ui.scope_builder(egui::UiBuilder::new().max_rect(command), |ui| {
                         let response = ui.add_sized(
@@ -333,17 +343,22 @@ impl Editor {
                         {
                             self.companion.open = !self.companion.open;
                         }
-                        ui.painter().text(
-                            response.rect.left_center() + egui::vec2(38.0, 0.0),
-                            egui::Align2::LEFT_CENTER,
-                            if command_width > 340.0 {
-                                tr("Ask Luma or search files and commands")
-                            } else {
-                                tr("Quick access")
-                            },
-                            egui::FontId::proportional(BODY),
-                            colors().secondary,
-                        );
+                        let summary = self.activity_summary();
+                        ui.painter()
+                            .with_clip_rect(response.rect.with_max_x(response.rect.right() - 62.0))
+                            .text(
+                                response.rect.left_center() + egui::vec2(38.0, 0.0),
+                                egui::Align2::LEFT_CENTER,
+                                if let Some(summary) = &summary {
+                                    summary.as_str()
+                                } else if command_width > 340.0 {
+                                    tr("Ask Luma or search files and commands")
+                                } else {
+                                    tr("Quick access")
+                                },
+                                egui::FontId::proportional(BODY),
+                                colors().secondary,
+                            );
                         ui.painter().text(
                             response.rect.right_center() - egui::vec2(14.0, 0.0),
                             egui::Align2::RIGHT_CENTER,
@@ -792,10 +807,20 @@ impl Editor {
                     let active = self
                         .active
                         .map(|index| self.documents[index].path.as_path());
+                    self.file_drop.begin_frame();
                     let from_tree = ScrollArea::vertical()
                         .id_salt("files")
                         .show(ui, |ui| {
-                            tree(ui, &root, &root, active, &filter, &mut self.directories, 0)
+                            tree(
+                                ui,
+                                &root,
+                                &root,
+                                active,
+                                &filter,
+                                &mut self.directories,
+                                0,
+                                &mut self.file_drop,
+                            )
                         })
                         .inner;
                     let background = ui.allocate_response(
@@ -804,6 +829,8 @@ impl Editor {
                     );
                     #[cfg(test)]
                     super::motion::record(ui, "Explorer background", background.rect);
+                    self.file_drop.folder(&background, &root);
+                    self.show_file_drop(ui, &root);
                     let blank = super::files::creation_context(&background, &root);
                     if let Some(action) = selected.or(from_tree).or(blank) {
                         self.tree_action(action, ui.ctx());
@@ -1219,6 +1246,8 @@ impl Editor {
                         output.response.request_focus();
                     }
                     if edited || output.response.changed() {
+                        self.live.follow = false;
+                        self.live.marker = None;
                         doc.update_dirty();
                         self.find_match = None;
                         self.find_empty = false;
@@ -1256,6 +1285,38 @@ impl Editor {
                             .marks(ui.ctx(), self.root.as_deref(), &doc.path, &doc.text);
                     let shapes = decorate(ui, &output, gutter, &doc.text, self.cursor, marks);
                     ui.painter().set(decorations, egui::Shape::Vec(shapes));
+                    if let Some((path, index, at)) = &self.live.marker
+                        && path == &doc.path
+                        && at.elapsed().as_secs_f32() < 1.8
+                        && self.live.follow
+                    {
+                        let r = output
+                            .galley
+                            .pos_from_cursor(CCursor::new(*index))
+                            .translate(output.galley_pos.to_vec2());
+                        if at.elapsed().as_millis() < 120 && !ui.clip_rect().contains(r.center()) {
+                            ui.scroll_to_rect(r, Some(Align::Center));
+                        }
+                        let fade = if self.preferences.reduce_motion {
+                            1.0
+                        } else {
+                            (1.8 - at.elapsed().as_secs_f32()).min(1.0)
+                        };
+                        ui.painter().rect_filled(
+                            egui::Rect::from_x_y_ranges(ui.clip_rect().x_range(), r.y_range()),
+                            3,
+                            colors().accent.gamma_multiply(0.12 * fade),
+                        );
+                        ui.painter().vline(
+                            r.left(),
+                            r.y_range(),
+                            egui::Stroke::new(2.0_f32, colors().accent.gamma_multiply(fade)),
+                        );
+                        if !self.preferences.reduce_motion {
+                            ui.ctx()
+                                .request_repaint_after(std::time::Duration::from_millis(33));
+                        }
+                    }
                     caret.paint(ui, &output, edited || output.response.changed());
                 });
             });
@@ -1271,24 +1332,20 @@ impl Editor {
         let mut detach = None;
         let mut new_file = false;
         let mut toggle_focus = false;
-        let rounded = self.preferences.theme.uses_oled_layout();
-        let bar = egui::Frame::new()
+        let active_theme = self.preferences.theme;
+        const INSET: i8 = 4;
+        let tab_height = TAB_HEIGHT - 2.0 * f32::from(INSET);
+        egui::Frame::new()
             .fill(colors().surface)
             .corner_radius(8)
-            .inner_margin(Margin {
-                left: 8,
-                right: 8,
-                top: 5,
-                bottom: 0,
-            })
+            .inner_margin(Margin::symmetric(6, INSET))
             .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                ui.spacing_mut().interact_size.y = tab_height;
                 let actions_w = if self.root.is_some() { 68.0 } else { 36.0 };
                 ui.horizontal(|ui| {
                     ui.allocate_ui_with_layout(
-                        egui::vec2(
-                            (ui.available_width() - actions_w).max(80.0),
-                            TAB_HEIGHT - 6.0,
-                        ),
+                        egui::vec2((ui.available_width() - actions_w).max(80.0), tab_height),
                         Layout::left_to_right(Align::Center),
                         |ui| {
                             ScrollArea::horizontal()
@@ -1299,9 +1356,10 @@ impl Editor {
                                 )
                                 .show(ui, |ui| {
                                     ui.spacing_mut().item_spacing.x = 3.0;
-                                    ui.horizontal(|ui| {
+                                    ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
                                         let mut indicator = None;
-                                        let tab_height = TAB_HEIGHT - 9.0;
+                                        ui.set_height(tab_height);
+                                        ui.spacing_mut().interact_size.y = tab_height;
                                         // Paint the selection behind the labels.
                                         let pill_slot = ui.painter().add(egui::Shape::Noop);
                                         for (index, document) in self.documents.iter().enumerate() {
@@ -1310,19 +1368,22 @@ impl Editor {
                                             }
                                             let selected = self.active == Some(index);
                                             let name = workspace::filename(&document.path);
+                                            let font = if selected {
+                                                heading_font(15.0)
+                                            } else {
+                                                reading_font(15.0)
+                                            };
                                             let label_width = ui.fonts_mut(|fonts| {
                                                 fonts
                                                     .layout_no_wrap(
                                                         name.clone(),
-                                                        egui::FontId::proportional(BODY),
+                                                        heading_font(15.0),
                                                         colors().text,
                                                     )
                                                     .size()
                                                     .x
                                             });
-                                            let width = (label_width
-                                                + if rounded { 66.0 } else { 64.0 })
-                                            .clamp(if rounded { 96.0 } else { 80.0 }, 232.0);
+                                            let width = (label_width + 64.0).clamp(88.0, 232.0);
                                             let response = ui.add_sized(
                                                 [width, tab_height],
                                                 egui::Button::new("").frame(false),
@@ -1337,7 +1398,9 @@ impl Editor {
                                             let hover = super::motion::spring(
                                                 ui.ctx(),
                                                 response.id.with("hover"),
-                                                if response.hovered() && !selected {
+                                                if (response.hovered() || response.has_focus())
+                                                    && !selected
+                                                {
                                                     1.0
                                                 } else {
                                                     0.0
@@ -1347,7 +1410,7 @@ impl Editor {
                                             if hover > 0.01 {
                                                 painter.rect_filled(
                                                     response.rect,
-                                                    if rounded { 12 } else { 4 },
+                                                    7,
                                                     colors().hover.gamma_multiply(hover * 0.7),
                                                 );
                                             }
@@ -1364,16 +1427,27 @@ impl Editor {
                                                 response.rect.right_bottom()
                                                     - egui::vec2(26.0, 0.0),
                                             );
-                                            painter.with_clip_rect(text_rect).text(
-                                                text_rect.left_center(),
-                                                egui::Align2::LEFT_CENTER,
-                                                &name,
-                                                egui::FontId::proportional(BODY),
-                                                if selected {
-                                                    colors().accent_hover
-                                                } else {
-                                                    colors().secondary
-                                                },
+                                            let tint = if selected {
+                                                colors().text
+                                            } else {
+                                                colors().secondary
+                                            };
+                                            let label = ui.fonts_mut(|fonts| {
+                                                let mut job = LayoutJob::simple(
+                                                    name.clone(),
+                                                    font,
+                                                    tint,
+                                                    text_rect.width(),
+                                                );
+                                                job.wrap.max_rows = 1;
+                                                job.wrap.break_anywhere = true;
+                                                fonts.layout_job(job)
+                                            });
+                                            painter.with_clip_rect(text_rect).galley(
+                                                text_rect.left_center()
+                                                    - egui::vec2(0.0, label.size().y * 0.5),
+                                                label,
+                                                tint,
                                             );
                                             let close_rect = egui::Rect::from_center_size(
                                                 response.rect.right_center()
@@ -1457,7 +1531,18 @@ impl Editor {
                                                 egui::Shape::rect_stroke(
                                                     selected,
                                                     8,
-                                                    egui::Stroke::new(1.0_f32, glass_edge(true)),
+                                                    egui::Stroke::new(
+                                                        1.0_f32,
+                                                        if active_theme == Theme::HighContrast {
+                                                            colors().accent
+                                                        } else {
+                                                            super::motion::blend(
+                                                                colors().border,
+                                                                colors().accent,
+                                                                0.22,
+                                                            )
+                                                        },
+                                                    ),
                                                     egui::StrokeKind::Inside,
                                                 ),
                                             ]);
@@ -1480,14 +1565,6 @@ impl Editor {
                     });
                 });
             });
-        if !rounded {
-            let rect = bar.response.rect;
-            ui.painter().hline(
-                rect.x_range(),
-                rect.bottom() + 2.0,
-                egui::Stroke::new(1.0_f32, colors().border),
-            );
-        }
         ui.add_space(2.0);
         if toggle_focus {
             self.clean.focus = !self.clean.focus;
@@ -2123,7 +2200,7 @@ fn crumb(ui: &mut Ui, text: &str, current: bool) -> egui::Response {
 
 impl Editor {
     /// Opens the Explorer on the active file, expanding each folder above it.
-    fn reveal_in_explorer(&mut self, ctx: &Context, path: &Path) {
+    pub(super) fn reveal_in_explorer(&mut self, ctx: &Context, path: &Path) {
         self.sidebar = Sidebar::Files;
         self.sidebar_open = true;
         let Some(root) = self.root.clone() else {
@@ -2523,7 +2600,11 @@ fn tree_row(
     let z = explorer_zoom();
     let (rect, response) = ui.allocate_exact_size(
         egui::vec2(ui.available_width(), (TREE_ROW * z).round()),
-        egui::Sense::click(),
+        if openness.is_none() {
+            egui::Sense::click_and_drag()
+        } else {
+            egui::Sense::click()
+        },
     );
     response
         .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::SelectableLabel, true, name));
@@ -2647,6 +2728,7 @@ fn tree_row(
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn tree(
     ui: &mut Ui,
     root: &Path,
@@ -2655,6 +2737,7 @@ fn tree(
     filter: &str,
     directories: &mut std::collections::HashMap<std::path::PathBuf, super::DirectoryLoad>,
     depth: usize,
+    drag: &mut super::file_drop::FileDrop,
 ) -> Option<super::files::TreeAction> {
     use super::{
         DirectoryLoad,
@@ -2729,6 +2812,7 @@ fn tree(
                         ),
                         response.rect,
                     );
+                    drag.folder(&response, &entry.path);
                     if response.clicked() {
                         state.toggle(ui);
                     }
@@ -2748,6 +2832,7 @@ fn tree(
                             child_filter,
                             directories,
                             depth + 1,
+                            drag,
                         )
                     }) && let Some(action) = inner.inner
                     {
@@ -2768,6 +2853,7 @@ fn tree(
                     .on_hover_text(entry.path.display().to_string());
                     #[cfg(test)]
                     super::motion::record(ui, format!("File {}", name), response.rect);
+                    drag.source(&response, &entry.path);
                     if response.clicked() {
                         selected = Some(TreeAction::Open(entry.path.clone()));
                     }

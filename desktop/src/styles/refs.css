@@ -1,0 +1,423 @@
+/* Marks beside the conversation: preview and bookmarks. */
+.rail [data-kept="true"]::before {
+	width: 18px;
+	background: var(--accent);
+}
+.rail-peek {
+	position: absolute;
+	left: 52px;
+	z-index: 4;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	width: min(320px, calc(100% - 72px));
+	padding: 8px 8px 8px 12px;
+	transform: translateY(-50%);
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+	box-shadow: 0 10px 30px var(--shadow);
+}
+.rail-peek > svg {
+	flex: none;
+	width: 14px;
+	color: var(--muted);
+}
+.rail-peek > .clip {
+	display: block;
+	flex: 1;
+	min-width: 0;
+	text-align: left;
+	font-weight: 560;
+	background: none;
+}
+.rail-peek .icon[aria-pressed="true"] svg {
+	fill: var(--accent);
+	color: var(--accent);
+}
+
+/* Project marks. */
+.face {
+	display: grid;
+	place-items: center;
+	width: 17px;
+	height: 17px;
+	flex: none;
+	font-style: normal;
+	font-size: 14px;
+	line-height: 1;
+	border-radius: 4px;
+	object-fit: cover;
+}
+.face svg {
+	width: 15px;
+	height: 15px;
+}
+
+/* Tasks by project. */
+.tasks .project-group h2 button {
+	text-transform: none;
+	letter-spacing: 0;
+}
+.tasks .project-group h2 button > :is(.face, .tile) {
+	order: -1;
+}
+.tasks .project-group .task {
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 3px 8px;
+	padding: 8px 11px;
+}
+.tasks .project-group .task > strong {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 500;
+}
+.tasks .task .latest {
+	grid-column: 1 / -1;
+}
+
+/* The actions take the place of the marks instead of covering them. */
+.tasks li:is(:hover, :focus-within):has(.quick-actions) .task .provider-mini {
+	visibility: hidden;
+}
+.tasks li:is(:hover, :focus-within):has(.quick-actions) .latest .clip {
+	margin-right: 34px;
+}
+
+/* Chat and Code, with their names. Contained corners, no pill inside a pill. */
+header .modes {
+	--w: 74px;
+}
+header .modes button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+}
+header .modes .mode-mark {
+	width: 18px;
+	height: 15px;
+}
+@media (max-width: 1040px) {
+	header .modes {
+		--w: 38px;
+	}
+	header .modes button > span {
+		display: none;
+	}
+}
+
+/* New project. */
+.new-project {
+	width: min(540px, calc(100vw - 32px));
+	max-height: calc(100vh - 40px);
+	overflow: auto;
+}
+.new-project .source-tabs,
+.face-picker .face-tabs {
+	display: flex;
+	gap: 4px;
+	padding: 3px;
+	margin: 12px 0;
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+}
+.new-project .source-tabs button,
+.face-picker .face-tabs button {
+	flex: 1;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	height: 30px;
+	border-radius: var(--small-radius);
+	background: none;
+}
+.new-project .source-tabs button[aria-pressed="true"],
+.face-picker .face-tabs button[aria-pressed="true"] {
+	background: var(--selected);
+	color: var(--heading);
+}
+.new-project :is(.source-tabs, .owners, .folder-row, .repo-list) svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+.new-project .owners {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 0;
+	margin: 0 0 8px;
+	border: 0;
+}
+.new-project .owners button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 10px;
+	border: 1px solid var(--stroke);
+	border-radius: var(--small-radius);
+	background: none;
+}
+.new-project .owners button[aria-pressed="true"] {
+	background: var(--selected);
+	color: var(--heading);
+}
+.new-project .repo-list {
+	height: 190px;
+	overflow: auto;
+	margin: 8px 0;
+	padding: 4px;
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+}
+.new-project .repo-list button {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	column-gap: 8px;
+	width: 100%;
+	height: auto;
+	padding: 6px 8px;
+	text-align: left;
+	border-radius: var(--small-radius);
+	background: none;
+}
+.new-project .repo-list button:hover,
+.new-project .repo-list button[aria-pressed="true"] {
+	background: var(--selected);
+}
+.new-project .repo-list button > span {
+	grid-column: 2 / -1;
+	min-height: 1.3em;
+	color: var(--muted);
+	font-size: 0.92em;
+}
+.new-project .repo-list small {
+	color: var(--muted);
+}
+.new-project .field-title {
+	display: block;
+	margin: 12px 0 6px;
+	font-weight: 600;
+}
+.new-project .name-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 8px;
+}
+.new-project .field {
+	flex: 1;
+	min-width: 0;
+	height: 36px;
+	padding: 0 11px;
+	border: 1px solid var(--stroke);
+	border-radius: var(--small-radius);
+	background: transparent;
+	color: inherit;
+}
+.new-project .face-button {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	flex: none;
+	border: 1px solid var(--stroke);
+	border-radius: var(--small-radius);
+}
+.new-project .face-picker {
+	width: 100%;
+	padding: 10px;
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+	margin-top: 8px;
+}
+.new-project .face-picker .face-tabs {
+	margin: 0 0 8px;
+}
+.new-project .face-picker .field {
+	width: 100%;
+}
+.new-project .swatches {
+	display: flex;
+	justify-content: space-between;
+	padding: 0;
+	margin: 10px 0;
+	border: 0;
+}
+.new-project .swatches button {
+	width: 24px;
+	height: 24px;
+	min-width: 0;
+	padding: 0;
+	border-radius: 50%;
+}
+.new-project .swatches button[aria-pressed="true"] {
+	box-shadow:
+		0 0 0 2px var(--panel),
+		0 0 0 4px var(--accent);
+}
+.new-project .face-grid {
+	display: grid;
+	grid-template-columns: repeat(6, 1fr);
+	gap: 4px;
+}
+.new-project .face-grid button {
+	display: grid;
+	place-items: center;
+	height: 36px;
+	border-radius: var(--small-radius);
+	background: none;
+}
+.new-project .face-grid button:is([aria-pressed="true"], :hover) {
+	background: var(--selected);
+}
+.new-project .face-grid button[aria-pressed="true"] {
+	box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.new-project .face-grid svg {
+	width: 17px;
+	height: 17px;
+}
+.new-project .face-grid.emoji button {
+	font-size: 19px;
+}
+.new-project .custom-color {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-top: 10px;
+}
+.new-project .custom-color span {
+	flex: 1;
+}
+.new-project .custom-color input {
+	width: 30px;
+	height: 26px;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+.new-project .face-upload {
+	display: grid;
+	gap: 8px;
+}
+.new-project .folder-row {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 4px 4px 4px 11px;
+	border: 1px solid var(--stroke);
+	border-radius: var(--small-radius);
+}
+.new-project .folder-row > span {
+	flex: 1;
+	min-width: 0;
+	color: var(--muted);
+}
+.new-project .folder-row button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 8px;
+	background: none;
+}
+.new-project .ref-error {
+	color: var(--heading);
+	font-weight: 600;
+}
+
+/* Newer CLI versions: a button of the window, and its card under it. */
+/* Without room to the left of the button, it starts at the edge. */
+@position-try --updates-inside {
+	inset: calc(anchor(bottom) + 10px) auto auto 12px;
+}
+.updates-button {
+	anchor-name: --updates;
+}
+header .updates-button svg {
+	color: var(--accent);
+}
+.updates {
+	position: fixed;
+	position-anchor: --updates;
+	inset: calc(anchor(bottom) + 10px) max(12px, anchor(right)) auto auto;
+	position-try-fallbacks: --updates-inside;
+	margin: 0;
+	min-width: 320px;
+	width: max-content;
+	max-width: calc(100vw - 24px);
+	padding: 6px 8px 8px 14px;
+	color: var(--text);
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+	box-shadow: 0 14px 34px var(--shadow);
+}
+.updates-title {
+	display: flex;
+	align-items: center;
+	height: 34px;
+}
+.updates-title strong {
+	flex: 1;
+	color: var(--heading);
+}
+.updates ul {
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+.updates li {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 4px 0;
+}
+.updates li > :is(svg, i) {
+	width: 15px;
+	height: 15px;
+	flex: none;
+}
+.updates li > span {
+	flex: 1;
+}
+.updates .button {
+	height: 32px;
+}
+.updates code {
+	white-space: nowrap;
+	color: var(--muted);
+	font-size: 0.9em;
+}
+
+.new-project .repo-search {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0 11px;
+	border: 1px solid var(--stroke);
+	border-radius: var(--small-radius);
+}
+.new-project .repo-search svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	color: var(--muted);
+}
+.new-project .repo-search input {
+	flex: 1;
+	min-width: 0;
+	height: 34px;
+	border: 0;
+	background: none;
+	color: inherit;
+	outline: none;
+}
+.new-project .repo-search:focus-within {
+	border-color: var(--focus);
+}
+.new-project .dialog-buttons {
+	margin-top: 16px;
+}

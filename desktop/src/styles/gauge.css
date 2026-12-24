@@ -1,0 +1,107 @@
+.gauge-button {
+	anchor-name: --gauge;
+	flex: none;
+	gap: 7px;
+	height: 36px;
+	padding: 0 9px;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	color: var(--muted);
+	border-radius: var(--radius);
+}
+.gauge-button:hover,
+.gauge-button:has(+ :popover-open) {
+	color: var(--heading);
+	background: var(--glass);
+}
+.gauge-button svg {
+	width: 18px;
+	height: 18px;
+	rotate: -90deg;
+	fill: none;
+	stroke: var(--stroke);
+	stroke-width: 2.6;
+}
+.gauge-button circle:last-child {
+	stroke: var(--accent);
+	stroke-dasharray: var(--value) 1;
+	transition: stroke-dasharray var(--enter) var(--ease);
+}
+.gauge-button[data-state] circle:last-child {
+	stroke: var(--warning);
+}
+.gauge-button[data-state="out"] circle:last-child {
+	stroke: var(--error);
+}
+.gauge:popover-open {
+	position-anchor: --gauge;
+	inset: auto;
+	bottom: calc(anchor(top) + 10px);
+	right: max(12px, anchor(right));
+	display: grid;
+	gap: 16px;
+	width: min(330px, calc(100vw - 24px));
+	max-height: calc(100dvh - 190px);
+	padding: 16px 16px 8px;
+	overflow-y: auto;
+	font-size: 13px;
+	border-radius: var(--card);
+}
+.gauge section {
+	display: grid;
+	gap: 10px;
+}
+.gauge h4 {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 620;
+	color: var(--heading);
+}
+.gauge p {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 5px;
+	margin: 0;
+	color: var(--muted);
+}
+.gauge p > span {
+	margin-left: auto;
+}
+.gauge strong {
+	font-weight: 600;
+	color: var(--heading);
+}
+.gauge section > .usage-track {
+	margin: 0;
+}
+.gauge .gauge-hint {
+	display: block;
+	color: var(--text);
+}
+.gauge-hint .link {
+	display: inline;
+	height: auto;
+	margin: 0 0 0 4px;
+	padding: 0;
+	color: var(--link);
+}
+.gauge-hint .link:hover {
+	text-decoration: underline;
+}
+.gauge .gauge-more {
+	height: 36px;
+	margin: 0 -8px;
+	padding: 0 8px;
+	color: var(--muted);
+	border-radius: var(--small-radius);
+}
+.gauge .gauge-more:hover {
+	color: var(--heading);
+	background: var(--hover);
+}
+.low-quota {
+	margin: 0;
+	padding: 0 18px 8px;
+	font-size: 12.5px;
+	color: var(--warning);
+}

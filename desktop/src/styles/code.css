@@ -1,0 +1,684 @@
+.bench {
+	/* Tips of the code stay under the panel of Luma. */
+	isolation: isolate;
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	margin: 0 10px 10px;
+	overflow: hidden;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--large-radius);
+	box-shadow:
+		inset 0 1px color-mix(in srgb, var(--heading) 5%, transparent),
+		0 12px 34px var(--shadow);
+}
+aside {
+	display: flex;
+	flex-direction: column;
+	width: clamp(186px, 27%, 232px);
+	flex: none;
+	background: color-mix(in srgb, var(--canvas) 45%, var(--surface));
+	border-right: 1px solid var(--line);
+}
+.main[data-open="true"] [data-tree="false"] aside {
+	display: none;
+}
+.tabs {
+	display: flex;
+	gap: 13px;
+	height: 44px;
+	flex: none;
+	padding: 0 10px;
+}
+.tabs svg.lucide {
+	width: 15px;
+	height: 15px;
+}
+.bench aside {
+	container-type: inline-size;
+}
+/* Only the open one keeps its name when there is no room for the four. */
+@container (width < 400px) {
+	.tabs button:not([aria-selected="true"]) span {
+		display: none;
+	}
+}
+@container (width < 215px) {
+	.tabs {
+		gap: 9px;
+		padding: 0 8px;
+	}
+	.tabs b {
+		display: none;
+	}
+}
+.tabs button {
+	gap: 6px;
+	height: 100%;
+	color: var(--muted);
+	font-size: 0.95em;
+}
+.tabs button:hover {
+	color: var(--heading);
+}
+.tabs [aria-selected="true"] {
+	color: var(--heading);
+	font-weight: 610;
+	position: relative;
+}
+.tabs [aria-selected="true"]:after {
+	content: "";
+	position: absolute;
+	inset: auto 2px 0;
+	height: 2px;
+	border-radius: 2px;
+	background: var(--accent);
+}
+.tabs b {
+	min-width: 17px;
+	padding: 0 5px;
+	font-size: 11px;
+	font-weight: 560;
+	line-height: 17px;
+	text-align: center;
+	color: var(--muted);
+	background: var(--selected);
+	border-radius: var(--pill);
+}
+.tree {
+	min-height: 0;
+	flex: 1;
+	padding: 2px 7px 9px;
+	overflow: auto;
+}
+.tree .tree,
+.tree ul {
+	padding: 0;
+	overflow: visible;
+}
+.entry {
+	width: 100%;
+	height: calc(var(--row) - 11px);
+	padding-right: 8px;
+	gap: 6px;
+	color: var(--muted);
+	font-size: 0.95em;
+	font-weight: 440;
+	border-radius: var(--small-radius);
+}
+.tree li + li,
+.tree ul {
+	margin-top: 1px;
+}
+.file-icon {
+	width: 16px;
+	height: 16px;
+	flex: none;
+}
+.no-chevron,
+.entry > .lucide {
+	width: 13px;
+	height: 13px;
+	flex: none;
+	color: var(--subtle);
+}
+.entry .lucide-chevron-right {
+	transition: transform var(--motion) var(--ease);
+}
+.entry[aria-expanded="true"] .lucide-chevron-right {
+	transform: rotate(90deg);
+}
+.entry:hover {
+	color: var(--heading);
+	background: var(--hover);
+}
+.entry[aria-current="true"] {
+	color: var(--heading);
+	background: var(--selected);
+}
+.change {
+	height: calc(var(--row) - 7px);
+	padding-left: 8px;
+	gap: 7px;
+}
+.change .name {
+	flex: 0 1 auto;
+	min-width: 40px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text);
+}
+.change .name[data-kind="deleted"] {
+	text-decoration: line-through;
+}
+.change .where {
+	flex: 1 9999 0;
+	color: var(--subtle);
+}
+.count {
+	flex: none;
+	color: var(--success);
+}
+.count:is([data-kind="deleted"], [data-kind="conflict"]) {
+	color: var(--error);
+}
+.count :is(ins, del) {
+	text-decoration: none;
+}
+.count ins {
+	color: var(--success);
+}
+.count del {
+	color: var(--error);
+}
+.empty {
+	padding: 14px;
+	text-wrap: pretty;
+}
+.empty .button {
+	margin-top: 10px;
+}
+.files {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1;
+}
+.head {
+	background: color-mix(in srgb, var(--canvas) 35%, var(--surface));
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: 44px;
+	flex: none;
+	padding: 0 9px;
+	border-bottom: 1px solid var(--line);
+}
+.head .icon {
+	width: 30px;
+	height: 30px;
+}
+.head .icon svg {
+	width: 16px;
+	height: 16px;
+}
+.strip {
+	display: flex;
+	flex: 1;
+	gap: 3px;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.tools {
+	display: flex;
+	gap: 2px;
+	flex: none;
+}
+.tab {
+	display: flex;
+	align-items: center;
+	flex: none;
+	max-width: 210px;
+	height: 30px;
+	padding-right: 3px;
+	color: var(--muted);
+	border-radius: var(--small-radius);
+}
+.tab [role="tab"] {
+	min-width: 0;
+	height: 100%;
+	gap: 7px;
+	padding: 0 4px 0 10px;
+	font-size: 0.95em;
+	font-weight: 480;
+	border-radius: var(--small-radius);
+}
+.tab .dot {
+	order: 3;
+}
+.tab .icon {
+	width: 22px;
+	height: 22px;
+}
+.tab .icon svg {
+	width: 13px;
+	height: 13px;
+}
+.tab:not([data-active="true"], :hover, :focus-within) .icon {
+	opacity: 0;
+}
+.tab:hover {
+	color: var(--heading);
+	background: var(--hover);
+}
+.tab[data-active="true"] {
+	color: var(--heading);
+	background: var(--selected);
+	box-shadow:
+		inset 0 0 0 1px color-mix(in srgb, var(--heading) 7%, transparent),
+		0 1px 3px var(--shadow);
+}
+:root[data-theme="light"] .tab[data-active="true"] {
+	background: var(--surface);
+	box-shadow:
+		0 1px 6px var(--shadow),
+		inset 0 0 0 1px var(--line);
+}
+.status {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	height: 28px;
+	flex: none;
+	padding: 0 16px 0 14px;
+	font-size: 11.5px;
+	color: var(--muted);
+	white-space: nowrap;
+	border-top: 1px solid var(--line);
+}
+.status > :first-child {
+	flex: 1;
+}
+.writing {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--accent);
+	font-weight: 560;
+}
+.strip-note {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+	flex: none;
+	margin: 9px 11px 0;
+	padding: 9px 16px;
+	color: var(--text);
+	background: var(--panel);
+	border-radius: var(--radius);
+}
+:root[data-theme="light"] .strip-note {
+	background: var(--selected);
+}
+.strip-note span {
+	flex: 1 1 200px;
+}
+.strip-note div {
+	display: flex;
+	gap: 4px;
+	margin-left: auto;
+}
+.strip-note button {
+	padding: 4px 8px;
+	color: var(--link);
+}
+.strip-note button:hover {
+	background: var(--hover);
+}
+.warn svg {
+	color: var(--warning);
+}
+.blank {
+	display: grid;
+	place-items: center;
+	flex: 1;
+	padding: 30px;
+	color: var(--subtle);
+	text-align: center;
+	text-wrap: balance;
+}
+.editor {
+	min-height: 0;
+	flex: 1;
+}
+.cm-editor {
+	height: 100%;
+	color: var(--text);
+	font-size: var(--code-size, 13px);
+}
+.cm-editor.cm-focused {
+	outline: 0;
+}
+.cm-editor .cm-scroller {
+	font-family: var(--code-font, var(--mono));
+	line-height: var(--code-line, 1.68);
+	font-feature-settings:
+		"zero",
+		"calt" var(--code-ligatures, 0);
+}
+.cm-editor .cm-content {
+	padding: 10px 0 40vh;
+	caret-color: var(--accent);
+}
+.cm-editor .cm-gutters {
+	color: var(--subtle);
+	background: var(--surface);
+	border: 0;
+}
+.cm-editor .cm-lineNumbers .cm-gutterElement {
+	min-width: 42px;
+	padding: 0 10px 0 8px;
+}
+.cm-editor :is(.cm-activeLine, .cm-activeLineGutter) {
+	background: color-mix(in srgb, var(--heading) 4%, transparent);
+}
+.cm-editor .cm-activeLineGutter {
+	color: var(--heading);
+}
+.cm-editor .cm-line {
+	padding: 0 40px 0 calc(12px + var(--hang, 0ch));
+	text-indent: calc(-1 * var(--hang, 0ch));
+}
+/* The comparison draws removed lines on its own, without their indentation at hand. */
+.cm-editor div.cm-deletedLine {
+	padding-left: 8ch;
+	text-indent: -8ch;
+}
+.cm-editor .cm-luma {
+	text-indent: 0;
+}
+.cm-editor .cm-cursor {
+	border-left: 2px solid var(--accent);
+}
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused
+	> .cm-scroller
+	> .cm-selectionLayer
+	.cm-selectionBackground {
+	background: color-mix(in srgb, var(--focus) 28%, transparent);
+}
+.cm-editor .cm-matchingBracket {
+	background: color-mix(in srgb, var(--focus) 22%, transparent);
+}
+/* A thin bar says which lines are new. The text itself stays on the plain background. */
+.cm-editor .cm-fresh {
+	background:
+		linear-gradient(var(--accent), var(--accent)) 0 0 / 2px 100% no-repeat;
+}
+.cm-editor .cm-writing {
+	background:
+		linear-gradient(var(--accent), var(--accent)) 0 0 / 2px 100% no-repeat,
+		linear-gradient(
+			90deg,
+			color-mix(in srgb, var(--accent) 13%, transparent),
+			transparent 70%
+		);
+}
+.cm-editor .cm-doc-tag,
+.cm-editor .cm-doc-tag * {
+	color: var(--code-doc);
+	font-weight: 600;
+}
+.cm-editor .cm-luma {
+	anchor-name: --luma;
+	display: inline-block;
+	width: 2px;
+	height: 1.25em;
+	/* Reserve space only while the inline cursor is present so punctuation
+	   following a replacement never disappears under Luma. */
+	margin-right: 36px;
+	vertical-align: text-bottom;
+	background: var(--accent);
+}
+/* Luma walks right after the caret, where the text is not written yet. At the edge it
+   climbs on top of the line. */
+@position-try --above {
+	inset: auto anchor(right) anchor(top) auto;
+}
+@position-try --below {
+	inset: anchor(bottom) anchor(right) auto auto;
+}
+.cm-luma i {
+	position: absolute;
+	position-anchor: --luma;
+	bottom: calc(anchor(bottom) + 1px);
+	left: calc(anchor(right) + 4px);
+	position-try-fallbacks: --above, --below;
+	z-index: 2;
+	width: 30px;
+	height: 24px;
+	pointer-events: none;
+}
+.cm-luma svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	fill: #101116;
+	filter: drop-shadow(0 3px 5px #0007);
+}
+.cm-luma path {
+	fill: #f8f8fb;
+}
+:root[data-theme="light"] .cm-luma svg {
+	filter: drop-shadow(0 2px 4px #0b0d0b59);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.cm-luma i {
+		animation: lumaArrive 320ms var(--ease);
+	}
+	.cm-luma svg {
+		transform-origin: 50% 100%;
+		animation: lumaWrite 420ms ease-in-out infinite alternate;
+	}
+}
+@keyframes lumaArrive {
+	from {
+		opacity: 0;
+		scale: 0.3;
+	}
+}
+@keyframes lumaWrite {
+	from {
+		transform: scale(1.03, 0.95) rotate(-2deg);
+	}
+	to {
+		transform: translateY(-3px) scale(0.98, 1.03) rotate(2deg);
+	}
+}
+.cm-editor :is(.cm-changedLine, .cm-insertedLine) {
+	background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+.cm-editor .cm-deletedChunk {
+	padding: 0 40px 0 12px;
+	background: color-mix(in srgb, var(--error) 12%, transparent);
+}
+.cm-editor :is(.cm-changedText, .cm-deletedText) {
+	background: color-mix(in srgb, var(--heading) 13%, transparent) !important;
+}
+.cm-editor .cm-collapsedLines {
+	padding: 6px 16px;
+	color: var(--muted);
+	background: var(--panel);
+}
+.cm-editor .cm-panels {
+	color: var(--text);
+	background: var(--elevated);
+	border-color: var(--line);
+}
+.cm-panel.cm-search {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 40px 8px 12px;
+	font-size: 12px;
+}
+.cm-panel.cm-search br {
+	flex-basis: 100%;
+	height: 0;
+	content: "";
+}
+.cm-panel.cm-search :is(input:not([type]), .cm-textfield) {
+	flex: 0 1 200px;
+	min-width: 120px;
+	height: 28px;
+	margin: 0;
+	padding: 0 9px;
+	font: inherit;
+	font-size: 13px;
+	color: var(--heading);
+	background: var(--surface);
+	border: 1px solid var(--stroke);
+	border-radius: var(--small-radius);
+}
+.cm-panel.cm-search .cm-textfield:focus {
+	border-color: var(--focus);
+	outline: 0;
+}
+.cm-panel.cm-search .cm-button {
+	height: 28px;
+	margin: 0;
+	padding: 0 9px;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--text);
+	background: none;
+	border: 0;
+	border-radius: var(--small-radius);
+}
+.cm-panel.cm-search .cm-button:hover {
+	color: var(--heading);
+	background: var(--hover);
+}
+.cm-editor .cm-panel.cm-search label {
+	display: flex;
+	white-space: nowrap;
+	align-items: center;
+	gap: 5px;
+	margin: 0 4px 0 0;
+	font-size: 12px;
+	color: var(--muted);
+}
+.cm-panel.cm-search label:hover {
+	color: var(--heading);
+}
+.cm-panel.cm-search [name="close"] {
+	top: 8px;
+	right: 8px;
+	width: 28px;
+	height: 28px;
+	font-size: 18px;
+	color: var(--muted);
+	border-radius: var(--small-radius);
+}
+.cm-panel.cm-search [name="close"]:hover {
+	color: var(--heading);
+	background: var(--hover);
+}
+@media (max-width: 899px) {
+	aside {
+		width: 190px;
+	}
+}
+
+.tree-tools,
+.entry-row,
+.dialog-title,
+.dialog-buttons {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+}
+.tree-tools {
+	padding: 0 2px 4px 8px;
+}
+.tree-tools small {
+	font-weight: 560;
+	color: var(--muted);
+}
+.tree-menu {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	width: 234px;
+}
+.tree-more.icon {
+	width: 24px;
+	height: 24px;
+	flex: none;
+}
+.tree-more svg.lucide {
+	width: 15px;
+	height: 15px;
+}
+.entry-row {
+	position: relative;
+}
+.entry-row .tree-more {
+	position: absolute;
+	right: 2px;
+	opacity: 0;
+}
+.entry-row:is(:hover, :focus-within) .tree-more {
+	opacity: 1;
+}
+.entry-row:is(:hover, :focus-within) .entry {
+	padding-right: 28px;
+}
+.entry-row .entry {
+	min-width: 0;
+}
+.action-dialog {
+	width: min(420px, 90vw);
+	color: var(--text);
+	padding: 20px;
+	border: 1px solid var(--stroke);
+	background: var(--elevated);
+	border-radius: var(--card);
+	box-shadow: 0 18px 56px var(--shadow);
+	overflow-wrap: anywhere;
+}
+.action-dialog::backdrop {
+	background: var(--scrim);
+	backdrop-filter: blur(3px);
+}
+.action-dialog form,
+.action-dialog label {
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+}
+.action-dialog label {
+	gap: 6px;
+	color: var(--muted);
+	font-size: 13px;
+}
+.action-dialog input,
+.field {
+	width: 100%;
+	min-width: 0;
+	color: var(--heading);
+	background: var(--surface);
+	border: 1px solid var(--stroke);
+	border-radius: var(--radius);
+	padding: 9px 10px;
+}
+.dialog-buttons {
+	justify-content: flex-end;
+}
+.danger {
+	color: var(--error);
+}
+.button.danger {
+	background: var(--error-bg);
+	border-color: transparent;
+}
+
+/* The page of the project or its map, in the place of the code. */
+.web-slot {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+.web-slot[hidden] {
+	display: none;
+}
+.files[data-web="true"] > :not(.web-slot, .console) {
+	display: none;
+}

@@ -115,6 +115,10 @@ impl Document {
         })
     }
 
+    pub fn has_disk_changes(&self) -> bool {
+        stamp(&self.path) != self.stamp
+    }
+
     /// Notices edits made outside the editor (agents, git, other tools).
     /// A clean buffer reloads; a dirty one reports a conflict once.
     pub fn sync_from_disk(&mut self) -> DiskState {

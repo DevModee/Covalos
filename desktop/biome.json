@@ -1,0 +1,10 @@
+{
+	"files": { "includes": ["src/**", "tests/**"] },
+	"linter": {
+		"rules": {
+			"complexity": { "noImportantStyles": "off" },
+			"style": { "noDescendingSpecificity": "off" },
+			"suspicious": { "useIterableCallbackReturn": "off" }
+		}
+	}
+}

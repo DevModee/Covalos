@@ -4,7 +4,15 @@ Thanks for helping. This file covers how to build the editor, run the checks, an
 change. Small fixes can go straight to a pull request; for larger features, open an issue
 first so the design can be agreed before you write the code.
 
-## Prerequisites
+## Desktop 1.3.1
+
+Start in [`desktop/`](desktop/README.md) for the Tauri editor. Run `npm ci`, `npm run lint` and `npm run build` there before working on the Rust host. React components live in `desktop/src/` and host commands in `desktop/src-tauri/src/`. Exercise a change with the corresponding UI fixture and Rust tests. The permissions guide describes [what each agent can do](desktop/integration/1.3.1.md).
+
+## Earlier IDE at the repository root
+
+The following prerequisites, build commands and code map apply to the original Rust application.
+
+### Prerequisites
 
 All platforms:
 
@@ -44,7 +52,7 @@ sudo apt-get install -y pkg-config libssl-dev libgtk-3-dev libxkbcommon-dev libw
 On Fedora the equivalents are `openssl-devel gtk3-devel libxkbcommon-devel wayland-devel
 libX11-devel libXcursor-devel libXrandr-devel libXi-devel mesa-libGL-devel`.
 
-## Build and run
+### Build and run
 
 ```bash
 cargo run -- path/to/a/project      # debug build, opens that folder
@@ -107,7 +115,7 @@ rather than the test.
 | `packaging/`, `tools/` | Installer definitions and build scripts |
 | `docs/` | Design system, release process, installer and account notes |
 
-## Code style
+## Code style for the earlier IDE
 
 - `rustfmt` output is the formatting standard; do not hand-format around it.
 - Keep changes focused. A bug fix does not need surrounding refactors.
