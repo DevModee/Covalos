@@ -1,5 +1,6 @@
 import { Plus, Split } from "lucide-react";
 import { useMemo } from "react";
+import { tr, trx } from "./i18n";
 import type { Thread } from "./ipc";
 import { comboOf, readable } from "./keys";
 import { branch, openThread, useStore } from "./store";
@@ -35,7 +36,7 @@ export function Family() {
 		<div
 			className="family"
 			role="tablist"
-			aria-label="Ramas de la conversación"
+			aria-label={tr("Ramas de la conversación")}
 		>
 			{list.map((t, i) => (
 				<button
@@ -51,20 +52,20 @@ export function Family() {
 					) : (
 						<i className="dot" data-status={t.status} />
 					)}
-					<span className="clip">{i ? t.title : "Principal"}</span>
+					<span className="clip">{i ? t.title : tr("Principal")}</span>
 				</button>
 			))}
 			{fork ? (
 				<button type="button" role="tab" aria-selected="true">
 					<Split />
-					<span className="clip">Rama nueva</span>
+					<span className="clip">{tr("Rama nueva")}</span>
 				</button>
 			) : (
 				<button
 					type="button"
 					className="icon"
-					aria-label="Otra rama"
-					title={`Otra rama desde acá (${readable(comboOf("branch"))})`}
+					aria-label={tr("Otra rama")}
+					title={trx`Otra rama desde acá (${readable(comboOf("branch"))})`}
 					onClick={() => branch(near)}
 				>
 					<Plus />

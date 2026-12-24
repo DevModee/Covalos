@@ -1,5 +1,6 @@
 import { Play, Square } from "lucide-react";
 import { useEffect, useState } from "react";
+import { tr } from "../i18n";
 import type { Check, Report, WorkspaceApi } from "./api";
 import { checkNames, Findings } from "./commands";
 import { overlays } from "./editor";
@@ -95,10 +96,11 @@ export function Verification({
 	return (
 		<>
 			<div>
-				<h2>Verificación</h2>
+				<h2>{tr("Verificación")}</h2>
 				<p>
-					Ejecutá las herramientas instaladas en una copia de los archivos
-					guardados.
+					{tr(
+						"Ejecutá las herramientas instaladas en una copia de los archivos guardados.",
+					)}
 				</p>
 			</div>
 			<div className="ws-checks">
@@ -111,7 +113,7 @@ export function Verification({
 						onClick={() => void verify(check)}
 					>
 						<Play />
-						{busy === check ? "Ejecutando…" : checkNames[check]}
+						{busy === check ? tr("Ejecutando…") : checkNames[check]}
 					</button>
 				))}
 			</div>
@@ -120,8 +122,9 @@ export function Verification({
 					<div>
 						<strong>Shadow Spec Runner</strong>
 						<p>
-							Verificá también los cambios sin guardar al hacer una pausa. Se
-							detiene al cambiar de proyecto.
+							{tr(
+								"Verificá también los cambios sin guardar al hacer una pausa. Se detiene al cambiar de proyecto.",
+							)}
 						</p>
 					</div>
 					<button
@@ -134,10 +137,10 @@ export function Verification({
 						{enabled ? (
 							<>
 								<Square />
-								Detener
+								{tr("Detener")}
 							</>
 						) : (
-							"Activar"
+							tr("Activar")
 						)}
 					</button>
 				</div>
@@ -145,13 +148,15 @@ export function Verification({
 			{pending && (
 				<p role="status">
 					{busy === "shadow"
-						? "Verificando la última edición…"
-						: "Esperando una pausa de escritura…"}
+						? tr("Verificando la última edición…")
+						: tr("Esperando una pausa de escritura…")}
 				</p>
 			)}
 			{enabled && !pending && !report && !error && (
 				<p role="status">
-					Shadow está activo. Los resultados aparecerán después de editar.
+					{tr(
+						"Shadow está activo. Los resultados aparecerán después de editar.",
+					)}
 				</p>
 			)}
 			{busy && busy !== "shadow" && busy !== "permission" && (
@@ -161,7 +166,7 @@ export function Verification({
 					onClick={() => void api.cancel().catch((e) => fail(String(e)))}
 				>
 					<Square />
-					Cancelar ejecución
+					{tr("Cancelar ejecución")}
 				</button>
 			)}
 			{error && (

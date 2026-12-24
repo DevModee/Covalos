@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { ipc } from "./ipc";
 import { get, here } from "./store";
 
@@ -166,15 +167,15 @@ export async function locate(el: Element): Promise<Place | null> {
 }
 
 const names: Record<string, string> = {
-	color: "Color",
-	backgroundColor: "Fondo",
-	fontSize: "Tamaño de letra",
-	fontWeight: "Grosor",
-	padding: "Relleno",
-	margin: "Margen",
-	borderRadius: "Esquinas",
-	gap: "Separación",
-	display: "Disposición",
+	color: tr("Color"),
+	backgroundColor: tr("Fondo"),
+	fontSize: tr("Tamaño de letra"),
+	fontWeight: tr("Grosor"),
+	padding: tr("Relleno"),
+	margin: tr("Margen"),
+	borderRadius: tr("Esquinas"),
+	gap: tr("Separación"),
+	display: tr("Disposición"),
 };
 /** What is different in the page, not what the agent says it did. */
 export function differences(
@@ -183,10 +184,10 @@ export function differences(
 ): [string, string, string][] {
 	const out: [string, string, string][] = [];
 	if (a.text !== b.text)
-		out.push(["Texto", a.text || "vacío", b.text || "vacío"]);
+		out.push([tr("Texto"), a.text || tr("vacío"), b.text || tr("vacío")]);
 	if (Math.abs(a.width - b.width) > 1 || Math.abs(a.height - b.height) > 1)
 		out.push([
-			"Tamaño",
+			tr("Tamaño"),
 			`${a.width} × ${a.height}`,
 			`${b.width} × ${b.height}`,
 		]);

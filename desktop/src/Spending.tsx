@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { short } from "./format";
+import { locale, tr } from "./i18n";
 import { ipc, type Spent } from "./ipc";
 
 const money = (micros: number) =>
-	`US$ ${(micros / 1e6).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+	`US$ ${(micros / 1e6).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** What Covalos itself spent, project by project. `from` is the first day in view. */
 export function Spending({ range, turn }: { range: number; turn: number }) {
 	const [rows, set] = useState<Spent[] | null>(null);
@@ -43,8 +44,12 @@ export function Spending({ range, turn }: { range: number; turn: number }) {
 	return (
 		<section>
 			<div className="usage-head">
-				<h3>Gasto por proyecto</h3>
-				{!!projects.length && <small>{money(all)} en total</small>}
+				<h3>{tr("Gasto por proyecto")}</h3>
+				{!!projects.length && (
+					<small>
+						{money(all)} {tr("en total")}
+					</small>
+				)}
 			</div>
 			{error ? (
 				<p className="usage-error" role="alert">
@@ -52,8 +57,9 @@ export function Spending({ range, turn }: { range: number; turn: number }) {
 				</p>
 			) : !rows ? null : !projects.length ? (
 				<p className="settings-note">
-					Sin tareas de Covalos en este período. Cada turno que termine aparece
-					acá con lo que informó el proveedor.
+					{tr(
+						"Sin tareas de Covalos en este período. Cada turno que termine aparece acá con lo que informó el proveedor.",
+					)}
 				</p>
 			) : (
 				<ul className="usage-card spending">
@@ -70,7 +76,7 @@ export function Spending({ range, turn }: { range: number; turn: number }) {
 									{short(p.tokens)} tokens
 								</small>
 								<i style={{ width: `${(p.cost / top) * 100}%` }} />
-								<b>{p.silent === p.turns ? "Sin costo" : money(p.cost)}</b>
+								<b>{p.silent === p.turns ? tr("Sin costo") : money(p.cost)}</b>
 							</button>
 							{open === p.id && (
 								<ul>
@@ -83,7 +89,9 @@ export function Spending({ range, turn }: { range: number; turn: number }) {
 													{t.turns} {t.turns === 1 ? "turno" : "turnos"}
 												</small>
 												<b>
-													{t.silent === t.turns ? "Sin costo" : money(t.cost)}
+													{t.silent === t.turns
+														? tr("Sin costo")
+														: money(t.cost)}
 												</b>
 											</li>
 										))}
@@ -95,9 +103,9 @@ export function Spending({ range, turn }: { range: number; turn: number }) {
 			)}
 			{!!projects.length && (
 				<p className="settings-note">
-					Sale de las conversaciones guardadas en Covalos: borrar una borra su
-					gasto. Es el costo equivalente que informa Claude; Codex informa
-					tokens y no dinero.
+					{tr(
+						"Sale de las conversaciones guardadas en Covalos: borrar una borra su gasto. Es el costo equivalente que informa Claude; Codex informa tokens y no dinero.",
+					)}
 				</p>
 			)}
 		</section>

@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { tr } from "./i18n";
 import type { Matches } from "./search.worker";
 import { openFile, searchFiles } from "./store";
 
@@ -79,7 +80,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
 		<dialog
 			ref={dialog}
 			className="quick"
-			aria-label="Buscar archivo"
+			aria-label={tr("Buscar archivo")}
 			onClose={onClose}
 			onClick={(e) => {
 				if (e.target === dialog.current) dialog.current.close();
@@ -103,8 +104,8 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
 					aria-expanded="true"
 					aria-controls="found"
 					aria-activedescendant={found?.length ? `f${at}` : undefined}
-					aria-label="Nombre del archivo"
-					placeholder="Nombre del archivo"
+					aria-label={tr("Nombre del archivo")}
+					placeholder={tr("Nombre del archivo")}
 					onChange={(e) => {
 						hurried.current = false;
 						request.current = {
@@ -118,7 +119,7 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
 			<div
 				id="found"
 				role="listbox"
-				aria-label="Archivos"
+				aria-label={tr("Archivos")}
 				hidden={!found?.length}
 			>
 				{found?.map((path, i) => {
@@ -150,17 +151,17 @@ export function QuickOpen({ onClose }: { onClose: () => void }) {
 			</div>
 			{failed ? (
 				<div className="model-note" role="alert">
-					No se pudo cargar la lista de archivos.
+					{tr("No se pudo cargar la lista de archivos.")}
 					<button className="button" type="button" onClick={load}>
-						Reintentar
+						{tr("Reintentar")}
 					</button>
 				</div>
 			) : (
 				!found?.length && (
 					<p className="meta model-note" role="status">
 						{found
-							? "Ningún archivo coincide."
-							: "Buscando archivos del proyecto…"}
+							? tr("Ningún archivo coincide.")
+							: tr("Buscando archivos del proyecto…")}
 					</p>
 				)
 			)}

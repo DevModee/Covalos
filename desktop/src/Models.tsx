@@ -10,6 +10,7 @@ import {
 	SquareTerminal,
 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { tr, trx } from "./i18n";
 import type { Model } from "./ipc";
 import {
 	forkWith,
@@ -21,13 +22,13 @@ import {
 import { textOnly } from "./workspace/adapters";
 
 const levels: Record<string, string> = {
-	none: "Sin razonar",
-	minimal: "Mínimo",
-	low: "Bajo",
-	medium: "Medio",
-	high: "Alto",
-	xhigh: "Muy alto",
-	max: "Máximo",
+	none: tr("Sin razonar"),
+	minimal: tr("Mínimo"),
+	low: tr("Bajo"),
+	medium: tr("Medio"),
+	high: tr("Alto"),
+	xhigh: tr("Muy alto"),
+	max: tr("Máximo"),
 	ultra: "Ultra",
 };
 
@@ -104,7 +105,7 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 				type="button"
 				className="model-button"
 				popoverTarget="models"
-				title="Modelo, razonamiento y permisos"
+				title={tr("Modelo, razonamiento y permisos")}
 			>
 				<Brand provider={provider} />
 				<span className="clip">{model?.name ?? label}</span>
@@ -115,7 +116,7 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 				className="menu glass models"
 				id="models"
 				role="dialog"
-				aria-label="Modelo, razonamiento y permisos"
+				aria-label={tr("Modelo, razonamiento y permisos")}
 				popover="auto"
 				ref={panel}
 				onKeyDown={keys}
@@ -126,7 +127,7 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 					setAll(false);
 				}}
 			>
-				<fieldset className="provider-rail" aria-label="Proveedor">
+				<fieldset className="provider-rail" aria-label={tr("Proveedor")}>
 					{providers.map((p) => (
 						<button
 							type="button"
@@ -136,9 +137,9 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 							disabled={!p.ready || (!!thread && p.key !== provider)}
 							title={
 								!p.ready
-									? `${p.label}: sin instalar`
+									? trx`${p.label}: sin instalar`
 									: thread && p.key !== provider
-										? "Empezá una tarea nueva para cambiar de proveedor"
+										? tr("Empezá una tarea nueva para cambiar de proveedor")
 										: p.label
 							}
 							onClick={() =>
@@ -151,9 +152,10 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 				</fieldset>
 				{plain && (
 					<p className="model-note ws-plain">
-						{label} recibe el texto y las citas de esta conversación. En
-						«Aprobar», Covalos te muestra los cambios que proponga antes de
-						aplicarlos.
+						{label}{" "}
+						{tr(
+							"recibe el texto y las citas de esta conversación. En «Aprobar», Covalos te muestra los cambios que proponga antes de aplicarlos.",
+						)}
 					</p>
 				)}
 				<div className="model-list" hidden={plain}>
@@ -163,7 +165,9 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 								className="auto-model"
 								type="button"
 								aria-pressed={auto}
-								title="Elige entre los modelos de este proveedor según el pedido. Si elegís uno, queda fijo."
+								title={tr(
+									"Elige entre los modelos de este proveedor según el pedido. Si elegís uno, queda fijo.",
+								)}
 								onClick={() =>
 									setPrefs({
 										models: { ...prefs.models, [provider]: "" },
@@ -171,13 +175,13 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 									})
 								}
 							>
-								Automático{" "}
+								{tr("Automático")}{" "}
 								<small>
 									{prefs.profile === "save"
-										? "Ahorro"
+										? tr("Ahorro")
 										: prefs.profile === "quality"
-											? "Máxima calidad"
-											: "Equilibrado"}
+											? tr("Máxima calidad")
+											: tr("Equilibrado")}
 								</small>
 								{auto && <Check />}
 							</button>
@@ -191,8 +195,8 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 								el?.setAttribute("autofocus", "");
 							}}
 							value={query}
-							placeholder="Buscar modelos"
-							aria-label="Buscar modelos"
+							placeholder={tr("Buscar modelos")}
+							aria-label={tr("Buscar modelos")}
 							onChange={(e) => setQuery(e.target.value)}
 						/>
 					</label>
@@ -205,17 +209,17 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 								onClick={() => void loadModels(provider)}
 							>
 								<RefreshCw />
-								Reintentar
+								{tr("Reintentar")}
 							</button>
 						</div>
 					) : !models ? (
 						<p className="model-note" role="status">
 							{ready
-								? `Consultando a ${label}.`
-								: `${label} no está instalado.`}
+								? trx`Consultando a ${label}.`
+								: trx`${label} no está instalado.`}
 						</p>
 					) : shown.length === 0 ? (
-						<p className="model-note">Ningún modelo coincide.</p>
+						<p className="model-note">{tr("Ningún modelo coincide.")}</p>
 					) : (
 						shown.map((m, i) => (
 							<button
@@ -233,13 +237,17 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 					)}
 					{rest > 0 && (
 						<button type="button" className="more" onClick={() => setAll(true)}>
-							Mostrar más
+							{tr("Mostrar más")}
 						</button>
 					)}
 				</div>
-				<fieldset className="efforts" aria-label="Razonamiento" hidden={plain}>
+				<fieldset
+					className="efforts"
+					aria-label={tr("Razonamiento")}
+					hidden={plain}
+				>
 					<p>
-						Razonamiento <small className="clip">{model?.name}</small>
+						{tr("Razonamiento")} <small className="clip">{model?.name}</small>
 					</p>
 					{model?.efforts.map((e) => (
 						<button
@@ -254,31 +262,31 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 							}
 						>
 							<span>{levels[e]}</span>
-							{e === model.defaultEffort && <small>Habitual</small>}
+							{e === model.defaultEffort && <small>{tr("Habitual")}</small>}
 							{e === effort && <Check />}
 						</button>
 					))}
 					{model && !model.efforts.length && (
-						<p className="model-note">Este modelo no tiene niveles.</p>
+						<p className="model-note">{tr("Este modelo no tiene niveles.")}</p>
 					)}
 				</fieldset>
-				<fieldset className="segmented access-mode" aria-label="Permisos">
+				<fieldset className="segmented access-mode" aria-label={tr("Permisos")}>
 					<button
 						type="button"
 						aria-pressed={!prefs.edits || (plain && !approve)}
 						onClick={() => setPrefs({ edits: false })}
 					>
 						<Eye />
-						Solo leer
+						{tr("Solo leer")}
 					</button>
 					<button
 						type="button"
 						aria-pressed={approve}
-						title="Revisá cada cambio antes de permitirlo una vez"
+						title={tr("Revisá cada cambio antes de permitirlo una vez")}
 						onClick={() => setPrefs({ edits: true, approve: true })}
 					>
 						<ShieldQuestion />
-						Aprobar
+						{tr("Aprobar")}
 					</button>
 					<button
 						type="button"
@@ -287,7 +295,7 @@ export function Models({ choice }: { choice: ReturnType<typeof selection> }) {
 						onClick={() => setPrefs({ edits: true, approve: false })}
 					>
 						<PenLine />
-						Puede editar
+						{tr("Puede editar")}
 					</button>
 				</fieldset>
 			</div>

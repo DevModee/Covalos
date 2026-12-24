@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { tr, trx } from "./i18n";
 import {
 	type Check,
 	ipc,
@@ -68,14 +69,14 @@ export const useBoard = () =>
 	}, mine);
 
 export const titles: Record<Problem["kind"], string> = {
-	conflict: "Conflictos",
-	deps: "Dependencias",
-	syntax: "Sintaxis",
-	run: "Ejecución",
-	types: "Tipos",
-	lint: "Estilo",
-	tests: "Pruebas",
-	build: "Compilación",
+	conflict: tr("Conflictos"),
+	deps: tr("Dependencias"),
+	syntax: tr("Sintaxis"),
+	run: tr("Ejecución"),
+	types: tr("Tipos"),
+	lint: tr("Estilo"),
+	tests: tr("Pruebas"),
+	build: tr("Compilación"),
 };
 
 export async function survey() {
@@ -326,7 +327,7 @@ export function verification(thread: string) {
 								path: t.path,
 								line: 1,
 								column: 1,
-								message: "Conflicto con el disco",
+								message: tr("Conflicto con el disco"),
 								warning: false,
 							},
 						]
@@ -359,7 +360,9 @@ export function evidence(thread: string): string[] {
 	if (!r || r.stale || r.pending || r.stopped) return [];
 	return [
 		...(r.total
-			? [`Comprobaciones locales: ${r.passed} correctas, ${r.failed} fallidas.`]
+			? [
+					trx`Comprobaciones locales: ${r.passed} correctas, ${r.failed} fallidas.`,
+				]
 			: []),
 		...r.issues
 			.slice(0, 5)
@@ -372,7 +375,7 @@ const lines = (list: Problem[]) =>
 	list
 		.slice(0, 40)
 		.map((p) => `${place(p)} ${p.message}`)
-		.join("\n") + (list.length > 40 ? `\n… y ${list.length - 40} más` : "");
+		.join("\n") + (list.length > 40 ? trx`\n… y ${list.length - 40} más` : "");
 const many = (n: number) => `${n} ${n === 1 ? "problema" : "problemas"}`;
 
 /** Takes the problem to the message box with everything needed to act on it. Nothing is sent. */
@@ -380,7 +383,7 @@ export function hand(kind: Problem["kind"], list: Problem[], check?: Check) {
 	const report = check && board.results[check.id]?.report;
 	const parts = [
 		check &&
-			`$ ${check.command}${check.folder ? `  (en ${check.folder})` : ""}`,
+			`$ ${check.command}${check.folder ? trx`  (en ${check.folder})` : ""}`,
 		list.length && lines(list),
 		// One problem speaks for itself. A whole check also needs what the tool said.
 		report && list.length !== 1 && report.output.slice(-5000),
@@ -389,9 +392,9 @@ export function hand(kind: Problem["kind"], list: Problem[], check?: Check) {
 	ask({
 		label: one
 			? `${titles[kind]} · ${one.path.split("/").pop()}:${one.line}`
-			: `${titles[kind]} · ${list.length ? many(list.length) : "salida"}`,
+			: `${titles[kind]} · ${list.length ? many(list.length) : tr("salida")}`,
 		lang: "",
 		text: parts.join("\n\n").slice(0, 11_500),
-		hint: one ? "Arreglá este problema." : "Arreglá estos problemas.",
+		hint: one ? tr("Arreglá este problema.") : tr("Arreglá estos problemas."),
 	});
 }

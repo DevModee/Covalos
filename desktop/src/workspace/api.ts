@@ -1,4 +1,5 @@
 import { Channel } from "@tauri-apps/api/core";
+import { tr } from "../i18n";
 import { ipc } from "../ipc";
 import { get } from "../store";
 import type { Catalog } from "./plans";
@@ -9,7 +10,7 @@ export const providers: Record<Cli, string> = {
 	"claude-code": "Claude Code",
 	codex: "Codex",
 	opencode: "OpenCode",
-	terminal: "CLI de terminal",
+	terminal: tr("CLI de terminal"),
 };
 export type Capabilities = { catalog: Catalog; providers: Cli[] };
 export type Edit = { path: string; firstLine: number; lastLine: number };

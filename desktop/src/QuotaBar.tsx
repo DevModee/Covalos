@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { left } from "./format";
+import { tr, trx } from "./i18n";
 import type { Limit } from "./ipc";
 import "./styles/quota.css";
 
@@ -35,22 +36,22 @@ export function Bar({ limit: l, spent }: { limit: Limit; spent: boolean }) {
 				}
 			>
 				<i />
-				{pace !== null && <b title="Ritmo parejo hasta la renovación" />}
+				{pace !== null && <b title={tr("Ritmo parejo hasta la renovación")} />}
 			</div>
 			<small>
 				<span>
 					{over
-						? "Ya renovó"
+						? tr("Ya renovó")
 						: ends
-							? `Renueva en ${left(ends - now)}`
-							: "Sin fecha de renovación"}
+							? trx`Renueva en ${left(ends - now)}`
+							: tr("Sin fecha de renovación")}
 				</span>
 				{state === "out" ? (
-					<em>Agotada</em>
+					<em>{tr("Agotada")}</em>
 				) : state === "low" ? (
-					<em>Por agotarse</em>
+					<em>{tr("Por agotarse")}</em>
 				) : (
-					fast && <em>Por encima del ritmo</em>
+					fast && <em>{tr("Por encima del ritmo")}</em>
 				)}
 			</small>
 		</div>

@@ -19,6 +19,7 @@ import {
 	settle,
 	tour,
 } from "./cluster";
+import { tr, trx } from "./i18n";
 import { parts } from "./kinds";
 import { ask, navigate, openFile, useStore } from "./store";
 
@@ -766,14 +767,14 @@ export function GraphView({
 					ref={canvas}
 					role="img"
 					tabIndex={0}
-					aria-label={`${scene.nodes.length} archivos y ${scene.links.length} conexiones en ${scene.groups.length} grupos. Los más usados: ${top.map((n) => n.path).join(", ")}`}
+					aria-label={trx`${scene.nodes.length} archivos y ${scene.links.length} conexiones en ${scene.groups.length} grupos. Los más usados: ${top.map((n) => n.path).join(", ")}`}
 				/>
 				<div className="net-tools">
 					<button
 						type="button"
 						className="icon"
-						aria-label="Acercar"
-						title="Acercar (+)"
+						aria-label={tr("Acercar")}
+						title={tr("Acercar (+)")}
 						onClick={() => zoom.current(1.35)}
 					>
 						<Plus />
@@ -781,8 +782,8 @@ export function GraphView({
 					<button
 						type="button"
 						className="icon"
-						aria-label="Alejar"
-						title="Alejar (−)"
+						aria-label={tr("Alejar")}
+						title={tr("Alejar (−)")}
 						onClick={() => zoom.current(1 / 1.35)}
 					>
 						<Minus />
@@ -790,8 +791,8 @@ export function GraphView({
 					<button
 						type="button"
 						className="icon"
-						aria-label="Ver todo el grafo"
-						title="Ver todo (0)"
+						aria-label={tr("Ver todo el grafo")}
+						title={tr("Ver todo (0)")}
 						onClick={() => fit.current()}
 					>
 						<Maximize />
@@ -807,17 +808,17 @@ export function GraphView({
 							requestAnimationFrame(() => fit.current());
 						}}
 					>
-						Solo esta tarea
+						{tr("Solo esta tarea")}
 					</button>
 				)}
 			</div>
-			<section className="net-side" aria-label="Detalle del grafo">
+			<section className="net-side" aria-label={tr("Detalle del grafo")}>
 				<label className="net-search">
 					<Search aria-hidden="true" />
 					<input
 						value={query}
-						aria-label="Buscar en el grafo"
-						placeholder="Buscar archivo o función"
+						aria-label={tr("Buscar en el grafo")}
+						placeholder={tr("Buscar archivo o función")}
 						onChange={(e) => setQuery(e.target.value)}
 						onKeyDown={(e) => {
 							if (e.key === "Enter" && found[0]) {
@@ -835,21 +836,21 @@ export function GraphView({
 						found.length ? (
 							<ul>{found.map((f) => item(f.node, f.inner))}</ul>
 						) : (
-							<p>Nada con ese nombre.</p>
+							<p>{tr("Nada con ese nombre.")}</p>
 						)
 					) : (
 						<>
 							{stop && (
 								<div className="net-tour" aria-live="polite">
 									<small>
-										Paso {step + 1} de {stops.length}
+										{tr("Paso")} {step + 1} {tr("de")} {stops.length}
 									</small>
 									<p>{stop.text}</p>
 									<div>
 										<button
 											type="button"
 											className="icon"
-											aria-label="Paso anterior"
+											aria-label={tr("Paso anterior")}
 											disabled={!step}
 											onClick={() => walk(step - 1)}
 										>
@@ -862,7 +863,9 @@ export function GraphView({
 												walk(step + 1 < stops.length ? step + 1 : -1)
 											}
 										>
-											{step + 1 < stops.length ? "Siguiente" : "Terminar"}
+											{step + 1 < stops.length
+												? tr("Siguiente")
+												: tr("Terminar")}
 											{step + 1 < stops.length && <ArrowRight />}
 										</button>
 									</div>
@@ -888,13 +891,15 @@ export function GraphView({
 										>
 											<Compass aria-hidden="true" />
 											<span>
-												<strong>Recorrido</strong>
-												<small>El proyecto en {stops.length} pasos</small>
+												<strong>{tr("Recorrido")}</strong>
+												<small>
+													{tr("El proyecto en")} {stops.length} {tr("pasos")}
+												</small>
 											</span>
 											<ArrowRight aria-hidden="true" />
 										</button>
 									)}
-									<h4>Grupos</h4>
+									<h4>{tr("Grupos")}</h4>
 									<ul className="net-groups">
 										{scene.groups.map((g) => (
 											<li key={g.name}>
@@ -903,8 +908,8 @@ export function GraphView({
 													aria-pressed={!hidden.has(g.name)}
 													title={
 														hidden.has(g.name)
-															? `Mostrar ${g.name}`
-															: `Ocultar ${g.name}`
+															? trx`Mostrar ${g.name}`
+															: trx`Ocultar ${g.name}`
 													}
 													onClick={() => {
 														const next = new Set(hidden);
@@ -921,14 +926,14 @@ export function GraphView({
 											</li>
 										))}
 									</ul>
-									<h4>Lo más usado</h4>
+									<h4>{tr("Lo más usado")}</h4>
 									<ul>{top.map((n) => item(n, String(n.users.length)))}</ul>
 									{scene.alone > 0 && (
 										<p>
 											{many(
 												scene.alone,
-												"archivo suelto no aparece.",
-												"archivos sueltos no aparecen.",
+												tr("archivo suelto no aparece."),
+												tr("archivos sueltos no aparecen."),
 											)}
 										</p>
 									)}
@@ -971,7 +976,9 @@ function Detail({
 					{nodes.length > FEW && all !== node.path + kind && (
 						<li>
 							<button type="button" onClick={() => setAll(node.path + kind)}>
-								<small>Ver {nodes.length - FEW} más</small>
+								<small>
+									{tr("Ver")} {nodes.length - FEW} {tr("más")}
+								</small>
 							</button>
 						</li>
 					)}
@@ -997,7 +1004,7 @@ function Detail({
 				<button
 					type="button"
 					className="icon"
-					aria-label="Quitar la selección"
+					aria-label={tr("Quitar la selección")}
 					onClick={onClose}
 				>
 					<X />
@@ -1010,7 +1017,7 @@ function Detail({
 					className="button"
 					onClick={() => void openFile(node.path)}
 				>
-					Abrir
+					{tr("Abrir")}
 				</button>
 				<button
 					type="button"
@@ -1019,30 +1026,32 @@ function Detail({
 						ask({
 							label: node.name,
 							lang: "",
-							text: `Archivo: ${node.path}\nUsa: ${names(node.uses)}\nLo usan: ${names(node.users)}`,
-							hint: "Explicame para qué sirve este archivo y qué puedo cambiar sin romper nada.",
+							text: trx`Archivo: ${node.path}\nUsa: ${names(node.uses)}\nLo usan: ${names(node.users)}`,
+							hint: tr(
+								"Explicame para qué sirve este archivo y qué puedo cambiar sin romper nada.",
+							),
 						})
 					}
 				>
-					Preguntar
+					{tr("Preguntar")}
 				</button>
 			</div>
 			<p className="net-reach" data-none={!reached}>
 				{reached
-					? `Si lo cambiás, puede afectar a ${many(reached, "archivo", "archivos")}.`
-					: "Ningún otro archivo depende de este."}
+					? trx`Si lo cambiás, puede afectar a ${many(reached, tr("archivo"), tr("archivos"))}.`
+					: tr("Ningún otro archivo depende de este.")}
 			</p>
-			{list("Lo usan", node.users, "users")}
-			{list("Usa", node.uses, "uses")}
+			{list(tr("Lo usan"), node.users, "users")}
+			{list(tr("Usa"), node.uses, "uses")}
 			{node.names.length > 0 && (
 				<>
-					<h4>Tiene adentro</h4>
+					<h4>{tr("Tiene adentro")}</h4>
 					<div className="net-names">
 						{node.names.map(([n, line]) => (
 							<button
 								type="button"
 								key={n}
-								title={`Línea ${line}`}
+								title={trx`Línea ${line}`}
 								onClick={() =>
 									void navigate({ path: node.path, line, column: 1, length: 0 })
 								}

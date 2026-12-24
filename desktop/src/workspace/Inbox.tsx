@@ -9,15 +9,16 @@ import {
 	X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { tr } from "../i18n";
 import type { Handoff, Task, TaskState, WorkspaceApi } from "./api";
 import { enterTask, freeze } from "./editor";
 
 const labels: Record<TaskState, string> = {
-	preparing: "Preparando",
-	open: "Abierta",
-	review: "Para revisar",
-	interrupted: "Interrumpida",
-	archived: "Archivada",
+	preparing: tr("Preparando"),
+	open: tr("Abierta"),
+	review: tr("Para revisar"),
+	interrupted: tr("Interrumpida"),
+	archived: tr("Archivada"),
 };
 export function Intent({ intent }: { intent: Handoff }) {
 	const { cursor, recent, terminalError } = intent;
@@ -31,7 +32,10 @@ export function Intent({ intent }: { intent: Handoff }) {
 			)}
 			{recent.length > 0 && (
 				<details>
-					<summary>Ediciones recientes ({recent.length})</summary>
+					<summary>
+						{tr("Ediciones recientes (")}
+						{recent.length})
+					</summary>
 					{recent.map((edit, index) => (
 						<code key={`${index}-${edit.path}`}>
 							{edit.path} · L{edit.firstLine}–{edit.lastLine}
@@ -83,8 +87,8 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 		<>
 			<div className="ws-line">
 				<div>
-					<h2>Bandeja de tareas</h2>
-					<p>Una rama y una carpeta de Git por tarea.</p>
+					<h2>{tr("Bandeja de tareas")}</h2>
+					<p>{tr("Una rama y una carpeta de Git por tarea.")}</p>
 				</div>
 				{!draft && (
 					<button
@@ -94,7 +98,7 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 						onClick={() => setDraft(freeze(api.epoch, ""))}
 					>
 						<Plus />
-						Nueva tarea
+						{tr("Nueva tarea")}
 					</button>
 				)}
 			</div>
@@ -112,24 +116,24 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 					}}
 				>
 					<div className="ws-line">
-						<strong>Relevo</strong>
+						<strong>{tr("Relevo")}</strong>
 						<button
 							type="button"
 							className="icon"
 							disabled={busy}
-							aria-label="Cancelar tarea"
+							aria-label={tr("Cancelar tarea")}
 							onClick={() => setDraft(null)}
 						>
 							<X />
 						</button>
 					</div>
 					<label>
-						Intención
+						{tr("Intención")}
 						<textarea
 							required
 							maxLength={4096}
 							rows={2}
-							placeholder="Qué querés resolver y qué conviene preservar"
+							placeholder={tr("Qué querés resolver y qué conviene preservar")}
 							value={draft.intention}
 							onChange={(e) =>
 								setDraft({ ...draft, intention: e.target.value })
@@ -143,12 +147,13 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 							className="ws-link"
 							onClick={() => setDraft({ ...draft, terminalError: null })}
 						>
-							Omitir error de terminal
+							{tr("Omitir error de terminal")}
 						</button>
 					)}
 					<small>
-						Parte del último commit. Tus cambios locales se quedan acá. El
-						relevo acompaña los turnos que inicies dentro de la tarea.
+						{tr(
+							"Parte del último commit. Tus cambios locales se quedan acá. El relevo acompaña los turnos que inicies dentro de la tarea.",
+						)}
 					</small>
 					<button
 						type="submit"
@@ -156,11 +161,11 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 						disabled={busy || !draft.intention.trim()}
 					>
 						<FolderGit2 />
-						{busy ? "Creando…" : "Crear tarea aislada"}
+						{busy ? tr("Creando…") : tr("Crear tarea aislada")}
 					</button>
 				</form>
 			)}
-			<fieldset className="ws-filter" aria-label="Estado de tareas">
+			<fieldset className="ws-filter" aria-label={tr("Estado de tareas")}>
 				{[false, true].map((key) => (
 					<button
 						key={String(key)}
@@ -174,7 +179,7 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 							}
 						}}
 					>
-						{key ? "Archivadas" : "Activas"}
+						{key ? tr("Archivadas") : tr("Activas")}
 					</button>
 				))}
 			</fieldset>
@@ -183,17 +188,19 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 					{error}
 				</p>
 			)}
-			{!tasks && !error && <p role="status">Leyendo tareas…</p>}
+			{!tasks && !error && <p role="status">{tr("Leyendo tareas…")}</p>}
 			{tasks?.length === 0 && (
 				<div className="ws-empty">
 					<Tray />
 					<strong>
-						{archived ? "No hay tareas archivadas" : "No hay tareas activas"}
+						{archived
+							? tr("No hay tareas archivadas")
+							: tr("No hay tareas activas")}
 					</strong>
 					<p>
 						{archived
-							? "Archivar conserva la rama y sus archivos."
-							: "Podés crear una tarea y editarla por tu cuenta."}
+							? tr("Archivar conserva la rama y sus archivos.")
+							: tr("Podés crear una tarea y editarla por tu cuenta.")}
 					</p>
 				</div>
 			)}
@@ -204,7 +211,8 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 						<small>{labels[task.state]}</small>
 					</div>
 					<small title={task.branch}>
-						Rama {task.branch.slice(0, 21)}… · Base {task.base.slice(0, 8)}
+						{tr("Rama")} {task.branch.slice(0, 21)}… · Base{" "}
+						{task.base.slice(0, 8)}
 					</small>
 					<Intent intent={task.handoff} />
 					<div className="ws-actions">
@@ -220,7 +228,7 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 								}
 							>
 								<ArrowUpRight />
-								Abrir en el editor
+								{tr("Abrir en el editor")}
 							</button>
 						)}
 						{(task.state === "open" || task.state === "review") && (
@@ -233,7 +241,9 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 									)
 								}
 							>
-								{task.state === "open" ? "Pasar a revisión" : "Volver a editar"}
+								{task.state === "open"
+									? tr("Pasar a revisión")
+									: tr("Volver a editar")}
 							</button>
 						)}
 						<button
@@ -248,12 +258,12 @@ export function Inbox({ api }: { api: WorkspaceApi }) {
 							{archived ? (
 								<>
 									<RotateCcw />
-									Reabrir
+									{tr("Reabrir")}
 								</>
 							) : (
 								<>
 									<Archive />
-									Archivar
+									{tr("Archivar")}
 								</>
 							)}
 						</button>

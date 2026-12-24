@@ -1,24 +1,25 @@
+import { locale, tr } from "./i18n";
 // The files of a project sorted into what each one is for, in words anyone knows. By name and
 // folder only: it is instant, it costs nothing and it can be wrong in a project with odd names.
 import type { Graph } from "./ipc";
 
 export const parts = {
-	screens: ["Pantallas", "Lo que ve la gente", "see"],
-	pieces: ["Piezas", "Botones, listas y paneles", "see"],
-	styles: ["Estilos", "Colores, tamaños y formas", "see"],
-	logic: ["Lógica", "Reglas y cálculos de la app", "work"],
-	server: ["Servidor", "Lo que pasa por detrás", "work"],
-	data: ["Datos", "Lo que la app recuerda", "keep"],
-	tests: ["Pruebas", "Comprueban que todo ande", "help"],
-	docs: ["Documentos", "Notas e instrucciones", "help"],
-	setup: ["Configuración", "Cómo se arma el proyecto", "help"],
+	screens: [tr("Pantallas"), tr("Lo que ve la gente"), "see"],
+	pieces: [tr("Piezas"), tr("Botones, listas y paneles"), "see"],
+	styles: [tr("Estilos"), tr("Colores, tamaños y formas"), "see"],
+	logic: [tr("Lógica"), tr("Reglas y cálculos de la app"), "work"],
+	server: [tr("Servidor"), tr("Lo que pasa por detrás"), "work"],
+	data: [tr("Datos"), tr("Lo que la app recuerda"), "keep"],
+	tests: [tr("Pruebas"), tr("Comprueban que todo ande"), "help"],
+	docs: [tr("Documentos"), tr("Notas e instrucciones"), "help"],
+	setup: [tr("Configuración"), tr("Cómo se arma el proyecto"), "help"],
 } as const;
 export type PartKey = keyof typeof parts;
 export const columns = [
-	["see", "Se ve"],
-	["work", "Funciona"],
-	["keep", "Guarda"],
-	["help", "Apoyo"],
+	["see", tr("Se ve")],
+	["work", tr("Funciona")],
+	["keep", tr("Guarda")],
+	["help", tr("Apoyo")],
 ] as const;
 
 const inside = (names: string) => new RegExp(`(^|/)(${names})/`, "i");
@@ -80,6 +81,6 @@ export function sortParts(graph: Graph): Part[] {
 }
 /** «Pantallas, Piezas y Datos» */
 export const listed = (keys: PartKey[]) =>
-	new Intl.ListFormat("es", { type: "conjunction" }).format(
+	new Intl.ListFormat(locale, { type: "conjunction" }).format(
 		keys.map((k) => parts[k][0]),
 	);

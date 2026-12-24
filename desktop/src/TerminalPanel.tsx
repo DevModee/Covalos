@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { ChevronDown, Eraser, MessageSquare, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { printed } from "./checks";
+import { tr } from "./i18n";
 import { ipc } from "./ipc";
 import { actionOf } from "./keys";
 import { current } from "./prefs";
@@ -56,7 +57,7 @@ export default function TerminalPanel({
 	const host = useRef<HTMLDivElement>(null);
 	const api = useRef<Terminal | null>(null);
 	const refit = useRef(() => {});
-	const [state, status] = useState("Abriendo…");
+	const [state, status] = useState(tr("Abriendo…"));
 	const [session, restart] = useState(0);
 	const [height, resize] = useState(214);
 	const prefs = useStore((s) => s.prefs);
@@ -135,7 +136,7 @@ export default function TerminalPanel({
 				at = end;
 			}
 		});
-		status("Abriendo…");
+		status(tr("Abriendo…"));
 		void ipc
 			.openTerminal(epoch, id, term.cols, term.rows, ({ data, exit }) => {
 				if (!mine()) return;
@@ -146,7 +147,7 @@ export default function TerminalPanel({
 				if (exit) {
 					exited = true;
 					online = false;
-					status("Proceso finalizado");
+					status(tr("Proceso finalizado"));
 				}
 			})
 			.then(() => {
@@ -160,7 +161,7 @@ export default function TerminalPanel({
 			.catch((error) => {
 				if (mine()) {
 					exited = true;
-					status("No se pudo abrir");
+					status(tr("No se pudo abrir"));
 					say(error);
 				}
 			})
@@ -213,7 +214,7 @@ export default function TerminalPanel({
 		resize(Math.max(125, Math.min(window.innerHeight - 170, value)));
 	return (
 		<section
-			aria-label="Terminal integrada"
+			aria-label={tr("Terminal integrada")}
 			hidden={!visible}
 			className="console"
 			data-full={full}
@@ -223,8 +224,8 @@ export default function TerminalPanel({
 				<button
 					type="button"
 					className="resize-console"
-					aria-label="Altura de terminal"
-					title="Arrastrá para ajustar la altura"
+					aria-label={tr("Altura de terminal")}
+					title={tr("Arrastrá para ajustar la altura")}
 					onPointerDown={(e) => {
 						e.preventDefault();
 						e.currentTarget.setPointerCapture(e.pointerId);
@@ -250,12 +251,13 @@ export default function TerminalPanel({
 				<button
 					type="button"
 					className="icon"
-					aria-label="Llevar la salida a Luma"
-					title="Llevar a Luma lo seleccionado, o las últimas líneas"
+					aria-label={tr("Llevar la salida a Luma")}
+					title={tr("Llevar a Luma lo seleccionado, o las últimas líneas")}
 					onClick={() => {
 						const text = api.current && output(api.current);
-						if (text) ask({ label: "Salida de la terminal", lang: "", text });
-						else say("La terminal todavía no mostró nada.");
+						if (text)
+							ask({ label: tr("Salida de la terminal"), lang: "", text });
+						else say(tr("La terminal todavía no mostró nada."));
 					}}
 				>
 					<MessageSquare />
@@ -263,8 +265,8 @@ export default function TerminalPanel({
 				<button
 					type="button"
 					className="icon"
-					aria-label="Limpiar terminal"
-					title="Limpiar pantalla"
+					aria-label={tr("Limpiar terminal")}
+					title={tr("Limpiar pantalla")}
 					onClick={() => {
 						api.current?.clear();
 						api.current?.focus();
@@ -272,11 +274,11 @@ export default function TerminalPanel({
 				>
 					<Eraser />
 				</button>
-				{state && state !== "Abriendo…" && (
+				{state && state !== tr("Abriendo…") && (
 					<button
 						type="button"
 						className="icon"
-						aria-label="Reabrir terminal"
+						aria-label={tr("Reabrir terminal")}
 						onClick={() => restart(session + 1)}
 					>
 						<RotateCcw />
@@ -285,8 +287,8 @@ export default function TerminalPanel({
 				<button
 					type="button"
 					className="icon"
-					aria-label="Ocultar terminal"
-					title="Ocultar y mantener el proceso"
+					aria-label={tr("Ocultar terminal")}
+					title={tr("Ocultar y mantener el proceso")}
 					onClick={() => toggleTerminal()}
 				>
 					<ChevronDown />
@@ -294,8 +296,8 @@ export default function TerminalPanel({
 				<button
 					type="button"
 					className="icon"
-					aria-label="Cerrar terminal"
-					title="Cerrar terminal y terminar el proceso"
+					aria-label={tr("Cerrar terminal")}
+					title={tr("Cerrar terminal y terminar el proceso")}
 					onClick={() => toggleTerminal(true)}
 				>
 					<X />

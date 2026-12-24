@@ -1,5 +1,6 @@
 import { Copy, Minus, Square, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { tr } from "./i18n";
 import { ipc } from "./ipc";
 import { say } from "./store";
 import { WorkspaceTools } from "./workspace/WorkspaceTools";
@@ -48,13 +49,13 @@ function Caption() {
 		<div className="caption">
 			{(
 				[
-					["minimize", "Minimizar", Minus],
+					["minimize", tr("Minimizar"), Minus],
 					[
 						"toggle",
-						max ? "Restaurar ventana" : "Maximizar",
+						max ? tr("Restaurar ventana") : tr("Maximizar"),
 						max ? Copy : Square,
 					],
-					["close", "Cerrar Covalos", X],
+					["close", tr("Cerrar Covalos"), X],
 				] as const
 			).map(([action, label, Icon]) => (
 				<button

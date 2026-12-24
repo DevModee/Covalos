@@ -32,6 +32,7 @@ import { useMood } from "./App";
 import { Composer, type Draft, empty } from "./Composer";
 import { useBoard, verification } from "./checks";
 import { Family } from "./Family";
+import { locale, tr, trx } from "./i18n";
 import type { Message } from "./ipc";
 import { comboOf, readable } from "./keys";
 import { Luma } from "./Luma";
@@ -64,9 +65,9 @@ import {
 } from "./store";
 
 const ideas = [
-	"Explicame cómo está organizado este proyecto",
-	"Buscá un error probable y proponé el arreglo",
-	"Agregá una prueba para la función más frágil",
+	tr("Explicame cómo está organizado este proyecto"),
+	tr("Buscá un error probable y proponé el arreglo"),
+	tr("Agregá una prueba para la función más frágil"),
 ];
 
 export function Chat() {
@@ -151,7 +152,7 @@ export function Chat() {
 		<section
 			className="chat"
 			ref={room}
-			aria-label="Conversación con Luma"
+			aria-label={tr("Conversación con Luma")}
 			data-home={home}
 			data-stage="chat"
 		>
@@ -180,7 +181,7 @@ export function Chat() {
 				>
 					{messages === null ? (
 						<p className="meta" role="status">
-							Abriendo la conversación.
+							{tr("Abriendo la conversación.")}
 						</p>
 					) : (
 						rows.map((row) =>
@@ -223,7 +224,7 @@ export function Chat() {
 					}}
 				>
 					<ArrowDown />
-					Ir al final
+					{tr("Ir al final")}
 				</button>
 			)}
 			<Composer
@@ -243,22 +244,24 @@ function Verified({ thread }: { thread: string }) {
 	const r = verification(thread);
 	if (!r) return null;
 	const status = r.stale
-		? "Los archivos cambiaron"
+		? tr("Los archivos cambiaron")
 		: r.stopped
-			? "Verificación incompleta"
+			? tr("Verificación incompleta")
 			: r.pending
-				? "Comprobando…"
+				? tr("Comprobando…")
 				: r.issues.length
 					? `${r.issues.length} problema${r.issues.length === 1 ? "" : "s"}`
 					: r.failed
-						? "Falló una comprobación"
+						? tr("Falló una comprobación")
 						: r.total
-							? `${r.passed} de ${r.total} comprobaciones correctas`
-							: "Diagnóstico local sin hallazgos";
+							? trx`${r.passed} de ${r.total} comprobaciones correctas`
+							: tr("Diagnóstico local sin hallazgos");
 	return (
 		<button className="review-link" type="button" onClick={showProblems}>
-			{r.files === 1 ? "1 archivo editado" : `${r.files} archivos editados`} ·{" "}
-			{status}
+			{r.files === 1
+				? tr("1 archivo editado")
+				: trx`${r.files} archivos editados`}{" "}
+			· {status}
 		</button>
 	);
 }
@@ -268,7 +271,8 @@ function Dock() {
 	const dock = useStore((s) => s.dock);
 	const threads = useStore((s) => s.threads);
 	const current = useStore((s) => s.thread);
-	const title = threads.find((t) => t.id === current)?.title ?? "Nueva tarea";
+	const title =
+		threads.find((t) => t.id === current)?.title ?? tr("Nueva tarea");
 	const menu = useRef<HTMLDivElement>(null);
 	const anchor = useRef<HTMLButtonElement>(null);
 	const wide = dock === "wide";
@@ -292,7 +296,7 @@ function Dock() {
 			</button>
 			<div className="menu" id="dock-tasks" popover="auto" ref={menu}>
 				{threads.length === 0 && (
-					<p className="meta">Lo que le pidas a Luma queda acá.</p>
+					<p className="meta">{tr("Lo que le pidas a Luma queda acá.")}</p>
 				)}
 				{threads.map((t) => (
 					<button
@@ -312,8 +316,8 @@ function Dock() {
 			<button
 				type="button"
 				className="icon"
-				aria-label="Nueva tarea"
-				title="Nueva tarea"
+				aria-label={tr("Nueva tarea")}
+				title={tr("Nueva tarea")}
 				onClick={() => void openThread(null)}
 			>
 				<Plus />
@@ -321,8 +325,8 @@ function Dock() {
 			<button
 				type="button"
 				className="icon"
-				aria-label={wide ? "Achicar el panel" : "Agrandar el panel"}
-				title={wide ? "Achicar" : "Agrandar"}
+				aria-label={wide ? tr("Achicar el panel") : tr("Agrandar el panel")}
+				title={wide ? tr("Achicar") : tr("Agrandar")}
 				onClick={() => setDock(wide ? "open" : "wide")}
 			>
 				{wide ? <Minimize2 /> : <Maximize2 />}
@@ -330,8 +334,8 @@ function Dock() {
 			<button
 				type="button"
 				className="icon"
-				aria-label="Plegar a Luma"
-				title={`Plegar (${readable(comboOf("luma"))})`}
+				aria-label={tr("Plegar a Luma")}
+				title={trx`Plegar (${readable(comboOf("luma"))})`}
 				onClick={() => setDock("folded")}
 			>
 				<ChevronDown />
@@ -349,8 +353,8 @@ function Folded() {
 			<Nudge finding={nudge} />
 			<button
 				type="button"
-				aria-label="Abrir la conversación con Luma"
-				title={`Hablar con Luma (${readable(comboOf("luma"))})`}
+				aria-label={tr("Abrir la conversación con Luma")}
+				title={trx`Hablar con Luma (${readable(comboOf("luma"))})`}
 				onClick={() => setDock("open")}
 			>
 				<span data-stage="luma">
@@ -365,10 +369,10 @@ const none: string[] = [];
 function hello() {
 	const h = new Date().getHours();
 	return h >= 5 && h < 13
-		? "¡Buen día!"
+		? tr("¡Buen día!")
 		: h >= 13 && h < 20
-			? "¡Buenas tardes!"
-			: "¡Buenas noches!";
+			? tr("¡Buenas tardes!")
+			: tr("¡Buenas noches!");
 }
 function Home({ onPick }: { onPick: (text: string) => void }) {
 	const now = useMood();
@@ -409,11 +413,11 @@ function Home({ onPick }: { onPick: (text: string) => void }) {
 				<span className="figure" data-stage="luma">
 					<Luma mood={now} size={92} watch />
 				</span>
-				<h1>Preguntá aparte</h1>
+				<h1>{tr("Preguntá aparte")}</h1>
 				<p>
 					{fork.provider === origin.provider
-						? `Partimos de «${origin.title}». Lo que pase acá no la interrumpe.`
-						: `Llevo un resumen de «${origin.title}» a otro agente. Lo que pase acá no la interrumpe.`}
+						? trx`Partimos de «${origin.title}». Lo que pase acá no la interrumpe.`
+						: trx`Llevo un resumen de «${origin.title}» a otro agente. Lo que pase acá no la interrumpe.`}
 				</p>
 			</div>
 		);
@@ -426,17 +430,19 @@ function Home({ onPick }: { onPick: (text: string) => void }) {
 				{greeting
 					? hello()
 					: resume
-						? "Continuá donde lo dejaste"
-						: "¿Qué hacemos hoy?"}
+						? tr("Continuá donde lo dejaste")
+						: tr("¿Qué hacemos hoy?")}
 			</h1>
 			<p>
 				{ready && resume
 					? greeting
-						? `¿Seguimos con ${project}?`
+						? trx`¿Seguimos con ${project}?`
 						: project
 					: ready
-						? "Dame una tarea y mirá los cambios aparecer en el editor."
-						: "Instalá Claude Code o Codex, iniciá sesión en su terminal y volvé a abrir Covalos."}
+						? tr("Dame una tarea y mirá los cambios aparecer en el editor.")
+						: tr(
+								"Instalá Claude Code o Codex, iniciá sesión en su terminal y volvé a abrir Covalos.",
+							)}
 			</p>
 			{resume ? (
 				<div className="resume">
@@ -451,10 +457,10 @@ function Home({ onPick }: { onPick: (text: string) => void }) {
 							<small data-issue={t.status === "failed"}>
 								{
 									{
-										failed: "Con error",
-										running: "En curso",
-										stopped: "Pausada",
-										done: "Retomar",
+										failed: tr("Con error"),
+										running: tr("En curso"),
+										stopped: tr("Pausada"),
+										done: tr("Retomar"),
 									}[t.status]
 								}
 							</small>
@@ -472,9 +478,11 @@ function Home({ onPick }: { onPick: (text: string) => void }) {
 							<GitCompare />
 							<span className="clip">
 								{changes}{" "}
-								{changes === 1 ? "archivo con cambios" : "archivos con cambios"}
+								{changes === 1
+									? tr("archivo con cambios")
+									: tr("archivos con cambios")}
 							</span>
-							<small>Revisar</small>
+							<small>{tr("Revisar")}</small>
 						</button>
 					)}
 					{recent.map((p) => {
@@ -482,7 +490,7 @@ function Home({ onPick }: { onPick: (text: string) => void }) {
 						return (
 							<button
 								key={p}
-								title={line ? `${p}, línea ${line}` : p}
+								title={line ? trx`${p}, línea ${line}` : p}
 								type="button"
 								onClick={() =>
 									void (line
@@ -495,7 +503,7 @@ function Home({ onPick }: { onPick: (text: string) => void }) {
 									{p}
 									{line > 0 && <i>:{line}</i>}
 								</span>
-								{line ? <small>Quedaste acá</small> : <ArrowUpRight />}
+								{line ? <small>{tr("Quedaste acá")}</small> : <ArrowUpRight />}
 							</button>
 						);
 					})}
@@ -508,7 +516,7 @@ function Home({ onPick }: { onPick: (text: string) => void }) {
 						>
 							<FolderOpen />
 							<span className="clip">{w.name}</span>
-							<small>Otro proyecto</small>
+							<small>{tr("Otro proyecto")}</small>
 						</button>
 					))}
 				</div>
@@ -535,23 +543,23 @@ function Home({ onPick }: { onPick: (text: string) => void }) {
 function Working() {
 	const waiting = useStore((s) =>
 		s.permissions.some((p) => p.thread === s.thread && !p.request.questions)
-			? "Esperando aprobación"
+			? tr("Esperando aprobación")
 			: s.permissions.some((p) => p.thread === s.thread)
-				? "Esperando respuesta"
+				? tr("Esperando respuesta")
 				: null,
 	);
 	const live = useStore((s) => (s.live?.thread === s.thread ? s.live : null));
-	if (waiting === "Esperando respuesta") return null;
+	if (waiting === tr("Esperando respuesta")) return null;
 	return (
 		<p className="working" role="status">
 			{waiting ? (
 				waiting
 			) : live ? (
 				<>
-					Escribiendo <strong>{live.path}</strong>
+					{tr("Escribiendo")} <strong>{live.path}</strong>
 				</>
 			) : (
-				"Trabajando"
+				tr("Trabajando")
 			)}
 		</p>
 	);
@@ -577,10 +585,10 @@ const kindOf = (m: Message) => {
 	return /^(grep|glob|websearch|toolsearch)$/i.test(name) ? "find" : "other";
 };
 const phrases: Record<string, [string, string]> = {
-	read: ["leyó 1 archivo", "leyó # archivos"],
-	run: ["ejecutó 1 comando", "ejecutó # comandos"],
-	find: ["hizo 1 búsqueda", "hizo # búsquedas"],
-	other: ["usó 1 herramienta", "usó # herramientas"],
+	read: [tr("leyó 1 archivo"), tr("leyó # archivos")],
+	run: [tr("ejecutó 1 comando"), tr("ejecutó # comandos")],
+	find: [tr("hizo 1 búsqueda"), tr("hizo # búsquedas")],
+	other: [tr("usó 1 herramienta"), tr("usó # herramientas")],
 };
 const Actions = memo(function Actions({ messages }: { messages: Message[] }) {
 	const counts = new Map<string, number>();
@@ -591,7 +599,7 @@ const Actions = memo(function Actions({ messages }: { messages: Message[] }) {
 	);
 	const last = parts.pop() ?? "";
 	const text = parts.length
-		? `${parts.join(", ")} ${last.startsWith("hizo") ? "e" : "y"} ${last}`
+		? `${parts.join(", ")} ${last.startsWith("hizo") ? "e" : tr("y")} ${last}`
 		: last;
 	return (
 		<details className="actions">
@@ -608,11 +616,11 @@ const Actions = memo(function Actions({ messages }: { messages: Message[] }) {
 });
 
 const tools: [RegExp, string, typeof Eye][] = [
-	[/^(write|notebookedit)$/i, "Escribir", FileText],
-	[/^(edit|multiedit)$/i, "Editar", PenLine],
-	[/^read$/i, "Leer", Eye],
-	[/^(bash|shell|powershell)$/i, "Ejecutar", Terminal],
-	[/^(grep|glob|websearch|toolsearch)$/i, "Buscar", Search],
+	[/^(write|notebookedit)$/i, tr("Escribir"), FileText],
+	[/^(edit|multiedit)$/i, tr("Editar"), PenLine],
+	[/^read$/i, tr("Leer"), Eye],
+	[/^(bash|shell|powershell)$/i, tr("Ejecutar"), Terminal],
+	[/^(grep|glob|websearch|toolsearch)$/i, tr("Buscar"), Search],
 ];
 function Carried({
 	block,
@@ -643,7 +651,7 @@ function Mentions({ text }: { text: string }) {
 					type="button"
 					className="named"
 					key={i}
-					title={`Abrir ${path}`}
+					title={trx`Abrir ${path}`}
 					onClick={() => void openFile(path, false, undefined, true)}
 				>
 					{piece}
@@ -662,7 +670,7 @@ function Remember({ point }: { point: string }) {
 			<Sparkle />
 			<span>{point}</span>
 			{saved ? (
-				<small>En la memoria</small>
+				<small>{tr("En la memoria")}</small>
 			) : (
 				<button
 					type="button"
@@ -670,12 +678,14 @@ function Remember({ point }: { point: string }) {
 					disabled={rules.length >= RULES}
 					title={
 						rules.length >= RULES
-							? "La memoria del proyecto está llena. Quitá algo en Ajustes › Luma."
-							: "Va con las tareas nuevas de este proyecto"
+							? tr(
+									"La memoria del proyecto está llena. Quitá algo en Ajustes › Luma.",
+								)
+							: tr("Va con las tareas nuevas de este proyecto")
 					}
 					onClick={() => saveRules(workspace, [...rulesOf(workspace), point])}
 				>
-					Recordar
+					{tr("Recordar")}
 				</button>
 			)}
 		</p>
@@ -702,8 +712,8 @@ const Row = memo(function Row({ message: m }: { message: Message }) {
 						block={{
 							label:
 								rules.length === 1
-									? "1 preferencia del proyecto"
-									: `${rules.length} preferencias del proyecto`,
+									? tr("1 preferencia del proyecto")
+									: trx`${rules.length} preferencias del proyecto`,
 							lang: "",
 							text: rules.join("\n"),
 						}}
@@ -738,16 +748,16 @@ const Row = memo(function Row({ message: m }: { message: Message }) {
 			.map(Number);
 		return (
 			<p className="usage meta">
-				{compact === 1 && "Sesión compactada · "}
+				{compact === 1 && tr("Sesión compactada · ")}
 				{!input &&
 					!output &&
 					!cost &&
 					sent > 0 &&
-					`≈ ${sent.toLocaleString("es-AR")} tokens de texto enviado`}
+					trx`≈ ${sent.toLocaleString(locale)} tokens de texto enviado`}
 				{input + output > 0 &&
-					`${input.toLocaleString("es-AR")} tokens de entrada · ${output.toLocaleString("es-AR")} de salida`}
+					trx`${input.toLocaleString(locale)} tokens de entrada · ${output.toLocaleString(locale)} de salida`}
 				{cost > 0 &&
-					`${input + output > 0 ? " · equivale" : "Equivale"} a US$\u00a0${(cost / 1e6).toLocaleString("es-AR", { maximumFractionDigits: 3 })}`}
+					trx`${input + output > 0 ? tr(" · equivale") : tr("Equivale")} a US$\u00a0${(cost / 1e6).toLocaleString(locale, { maximumFractionDigits: 3 })}`}
 			</p>
 		);
 	}
@@ -768,7 +778,7 @@ const Row = memo(function Row({ message: m }: { message: Message }) {
 				<button
 					type="button"
 					className="path clip"
-					title={line ? `${m.path}, línea ${line}` : m.path}
+					title={line ? trx`${m.path}, línea ${line}` : m.path}
 					onClick={() =>
 						void (line
 							? navigate({ path: m.path as string, line, column: 1, length: 0 })

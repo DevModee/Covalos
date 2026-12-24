@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { tr } from "../i18n";
 import { useStore } from "../store";
 import { Arena } from "./Arena";
 import { type Capabilities, workspace } from "./api";
@@ -18,10 +19,10 @@ import { Verification } from "./Verification";
 import "./workspace.css";
 
 const sections = [
-	["inbox", "Bandeja", Tray],
-	["graveyard", "Decisiones", BookMinus],
-	["verification", "Verificación", ListChecks],
-	["arena", "Arena local", Columns2],
+	["inbox", tr("Bandeja"), Tray],
+	["graveyard", tr("Decisiones"), BookMinus],
+	["verification", tr("Verificación"), ListChecks],
+	["arena", tr("Arena local"), Columns2],
 ] as const;
 type Section = (typeof sections)[number][0];
 
@@ -70,7 +71,7 @@ function Tools({ epoch, project }: { epoch: number; project: string }) {
 		dialog.current?.close();
 		toggle(false);
 	};
-	const label = "Herramientas del proyecto";
+	const label = tr("Herramientas del proyecto");
 	const hasShadow = !!caps && enabled(caps.catalog, "shadow");
 	const multiple = !!caps && enabled(caps.catalog, "inbox");
 	return (
@@ -81,7 +82,9 @@ function Tools({ epoch, project }: { epoch: number; project: string }) {
 				aria-label={label}
 				aria-haspopup="dialog"
 				aria-expanded={open}
-				title={listening ? "Herramientas del proyecto · Shadow activo" : label}
+				title={
+					listening ? tr("Herramientas del proyecto · Shadow activo") : label
+				}
 				data-listening={listening}
 				onClick={() => {
 					toggle(true);
@@ -108,7 +111,7 @@ function Tools({ epoch, project }: { epoch: number; project: string }) {
 						<button
 							type="button"
 							className="icon"
-							aria-label="Cerrar herramientas"
+							aria-label={tr("Cerrar herramientas")}
 							onClick={close}
 						>
 							<X />
@@ -119,11 +122,14 @@ function Tools({ epoch, project }: { epoch: number; project: string }) {
 							{error}
 						</p>
 					) : !caps || !section ? (
-						<p role="status">Leyendo el proyecto…</p>
+						<p role="status">{tr("Leyendo el proyecto…")}</p>
 					) : (
 						<>
 							{multiple && (
-								<fieldset className="ws-sections" aria-label="Herramientas">
+								<fieldset
+									className="ws-sections"
+									aria-label={tr("Herramientas")}
+								>
 									{sections.map(
 										([id, text, Icon]) =>
 											(id === "verification" || enabled(caps.catalog, id)) && (
@@ -136,7 +142,7 @@ function Tools({ epoch, project }: { epoch: number; project: string }) {
 													<Icon aria-hidden="true" />
 													{text}
 													{id === "verification" && listening && (
-														<span className="ws-on">Activo</span>
+														<span className="ws-on">{tr("Activo")}</span>
 													)}
 												</button>
 											),

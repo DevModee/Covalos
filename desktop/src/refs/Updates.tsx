@@ -1,5 +1,6 @@
 import { CircleArrowUp, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { tr, trx } from "../i18n";
 import { Brand } from "../Models";
 import { say, useStore } from "../store";
 import { refs, type Tool, type Update } from "./ipc";
@@ -59,7 +60,7 @@ export function Updates() {
 			const now = await refs.update(tool);
 			known = (known ?? []).filter((u) => u.tool !== tool);
 			setFound(known);
-			setDone(`${names[tool]} quedó en la versión ${now}`);
+			setDone(trx`${names[tool]} quedó en la versión ${now}`);
 		} catch (e) {
 			say(e);
 		} finally {
@@ -68,7 +69,7 @@ export function Updates() {
 	}
 	const about =
 		done ||
-		`Actualizar ${shown.length === 1 ? names[shown[0].tool] : `${shown.length} proveedores`}`;
+		trx`Actualizar ${shown.length === 1 ? names[shown[0].tool] : `${shown.length} proveedores`}`;
 	return (
 		<>
 			<button
@@ -84,16 +85,16 @@ export function Updates() {
 				className="updates glass"
 				id="updates"
 				role="dialog"
-				aria-label="Versiones nuevas"
+				aria-label={tr("Versiones nuevas")}
 				popover="auto"
 			>
 				<div className="updates-title">
-					<strong role="status">{done || "Versiones nuevas"}</strong>
+					<strong role="status">{done || tr("Versiones nuevas")}</strong>
 					<button
 						type="button"
 						className="icon"
-						aria-label="Descartar"
-						title="No avisar de estas versiones"
+						aria-label={tr("Descartar")}
+						title={tr("No avisar de estas versiones")}
 						disabled={!!busy}
 						onClick={() => {
 							setDone("");
@@ -117,11 +118,11 @@ export function Updates() {
 							<button
 								type="button"
 								className="button"
-								aria-label={`Actualizar ${names[u.tool]}`}
+								aria-label={trx`Actualizar ${names[u.tool]}`}
 								disabled={!!busy}
 								onClick={() => void update(u.tool)}
 							>
-								{busy === u.tool ? "Actualizando…" : "Actualizar"}
+								{busy === u.tool ? tr("Actualizando…") : tr("Actualizar")}
 							</button>
 						</li>
 					))}

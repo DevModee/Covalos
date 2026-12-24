@@ -7,6 +7,7 @@ import {
 	X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { locale, tr, trx } from "./i18n";
 import { type HistoryFile, ipc, type Preview, type Turn } from "./ipc";
 import {
 	get,
@@ -37,7 +38,7 @@ function describeWrite(tool: string, detail: string) {
 			typeof content === "string" &&
 			Object.keys(input).length === 2
 		)
-			return { path: file_path, label: "Escribir archivo", text: content };
+			return { path: file_path, label: tr("Escribir archivo"), text: content };
 		if (
 			tool === "Edit" &&
 			!("content" in input) &&
@@ -48,9 +49,9 @@ function describeWrite(tool: string, detail: string) {
 			return {
 				path: file_path,
 				label: replace_all
-					? "Reemplazar todas las coincidencias"
-					: "Editar archivo",
-				text: `Antes\n${old_string}\n\nDespués\n${new_string}`,
+					? tr("Reemplazar todas las coincidencias")
+					: tr("Editar archivo"),
+				text: trx`Antes\n${old_string}\n\nDespués\n${new_string}`,
 			};
 	} catch {
 		// Unknown tools and unstructured requests stay verbatim.
@@ -115,14 +116,14 @@ export function Permissions() {
 			key={r.id}
 			className="permission surface"
 			data-tool={r.tool}
-			aria-label="Permiso pendiente"
+			aria-label={tr("Permiso pendiente")}
 		>
 			<strong>
-				{project} · {title ?? "Tarea"}
+				{project} · {title ?? tr("Tarea")}
 			</strong>
 			<small role="status">
-				Esperando aprobación
-				{all.length > 1 && ` · 1 de ${all.length}`}
+				{tr("Esperando aprobación")}
+				{all.length > 1 && trx` · 1 de ${all.length}`}
 			</small>
 			<button
 				type="button"
@@ -132,7 +133,7 @@ export function Permissions() {
 				onClick={() => fold(expanded ? r.id : "")}
 			>
 				<ShieldQuestion />
-				{file ? file.label : `Permiso para ${r.tool}`}
+				{file ? file.label : trx`Permiso para ${r.tool}`}
 				<ChevronDown />
 			</button>
 			{file && (
@@ -143,11 +144,15 @@ export function Permissions() {
 			{expanded && <pre dir="ltr">{file?.text ?? r.detail}</pre>}
 			{expanded && file && (
 				<details>
-					<summary>Solicitud original · {r.tool}</summary>
+					<summary>
+						{tr("Solicitud original ·")} {r.tool}
+					</summary>
 					<pre dir="ltr">{r.detail}</pre>
 				</details>
 			)}
-			{dirty && <small>Guardá o descartá tus cambios antes de aprobar.</small>}
+			{dirty && (
+				<small>{tr("Guardá o descartá tus cambios antes de aprobar.")}</small>
+			)}
 			<div>
 				<button
 					type="button"
@@ -156,7 +161,7 @@ export function Permissions() {
 					onMouseDown={(e) => e.preventDefault()}
 					onClick={() => void answer(false)}
 				>
-					Rechazar
+					{tr("Rechazar")}
 				</button>
 				<button
 					disabled={!expanded || dirty || answering === r.id}
@@ -165,7 +170,7 @@ export function Permissions() {
 					onMouseDown={(e) => e.preventDefault()}
 					onClick={() => void answer(true)}
 				>
-					Permitir una vez
+					{tr("Permitir una vez")}
 				</button>
 			</div>
 		</section>
@@ -173,15 +178,15 @@ export function Permissions() {
 }
 
 const statusLabel = {
-	conflict: "Cambio posterior",
-	restored: "Restaurado",
-	unavailable: "Sin copia",
-	ready: "Disponible",
+	conflict: tr("Cambio posterior"),
+	restored: tr("Restaurado"),
+	unavailable: tr("Sin copia"),
+	ready: tr("Disponible"),
 };
 const kindLabel = {
-	modified: "Modificado",
-	created: "Creado",
-	deleted: "Eliminado",
+	modified: tr("Modificado"),
+	created: tr("Creado"),
+	deleted: tr("Eliminado"),
 };
 export function Review({ thread }: { thread: string }) {
 	const tabs = useStore((s) => s.tabs);
@@ -283,7 +288,7 @@ export function Review({ thread }: { thread: string }) {
 					}}
 				>
 					{done ? <Check /> : <Undo2 />}
-					{done ? "Turno restaurado" : "Deshacer lo que hizo Luma"}
+					{done ? tr("Turno restaurado") : tr("Deshacer lo que hizo Luma")}
 				</button>
 				{!!turns[0].steps && (
 					<button
@@ -292,23 +297,23 @@ export function Review({ thread }: { thread: string }) {
 						onClick={() => openReplay(thread, turns[0].id)}
 					>
 						<History />
-						Repetir el turno
+						{tr("Repetir el turno")}
 					</button>
 				)}
 			</div>
 			<dialog
 				ref={box}
-				aria-label="Revisar turno"
+				aria-label={tr("Revisar turno")}
 				className="action-dialog review"
 				onCancel={(e) => {
 					if (busy) e.preventDefault();
 				}}
 			>
 				<div className="dialog-title">
-					<h2>Revisar turno</h2>
+					<h2>{tr("Revisar turno")}</h2>
 					<button
 						type="button"
-						aria-label="Cerrar revisión"
+						aria-label={tr("Cerrar revisión")}
 						className="icon"
 						disabled={busy}
 						onClick={() => box.current?.close()}
@@ -318,7 +323,7 @@ export function Review({ thread }: { thread: string }) {
 				</div>
 				<select
 					value={index}
-					aria-label="Turno"
+					aria-label={tr("Turno")}
 					disabled={busy}
 					onChange={(e) => {
 						setIndex(Number(e.target.value));
@@ -327,8 +332,8 @@ export function Review({ thread }: { thread: string }) {
 				>
 					{turns.map((t, i) => (
 						<option key={t.id} value={i}>
-							{i === 0 ? "Último turno" : `Turno ${turns.length - i}`} ·{" "}
-							{new Date(t.at).toLocaleString("es-AR")}
+							{i === 0 ? tr("Último turno") : trx`Turno ${turns.length - i}`} ·{" "}
+							{new Date(t.at).toLocaleString(locale)}
 						</option>
 					))}
 				</select>
@@ -343,17 +348,19 @@ export function Review({ thread }: { thread: string }) {
 						}}
 					>
 						<History />
-						Repetir este turno paso a paso
+						{tr("Repetir este turno paso a paso")}
 					</button>
 				)}
 				<p className="meta">
-					Solo se restauran archivos seleccionados que siguen como los dejó
-					Luma. Se conservan tus cambios posteriores.
+					{tr(
+						"Solo se restauran archivos seleccionados que siguen como los dejó Luma. Se conservan tus cambios posteriores.",
+					)}
 				</p>
 				{turn.incomplete && (
 					<p className="failure">
-						El punto de restauración es parcial. Puede haber cambios fuera de
-						esta lista.
+						{tr(
+							"El punto de restauración es parcial. Puede haber cambios fuera de esta lista.",
+						)}
 					</p>
 				)}
 				{turn.files.map((f) => (
@@ -376,7 +383,7 @@ export function Review({ thread }: { thread: string }) {
 								<small>
 									{kindLabel[f.kind]} ·{" "}
 									{dirty(f.path)
-										? "Edición pendiente"
+										? tr("Edición pendiente")
 										: (f.reason ?? statusLabel[f.status])}
 								</small>
 							</span>
@@ -388,7 +395,7 @@ export function Review({ thread }: { thread: string }) {
 								disabled={busy}
 								onClick={() => void preview(f.path)}
 							>
-								Comparar
+								{tr("Comparar")}
 								<ChevronDown />
 							</button>
 						)}
@@ -414,7 +421,7 @@ export function Review({ thread }: { thread: string }) {
 						disabled={busy}
 						onClick={() => box.current?.close()}
 					>
-						Cerrar
+						{tr("Cerrar")}
 					</button>
 					<button
 						type="button"
@@ -427,10 +434,10 @@ export function Review({ thread }: { thread: string }) {
 						onClick={() => void undo()}
 					>
 						{partial
-							? `Deshacer líneas (${lines.length})`
+							? trx`Deshacer líneas (${lines.length})`
 							: done
-								? "Restaurado"
-								: `Deshacer cambios (${selected.length})`}
+								? tr("Restaurado")
+								: trx`Deshacer cambios (${selected.length})`}
 					</button>
 				</div>
 			</dialog>
@@ -457,7 +464,7 @@ function Lines({
 					<label key={l.id}>
 						<input
 							type="checkbox"
-							aria-label={`Cambio ${l.id}`}
+							aria-label={trx`Cambio ${l.id}`}
 							disabled={!canEdit}
 							checked={lines.includes(l.id)}
 							onChange={() =>
@@ -484,10 +491,10 @@ function Lines({
 				))
 			) : (
 				<>
-					<small>Antes</small>
-					<pre>{data.before ?? "No existía"}</pre>
-					<small>Al finalizar</small>
-					<pre>{data.originalAfter ?? "Eliminado"}</pre>
+					<small>{tr("Antes")}</small>
+					<pre>{data.before ?? tr("No existía")}</pre>
+					<small>{tr("Al finalizar")}</small>
+					<pre>{data.originalAfter ?? tr("Eliminado")}</pre>
 				</>
 			)}
 		</div>

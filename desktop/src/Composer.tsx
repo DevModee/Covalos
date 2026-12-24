@@ -20,6 +20,7 @@ import { type Attachment, attach } from "./attach";
 import { useBoard, verification } from "./checks";
 import { short } from "./format";
 import { Gauge, LowQuota } from "./Gauge";
+import { tr, trx } from "./i18n";
 import { comboOf, readable } from "./keys";
 import { Luma } from "./Luma";
 import { useMention } from "./Mention";
@@ -266,12 +267,18 @@ export function Composer({
 								aria-pressed={fresh}
 								title={
 									fresh
-										? "Conserva el chat actual y envía el pedido sin su historial. Tocá para seguir acá."
-										: "Abrir otro chat solo con el pedido y las preferencias del proyecto."
+										? tr(
+												"Conserva el chat actual y envía el pedido sin su historial. Tocá para seguir acá.",
+											)
+										: tr(
+												"Abrir otro chat solo con el pedido y las preferencias del proyecto.",
+											)
 								}
 								onClick={() => setSeparate(!fresh)}
 							>
-								{fresh ? "Nuevo chat al enviar" : "Separar en otro chat"}
+								{fresh
+									? tr("Nuevo chat al enviar")
+									: tr("Separar en otro chat")}
 							</button>
 						</div>
 					)}
@@ -284,14 +291,16 @@ export function Composer({
 								aria-pressed={compact}
 								title={
 									compact
-										? "Sigue con lo esencial: el pedido, los archivos y los últimos mensajes. Tocá para mandar todo."
-										: `Contexto ${weight.estimated ? "estimado" : "actual"} de ${short(weight.held)} tokens. Se conserva el historial.`
+										? tr(
+												"Sigue con lo esencial: el pedido, los archivos y los últimos mensajes. Tocá para mandar todo.",
+											)
+										: trx`Contexto ${weight.estimated ? "estimado" : "actual"} de ${short(weight.held)} tokens. Se conserva el historial.`
 								}
 								onClick={() => setLean(!compact)}
 							>
 								{compact
-									? `Compacta al enviar · ${weight.estimated ? "≈ " : ""}${short(weight.held)} en contexto`
-									: "Compactar con este mensaje"}
+									? trx`Compacta al enviar · ${weight.estimated ? "≈ " : ""}${short(weight.held)} en contexto`
+									: tr("Compactar con este mensaje")}
 							</button>
 						</div>
 					)}
@@ -299,10 +308,14 @@ export function Composer({
 						<div
 							className="quote"
 							data-kind="reads"
-							title="Para no pisar los cambios de la otra tarea. Cuando termine, esta rama puede editar."
+							title={tr(
+								"Para no pisar los cambios de la otra tarea. Cuando termine, esta rama puede editar.",
+							)}
 						>
 							<Eye />
-							<span className="clip">Solo lee mientras la otra trabaja</span>
+							<span className="clip">
+								{tr("Solo lee mientras la otra trabaja")}
+							</span>
 						</div>
 					)}
 					{untouched && (
@@ -311,16 +324,16 @@ export function Composer({
 							<button
 								type="button"
 								className="clip"
-								title="Cambiar el mensaje inicial"
+								title={tr("Cambiar el mensaje inicial")}
 								onClick={() => openSettings("chat")}
 							>
-								Mensaje inicial
+								{tr("Mensaje inicial")}
 							</button>
 							<button
 								type="button"
 								className="icon"
-								aria-label="Quitar el mensaje inicial de este chat"
-								title="Quitarlo de este chat"
+								aria-label={tr("Quitar el mensaje inicial de este chat")}
+								title={tr("Quitarlo de este chat")}
 								onClick={() => {
 									setText("");
 									box.current?.focus();
@@ -339,7 +352,7 @@ export function Composer({
 							<button
 								type="button"
 								className="icon"
-								aria-label="Quitar el fragmento"
+								aria-label={tr("Quitar el fragmento")}
 								onClick={dropQuote}
 							>
 								<X />
@@ -359,7 +372,7 @@ export function Composer({
 							<button
 								type="button"
 								className="icon"
-								aria-label={`Quitar ${f.name}`}
+								aria-label={trx`Quitar ${f.name}`}
 								onClick={() =>
 									setDraft((d) => ({
 										...d,
@@ -377,7 +390,7 @@ export function Composer({
 							<button
 								type="button"
 								className="clip"
-								title={`Van con esta tarea:\n${carried.map((r) => `- ${r}`).join("\n")}`}
+								title={trx`Van con esta tarea:\n${carried.map((r) => `- ${r}`).join("\n")}`}
 								onClick={() => openSettings("luma")}
 							>
 								{carried.length === 1
@@ -387,8 +400,8 @@ export function Composer({
 							<button
 								type="button"
 								className="icon"
-								aria-label="No usar las preferencias en esta tarea"
-								title="No usarlas en esta tarea"
+								aria-label={tr("No usar las preferencias en esta tarea")}
+								title={tr("No usarlas en esta tarea")}
 								onClick={() => setPlain(true)}
 							>
 								<X />
@@ -409,21 +422,21 @@ export function Composer({
 					value={text}
 					// What is typed while the message leaves would go with it.
 					readOnly={busy}
-					aria-label="Tarea para Luma"
+					aria-label={tr("Tarea para Luma")}
 					aria-autocomplete="list"
 					aria-controls={mention.list ? "mention" : undefined}
 					aria-activedescendant={mention.current}
 					placeholder={
 						next ||
 						(fork
-							? "Preguntá aparte con el contexto de la principal"
+							? tr("Preguntá aparte con el contexto de la principal")
 							: ask
-								? "Contá qué querés: Luma pregunta lo que falte y lo hace"
+								? tr("Contá qué querés: Luma pregunta lo que falte y lo hace")
 								: home
-									? "Pedile a Luma lo que necesites. @ nombra archivos"
+									? tr("Pedile a Luma lo que necesites. @ nombra archivos")
 									: running
-										? "Escribí y bifurcá para preguntar aparte"
-										: "Seguí con la tarea")
+										? tr("Escribí y bifurcá para preguntar aparte")
+										: tr("Seguí con la tarea"))
 					}
 					onChange={(e) => {
 						setText(e.target.value);
@@ -471,8 +484,8 @@ export function Composer({
 					<button
 						type="button"
 						className="take"
-						aria-label={`Escribir la sugerencia: ${next}`}
-						title="Escribir la sugerencia"
+						aria-label={trx`Escribir la sugerencia: ${next}`}
+						title={tr("Escribir la sugerencia")}
 						onClick={() => setText(next)}
 					>
 						<kbd>Tab</kbd>
@@ -494,8 +507,8 @@ export function Composer({
 				<button
 					type="button"
 					className="icon"
-					aria-label="Adjuntar archivos o imágenes"
-					title="Adjuntar archivos o imágenes"
+					aria-label={tr("Adjuntar archivos o imágenes")}
+					title={tr("Adjuntar archivos o imágenes")}
 					onClick={() => chooser.current?.click()}
 				>
 					<Paperclip />
@@ -503,8 +516,8 @@ export function Composer({
 				<button
 					type="button"
 					className="icon mention-button"
-					aria-label="Nombrar un archivo del proyecto"
-					title="Nombrar un archivo (@)"
+					aria-label={tr("Nombrar un archivo del proyecto")}
+					title={tr("Nombrar un archivo (@)")}
 					onMouseDown={(e) => e.preventDefault()}
 					onClick={mention.start}
 				>
@@ -514,11 +527,15 @@ export function Composer({
 					type="button"
 					className="icon ask-button"
 					aria-pressed={ask}
-					aria-label="Preguntar antes de hacer"
+					aria-label={tr("Preguntar antes de hacer")}
 					title={
 						ask
-							? "Preguntar antes: activado. Luma pregunta lo que falte y después lo hace completo."
-							: "Preguntar antes: Luma pregunta lo que falte y después lo hace completo."
+							? tr(
+									"Preguntar antes: activado. Luma pregunta lo que falte y después lo hace completo.",
+								)
+							: tr(
+									"Preguntar antes: Luma pregunta lo que falte y después lo hace completo.",
+								)
 					}
 					onMouseDown={(e) => e.preventDefault()}
 					onClick={() => setPrefs({ ask: !ask })}
@@ -530,8 +547,8 @@ export function Composer({
 						type="button"
 						className="icon branch-button"
 						data-ready={running && !!text.trim()}
-						aria-label="Bifurcar la conversación"
-						title={`${running ? "Preguntar aparte sin interrumpir" : "Bifurcar: otra conversación con este contexto"} (${readable(comboOf("branch"))})`}
+						aria-label={tr("Bifurcar la conversación")}
+						title={`${running ? tr("Preguntar aparte sin interrumpir") : tr("Bifurcar: otra conversación con este contexto")} (${readable(comboOf("branch"))})`}
 						onClick={() => {
 							setDraft(() => null);
 							branch(thread.id, text);
@@ -551,8 +568,8 @@ export function Composer({
 					<button
 						type="button"
 						className="button send"
-						aria-label="Detener"
-						title="Detener"
+						aria-label={tr("Detener")}
+						title={tr("Detener")}
 						onClick={() => void stop(thread.id)}
 					>
 						<Square />
@@ -561,8 +578,8 @@ export function Composer({
 					<button
 						type="submit"
 						className="button primary send"
-						aria-label="Enviar"
-						title={`Enviar (${enter === "ctrl" ? "Ctrl+Enter" : "Enter"})`}
+						aria-label={tr("Enviar")}
+						title={trx`Enviar (${enter === "ctrl" ? "Ctrl+Enter" : "Enter"})`}
 						disabled={!can}
 					>
 						<ArrowUp />

@@ -5,6 +5,7 @@ import {
 	Check as Passed,
 } from "lucide-react";
 import { useState } from "react";
+import { tr, trx } from "../i18n";
 import {
 	get,
 	navigate,
@@ -17,9 +18,9 @@ import { type Check, type Command, type Report, workspace } from "./api";
 import "./workspace.css";
 
 export const checkNames: Record<Check, string> = {
-	typecheck: "Tipos",
+	typecheck: tr("Tipos"),
 	lint: "Lint",
-	test: "Pruebas",
+	test: tr("Pruebas"),
 };
 
 export function Findings({ report }: { report: Report }) {
@@ -36,10 +37,10 @@ export function Findings({ report }: { report: Report }) {
 								: Minus;
 					const label =
 						outcome === "passed"
-							? "Pasó"
+							? tr("Pasó")
 							: outcome === "failed"
-								? "Falló"
-								: "No disponible";
+								? tr("Falló")
+								: tr("No disponible");
 					return (
 						<details
 							key={check}
@@ -54,16 +55,16 @@ export function Findings({ report }: { report: Report }) {
 								{tool && <small>{elapsedMs} ms</small>}
 							</summary>
 							<pre>
-								{output || "La herramienta terminó sin emitir texto."}
-								{truncated && "\n… Salida recortada"}
+								{output || tr("La herramienta terminó sin emitir texto.")}
+								{truncated && tr("\n… Salida recortada")}
 							</pre>
 						</details>
 					);
 				},
 			)}
 			<small>
-				{reflinked} por clonación de bloques · {copied} por copia · {overlays}{" "}
-				en memoria
+				{reflinked} {tr("por clonación de bloques ·")} {copied}{" "}
+				{tr("por copia ·")} {overlays} {tr("en memoria")}
 			</small>
 		</div>
 	);
@@ -134,13 +135,13 @@ export async function runCommand(
 function describe({ command }: Command) {
 	switch (command.kind) {
 		case "open":
-			return `Abrir ${command.target}`;
+			return trx`Abrir ${command.target}`;
 		case "mode":
-			return `Cambiar a ${command.mode.toUpperCase()}`;
+			return trx`Cambiar a ${command.mode.toUpperCase()}`;
 		case "terminal":
-			return "Abrir terminal";
+			return tr("Abrir terminal");
 		case "verify":
-			return `Verificar · ${checkNames[command.check]}`;
+			return trx`Verificar · ${checkNames[command.check]}`;
 	}
 }
 
@@ -170,7 +171,7 @@ export function CommandButton({ source }: { source: string }) {
 			>
 				<ArrowUpRight />
 				<span className="clip">
-					{running ? "En curso…" : describe(request)}
+					{running ? tr("En curso…") : describe(request)}
 				</span>
 			</button>
 			{report && <Findings report={report} />}

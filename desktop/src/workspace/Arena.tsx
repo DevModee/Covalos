@@ -1,5 +1,6 @@
 import { ArrowUpRight, Columns2, FileCode2, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { tr } from "../i18n";
 import { useStore } from "../store";
 import { type ArenaRun, ArenaTree } from "./ArenaTree";
 import { type Cli, type Comparison, providers, type WorkspaceApi } from "./api";
@@ -81,8 +82,12 @@ export function Arena({
 	return (
 		<>
 			<div>
-				<h2>Arena local</h2>
-				<p>Compará dos propuestas sobre el mismo archivo del último commit.</p>
+				<h2>{tr("Arena local")}</h2>
+				<p>
+					{tr(
+						"Compará dos propuestas sobre el mismo archivo del último commit.",
+					)}
+				</p>
 			</div>
 			{run ? (
 				<ArenaTree
@@ -94,11 +99,13 @@ export function Arena({
 					}}
 				/>
 			) : !active ? (
-				<p>Abrí un archivo de texto versionado en el editor.</p>
+				<p>{tr("Abrí un archivo de texto versionado en el editor.")}</p>
 			) : available.length < 2 ? (
 				<p>
-					Para comparar se necesitan dos CLI instalados. Disponibles en este
-					equipo: {available.map((p) => providers[p]).join(", ") || "ninguno"}.
+					{tr(
+						"Para comparar se necesitan dos CLI instalados. Disponibles en este equipo:",
+					)}{" "}
+					{available.map((p) => providers[p]).join(", ") || "ninguno"}.
 				</p>
 			) : (
 				<form
@@ -113,7 +120,7 @@ export function Arena({
 						{active}
 					</strong>
 					<label>
-						Objetivo común
+						{tr("Objetivo común")}
 						<textarea
 							required
 							rows={2}
@@ -131,7 +138,7 @@ export function Arena({
 							] as const
 						).map(([side, chosen, onChange]) => (
 							<label key={side}>
-								Propuesta {side}
+								{tr("Propuesta")} {side}
 								<select
 									value={chosen}
 									onChange={(e) => onChange(e.target.value as Cli)}
@@ -146,18 +153,24 @@ export function Arena({
 							</label>
 						))}
 					</div>
-					{first === second && <p role="alert">Elegí dos CLI distintos.</p>}
+					{first === second && (
+						<p role="alert">{tr("Elegí dos CLI distintos.")}</p>
+					)}
 					<div className="ws-policy">
 						<ShieldCheck />
 						<div>
-							<strong>Contrato por rama</strong>
-							<p>Un archivo de hasta 128 KB, una ejecución y cinco minutos.</p>
+							<strong>{tr("Contrato por rama")}</strong>
+							<p>
+								{tr(
+									"Un archivo de hasta 128 KB, una ejecución y cinco minutos.",
+								)}
+							</p>
 						</div>
 					</div>
 					<small>
-						Cada CLI recibe el archivo de HEAD, el cursor, el objetivo y el
-						Graveyard. Puede consumir saldo. Revisá el código antes de
-						ejecutarlo.
+						{tr(
+							"Cada CLI recibe el archivo de HEAD, el cursor, el objetivo y el Graveyard. Puede consumir saldo. Revisá el código antes de ejecutarlo.",
+						)}
 					</small>
 
 					<button
@@ -166,7 +179,7 @@ export function Arena({
 						className="button primary"
 					>
 						<Columns2 />
-						Comparar propuestas
+						{tr("Comparar propuestas")}
 					</button>
 				</form>
 			)}
@@ -185,7 +198,7 @@ export function Arena({
 									{i === 0 ? "A" : "B"} · {providers[c.provider]}
 								</strong>
 								<small>
-									{c.elapsedMs} ms · {c.usage.bytes} B escritos
+									{c.elapsedMs} ms · {c.usage.bytes} {tr("B escritos")}
 								</small>
 								{c.outcome.kind === "failed" ? (
 									<p className="ws-error">{c.outcome.reason}</p>
@@ -194,7 +207,7 @@ export function Arena({
 										{c.outcome.kind === "changed" ? (
 											<pre>{c.outcome.diff}</pre>
 										) : (
-											<p>Sin cambios.</p>
+											<p>{tr("Sin cambios.")}</p>
 										)}
 										<button
 											type="button"
@@ -208,7 +221,7 @@ export function Arena({
 											}
 										>
 											<ArrowUpRight />
-											Revisar en el editor
+											{tr("Revisar en el editor")}
 										</button>
 									</>
 								)}

@@ -36,6 +36,7 @@ async function open(width, height, options = {}) {
 	const page = await browser.newPage({
 		viewport: { width, height },
 		reducedMotion: options.still ? "reduce" : "no-preference",
+		locale: "es-AR",
 	});
 	page.setDefaultTimeout(5000);
 	const errors = [];

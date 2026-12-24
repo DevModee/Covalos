@@ -1,3 +1,4 @@
+import { tr, trx } from "./i18n";
 // The files of a project as a web: who works with whom, which groups they form and where each one
 // stands. All of it is worked out here, from what the files import.
 import type { Graph } from "./ipc";
@@ -134,7 +135,7 @@ export function weave(
 		// Always in the same order, so each group keeps its color.
 		.sort((a, b) => a - b);
 	const at = new Map(chosen.map((i, n) => [i, n]));
-	const rest: Group = { name: "Otros", hue: null, nodes: [] };
+	const rest: Group = { name: tr("Otros"), hue: null, nodes: [] };
 	const nodes = chosen.map((i): Node => {
 		const path = graph.files[i];
 		return {
@@ -299,7 +300,7 @@ export function reach(from: Node, by: "uses" | "users") {
 }
 
 export type Stop = { node: Node; text: string };
-const files = (n: number) => (n === 1 ? "1 archivo" : `${n} archivos`);
+const files = (n: number) => (n === 1 ? tr("1 archivo") : trx`${n} archivos`);
 /** A walk through the project in a few steps: where it starts and what holds it together. */
 export function tour({ nodes, groups }: Scene): Stop[] {
 	const code = nodes.filter(
@@ -319,7 +320,7 @@ export function tour({ nodes, groups }: Scene): Stop[] {
 	const stops: Stop[] = [
 		{
 			node: start.n,
-			text: `Empezá por acá: desde este archivo se llega a ${files(start.far)}.`,
+			text: trx`Empezá por acá: desde este archivo se llega a ${files(start.far)}.`,
 		},
 	];
 	for (const g of groups) {
@@ -332,7 +333,7 @@ export function tour({ nodes, groups }: Scene): Stop[] {
 		if (hub.users.length < 2) continue;
 		stops.push({
 			node: hub,
-			text: `Es el centro de «${g.name}», un grupo de ${files(g.nodes.length)}. Lo usan ${hub.users.length}: si falla, se nota en todos.`,
+			text: trx`Es el centro de «${g.name}», un grupo de ${files(g.nodes.length)}. Lo usan ${hub.users.length}: si falla, se nota en todos.`,
 		});
 	}
 	return stops.length > 1 ? stops : [];

@@ -9,6 +9,7 @@ import {
 	X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { tr, trx } from "../i18n";
 import { createProject } from "../store";
 import { colors, emojis, FaceMark, icons } from "./faces";
 import { type Accounts, type Repository, refs } from "./ipc";
@@ -59,12 +60,12 @@ function FacePicker({
 	const words = query.trim().toLowerCase();
 	return (
 		<div className="face-picker glass">
-			<fieldset className="face-tabs" aria-label="Tipo de marca">
+			<fieldset className="face-tabs" aria-label={tr("Tipo de marca")}>
 				{(
 					[
 						["emoji", "Emoji"],
-						["icon", "Íconos"],
-						["image", "Imagen"],
+						["icon", tr("Íconos")],
+						["image", tr("Imagen")],
 					] as const
 				).map(([key, label]) => (
 					<button
@@ -81,17 +82,17 @@ function FacePicker({
 				<>
 					<input
 						className="field"
-						aria-label="Buscar íconos"
-						placeholder="Buscar íconos…"
+						aria-label={tr("Buscar íconos")}
+						placeholder={tr("Buscar íconos…")}
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 					/>
-					<fieldset className="swatches" aria-label="Color">
+					<fieldset className="swatches" aria-label={tr("Color")}>
 						{colors.map((c) => (
 							<button
 								type="button"
 								key={c}
-								aria-label={`Color ${c}`}
+								aria-label={trx`Color ${c}`}
 								aria-pressed={face.color === c}
 								style={{ background: c }}
 								onClick={() => change({ ...face, kind: "icon", color: c })}
@@ -117,7 +118,7 @@ function FacePicker({
 							))}
 					</div>
 					<label className="custom-color">
-						<span>Color personalizado</span>
+						<span>{tr("Color personalizado")}</span>
 						<input
 							type="color"
 							value={face.color}
@@ -143,7 +144,7 @@ function FacePicker({
 			)}
 			{tab === "image" && (
 				<label className="face-upload">
-					<span>Elegí una imagen. Se recorta al centro.</span>
+					<span>{tr("Elegí una imagen. Se recorta al centro.")}</span>
 					<input
 						type="file"
 						accept="image/png,image/jpeg,image/webp,image/gif"
@@ -155,7 +156,7 @@ function FacePicker({
 									setFailed("");
 									change({ ...face, kind: "image", value });
 								},
-								() => setFailed("No pude leer esa imagen."),
+								() => setFailed(tr("No pude leer esa imagen.")),
 							);
 						}}
 					/>
@@ -264,7 +265,7 @@ function Form() {
 		<dialog
 			ref={dialog}
 			className="action-dialog new-project"
-			aria-label="Crear un proyecto"
+			aria-label={tr("Crear un proyecto")}
 			onCancel={(e) => {
 				e.preventDefault();
 				if (picking) setPicking(false);
@@ -272,11 +273,11 @@ function Form() {
 			}}
 		>
 			<div className="dialog-title">
-				<h2>Crear un proyecto</h2>
+				<h2>{tr("Crear un proyecto")}</h2>
 				<button
 					type="button"
 					className="icon"
-					aria-label="Cerrar"
+					aria-label={tr("Cerrar")}
 					onClick={close}
 				>
 					<X />
@@ -284,10 +285,12 @@ function Form() {
 			</div>
 			<p className="meta">
 				{github
-					? "Elegí un repositorio de tu cuenta o de una organización y se clona como proyecto."
-					: "Elegí el nombre, el aspecto y la carpeta de origen."}
+					? tr(
+							"Elegí un repositorio de tu cuenta o de una organización y se clona como proyecto.",
+						)
+					: tr("Elegí el nombre, el aspecto y la carpeta de origen.")}
 			</p>
-			<fieldset className="source-tabs" aria-label="Origen">
+			<fieldset className="source-tabs" aria-label={tr("Origen")}>
 				<button
 					type="button"
 					aria-pressed={!github}
@@ -298,7 +301,7 @@ function Form() {
 					}}
 				>
 					<Folder />
-					Carpeta
+					{tr("Carpeta")}
 				</button>
 				<button
 					type="button"
@@ -312,7 +315,7 @@ function Form() {
 			</fieldset>
 			{github && accounts && (
 				<>
-					<fieldset className="owners" aria-label="Cuenta">
+					<fieldset className="owners" aria-label={tr("Cuenta")}>
 						{[accounts.login, ...accounts.orgs].map((o, i) => (
 							<button
 								type="button"
@@ -329,16 +332,16 @@ function Form() {
 					<label className="repo-search">
 						<Search />
 						<input
-							aria-label="Buscar repositorio"
-							placeholder="Buscar repositorio"
+							aria-label={tr("Buscar repositorio")}
+							placeholder={tr("Buscar repositorio")}
 							value={query}
 							onChange={(e) => setQuery(e.target.value)}
 						/>
 					</label>
 					<div className="repo-list">
-						{!found && <p className="meta">Consultando a GitHub…</p>}
+						{!found && <p className="meta">{tr("Consultando a GitHub…")}</p>}
 						{found?.length === 0 && (
-							<p className="meta">No hay repositorios para mostrar.</p>
+							<p className="meta">{tr("No hay repositorios para mostrar.")}</p>
 						)}
 						{found?.map((r) => (
 							<button
@@ -361,14 +364,14 @@ function Form() {
 				</>
 			)}
 			{github && !accounts && !error && (
-				<p className="meta">Consultando a GitHub…</p>
+				<p className="meta">{tr("Consultando a GitHub…")}</p>
 			)}
-			<span className="field-title">Nombre del proyecto</span>
+			<span className="field-title">{tr("Nombre del proyecto")}</span>
 			<div className="name-row">
 				<button
 					type="button"
 					className="face-button"
-					aria-label="Elegir ícono"
+					aria-label={tr("Elegir ícono")}
 					aria-expanded={picking}
 					onClick={() => setPicking(!picking)}
 				>
@@ -376,8 +379,8 @@ function Form() {
 				</button>
 				<input
 					className="field"
-					aria-label="Nombre del proyecto"
-					placeholder="Nombre del proyecto"
+					aria-label={tr("Nombre del proyecto")}
+					placeholder={tr("Nombre del proyecto")}
 					maxLength={80}
 					value={name}
 					onChange={(e) => setName(e.target.value)}
@@ -386,16 +389,16 @@ function Form() {
 				{picking && <FacePicker face={face} change={setFace} />}
 			</div>
 			<span className="field-title">
-				{github ? "Dónde clonarlo" : "Carpeta de origen"}
+				{github ? tr("Dónde clonarlo") : tr("Carpeta de origen")}
 			</span>
 			<div className="folder-row">
 				<Folder />
 				<span className="clip" title={folder}>
-					{folder || "Sin elegir"}
+					{folder || tr("Sin elegir")}
 				</span>
 				<button type="button" disabled={busy} onClick={() => void choose()}>
 					<FolderOpen />
-					Elegir carpeta
+					{tr("Elegir carpeta")}
 				</button>
 			</div>
 			{error && (
@@ -405,7 +408,7 @@ function Form() {
 			)}
 			<div className="dialog-buttons">
 				<button type="button" className="button" onClick={close}>
-					Cancelar
+					{tr("Cancelar")}
 				</button>
 				<button
 					type="button"
@@ -413,7 +416,11 @@ function Form() {
 					disabled={!ready}
 					onClick={() => void create()}
 				>
-					{github ? (busy ? "Clonando…" : "Clonar y crear") : "Crear proyecto"}
+					{github
+						? busy
+							? tr("Clonando…")
+							: tr("Clonar y crear")
+						: tr("Crear proyecto")}
 				</button>
 			</div>
 		</dialog>

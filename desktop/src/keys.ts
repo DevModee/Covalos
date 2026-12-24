@@ -1,40 +1,41 @@
+import { tr, trx } from "./i18n";
 import { current } from "./prefs";
 
 /** What the window answers to. The rest of the combinations belong to the editor. */
 export const actions = [
-	["mode", "Cambiar entre Chat y Code", "Ctrl+E"],
-	["luma", "Abrir o plegar a Luma en Code", "Ctrl+J"],
-	["panel", "Mostrar u ocultar el panel lateral", "Ctrl+B"],
-	["zen", "Concentrarte en el código", "Ctrl+Shift+Enter"],
-	["terminal", "Mostrar u ocultar la terminal", "Ctrl+`"],
-	["web", "Ver la página del proyecto", "Ctrl+Shift+B"],
-	["task", "Nueva tarea", "Ctrl+Shift+N"],
-	["branch", "Bifurcar la conversación", "Ctrl+Shift+D"],
-	["map", "Mapa del proyecto en vivo", "Ctrl+Shift+G"],
-	["file", "Abrir un archivo por nombre", "Ctrl+P"],
-	["search", "Buscar en el proyecto", "Ctrl+Shift+F"],
-	["problems", "Problemas del proyecto", "Ctrl+Shift+M"],
-	["save", "Guardar", "Ctrl+S"],
-	["settings", "Ajustes", "Ctrl+,"],
-	["musicBack", "Spotify · Anterior", "Ctrl+Alt+J"],
-	["musicToggle", "Spotify · Pausar o reanudar", "Ctrl+Alt+K"],
-	["musicNext", "Spotify · Siguiente", "Ctrl+Alt+L"],
+	["mode", tr("Cambiar entre Chat y Code"), "Ctrl+E"],
+	["luma", tr("Abrir o plegar a Luma en Code"), "Ctrl+J"],
+	["panel", tr("Mostrar u ocultar el panel lateral"), "Ctrl+B"],
+	["zen", tr("Concentrarte en el código"), "Ctrl+Shift+Enter"],
+	["terminal", tr("Mostrar u ocultar la terminal"), "Ctrl+`"],
+	["web", tr("Ver la página del proyecto"), "Ctrl+Shift+B"],
+	["task", tr("Nueva tarea"), "Ctrl+Shift+N"],
+	["branch", tr("Bifurcar la conversación"), "Ctrl+Shift+D"],
+	["map", tr("Mapa del proyecto en vivo"), "Ctrl+Shift+G"],
+	["file", tr("Abrir un archivo por nombre"), "Ctrl+P"],
+	["search", tr("Buscar en el proyecto"), "Ctrl+Shift+F"],
+	["problems", tr("Problemas del proyecto"), "Ctrl+Shift+M"],
+	["save", tr("Guardar"), "Ctrl+S"],
+	["settings", tr("Ajustes"), "Ctrl+,"],
+	["musicBack", tr("Spotify · Anterior"), "Ctrl+Alt+J"],
+	["musicToggle", tr("Spotify · Pausar o reanudar"), "Ctrl+Alt+K"],
+	["musicNext", tr("Spotify · Siguiente"), "Ctrl+Alt+L"],
 ] as const;
 export type Action = (typeof actions)[number][0];
 /** Shown so they can be learned. They come from the editor and stay as they are. */
 export const fixed: [string, string][] = [
-	["Buscar y reemplazar en el archivo", "Ctrl+F"],
-	["Ir a la línea", "Ctrl+G"],
-	["Símbolos del archivo", "Ctrl+Shift+O"],
-	["Ir a la definición", "F12"],
-	["Pedir a Luma por lo seleccionado", "Ctrl+L"],
-	["Pedir una sugerencia con tu cuenta", "Alt+\\"],
-	["Aceptar la sugerencia", "Tab"],
-	["Aceptar una palabra", "Ctrl+→"],
-	["Deshacer", "Ctrl+Z"],
-	["Rehacer", "Ctrl+Y"],
-	["Mover la línea", "Alt+↑ / Alt+↓"],
-	["Comentar", "Ctrl+/"],
+	[tr("Buscar y reemplazar en el archivo"), "Ctrl+F"],
+	[tr("Ir a la línea"), "Ctrl+G"],
+	[tr("Símbolos del archivo"), "Ctrl+Shift+O"],
+	[tr("Ir a la definición"), "F12"],
+	[tr("Pedir a Luma por lo seleccionado"), "Ctrl+L"],
+	[tr("Pedir una sugerencia con tu cuenta"), "Alt+\\"],
+	[tr("Aceptar la sugerencia"), "Tab"],
+	[tr("Aceptar una palabra"), "Ctrl+→"],
+	[tr("Deshacer"), "Ctrl+Z"],
+	[tr("Rehacer"), "Ctrl+Y"],
+	[tr("Mover la línea"), "Alt+↑ / Alt+↓"],
+	[tr("Comentar"), "Ctrl+/"],
 ];
 const taken = new Set([
 	...fixed.map(([, combo]) => combo),
@@ -70,8 +71,8 @@ export const actionOf = (e: KeyboardEvent) => {
 };
 /** Why a combination cannot be used, or nothing. */
 export function clash(action: Action, combo: string) {
-	if (taken.has(combo)) return `${combo} ya lo usa el editor.`;
+	if (taken.has(combo)) return trx`${combo} ya lo usa el editor.`;
 	const other = actions.find(([id]) => id !== action && comboOf(id) === combo);
-	return other ? `${combo} ya está en «${other[1]}».` : "";
+	return other ? trx`${combo} ya está en «${other[1]}».` : "";
 }
-export const readable = (combo: string) => combo.replace("Shift", "Mayús");
+export const readable = (combo: string) => combo.replace("Shift", tr("Mayús"));

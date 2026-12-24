@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { heavy, pressure, recentCache } from "./assist/plan";
 import type { verification } from "./checks";
+import { tr, trx } from "./i18n";
 import type { Message, Thread } from "./ipc";
 import { asking, closing, parse } from "./message";
 import { useStore } from "./store";
@@ -26,8 +27,8 @@ const plain = (text: string) =>
 export function bestNext(messages: Message[], status?: string) {
 	const from = messages.findLastIndex((m) => m.role === "user");
 	const asked = from >= 0 ? parse(messages[from].body).text : "";
-	if (status === "failed") return "Probá de nuevo y decime qué falló";
-	if (status === "stopped") return "Seguí donde quedaste";
+	if (status === "failed") return tr("Probá de nuevo y decime qué falló");
+	if (status === "stopped") return tr("Seguí donde quedaste");
 	const turn = messages.slice(from + 1);
 	const answer = turn.findLast((m) => m.role === "agent");
 	if (!answer) return "";
@@ -47,10 +48,12 @@ export function bestNext(messages: Message[], status?: string) {
 			.some((m) => RUNS.test(m.body) && CHECKS.test(m.body));
 		if (checked) return "";
 		return name && name.length < 40
-			? `Comprobá que ${name} funcione y corregí lo que falle`
-			: "Comprobá que funcione y corregí lo que falle";
+			? trx`Comprobá que ${name} funcione y corregí lo que falle`
+			: tr("Comprobá que funcione y corregí lo que falle");
 	}
-	return ASKS.test(asked) ? "Mostrámelo con un ejemplo de este proyecto" : "";
+	return ASKS.test(asked)
+		? tr("Mostrámelo con un ejemplo de este proyecto")
+		: "";
 }
 export function useNext(on: boolean, review?: ReturnType<typeof verification>) {
 	const wanted = useStore((s) => s.prefs.hints);
@@ -66,12 +69,12 @@ export function useNext(on: boolean, review?: ReturnType<typeof verification>) {
 		!review ||
 		review.stale ||
 		review.stopped ||
-		!tip.startsWith("Comprobá que ")
+		!tip.startsWith(tr("Comprobá que "))
 	)
 		return tip;
 	if (review.pending) return "";
 	if (review.failed || review.issues.length)
-		return "Revisá los problemas detectados y corregí los que correspondan";
+		return tr("Revisá los problemas detectados y corregí los que correspondan");
 	return review.total ? "" : tip;
 }
 

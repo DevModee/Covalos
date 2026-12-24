@@ -4,6 +4,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { ChevronRight, ListTree, Search, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { diagnostics } from "./diagnostics";
+import { tr } from "./i18n";
 import { inline, requestCompletion } from "./inline";
 import { current } from "./prefs";
 import { selection } from "./selection";
@@ -98,7 +99,8 @@ export function editorSupport(path: string, open: (a: Action) => void) {
 					e.preventDefault();
 					if (!v.state.readOnly && v.state.selection.main.empty)
 						open("completion");
-					else say("Para completar, poné el cursor en una posición editable.");
+					else
+						say(tr("Para completar, poné el cursor en una posición editable."));
 					return true;
 				}
 				return false;
@@ -162,8 +164,8 @@ export function Breadcrumb({
 		<div className="crumb">
 			<button
 				type="button"
-				title="Esquema del archivo (Ctrl+Mayús+O)"
-				aria-label="Esquema del archivo"
+				title={tr("Esquema del archivo (Ctrl+Mayús+O)")}
+				aria-label={tr("Esquema del archivo")}
 				onClick={() => open("symbols")}
 			>
 				<ListTree />
@@ -177,13 +179,13 @@ export function Breadcrumb({
 			</button>
 			<button
 				type="button"
-				title="Pedir sugerencia de Luma (Alt + barra inversa)"
-				aria-label="Sugerencia de Luma"
+				title={tr("Pedir sugerencia de Luma (Alt + barra inversa)")}
+				aria-label={tr("Sugerencia de Luma")}
 				disabled={busy}
 				onClick={() => open("completion")}
 			>
 				<Sparkles />
-				{busy && <small>Consultando…</small>}
+				{busy && <small>{tr("Consultando…")}</small>}
 			</button>
 		</div>
 	);
@@ -254,10 +256,10 @@ export function Navigator({
 			?.scrollIntoView({ block: "nearest" });
 	}, [index]);
 	const title = ai
-		? "Sugerencia de Luma"
+		? tr("Sugerencia de Luma")
 		: wantLine
-			? "Ir a la línea"
-			: "Símbolos del archivo";
+			? tr("Ir a la línea")
+			: tr("Símbolos del archivo");
 	return (
 		<dialog
 			ref={dialog}
@@ -269,7 +271,7 @@ export function Navigator({
 				<h2>{title}</h2>
 				<button
 					type="button"
-					aria-label="Cerrar"
+					aria-label={tr("Cerrar")}
 					className="icon"
 					onClick={finish}
 				>
@@ -279,12 +281,13 @@ export function Navigator({
 			{ai ? (
 				<>
 					<p>
-						Enviar hasta 4700 caracteres alrededor del cursor a Claude Code con
-						Haiku. Usa tu cuenta, sin herramientas ni sesión guardada.
+						{tr(
+							"Enviar hasta 4700 caracteres alrededor del cursor a Claude Code con Haiku. Usa tu cuenta, sin herramientas ni sesión guardada.",
+						)}
 					</p>
 					<div className="dialog-buttons">
 						<button type="button" className="button" onClick={finish}>
-							Cancelar
+							{tr("Cancelar")}
 						</button>
 						<button
 							type="button"
@@ -297,7 +300,7 @@ export function Navigator({
 									.finally(() => busy(false));
 							}}
 						>
-							Pedir sugerencia
+							{tr("Pedir sugerencia")}
 						</button>
 					</div>
 				</>
@@ -308,7 +311,9 @@ export function Navigator({
 						<input
 							aria-label={title}
 							placeholder={
-								wantLine ? "Línea o línea:columna" : "Filtrar por nombre"
+								wantLine
+									? tr("Línea o línea:columna")
+									: tr("Filtrar por nombre")
 							}
 							value={query}
 							onChange={(e) => {
@@ -333,14 +338,16 @@ export function Navigator({
 					</label>
 					{wantLine ? (
 						<div className="dialog-buttons">
-							<small>De 1 a {view.state.doc.lines}</small>
+							<small>
+								{tr("De 1 a")} {view.state.doc.lines}
+							</small>
 							<button
 								type="button"
 								className="button primary"
 								disabled={!valid}
 								onClick={() => go()}
 							>
-								Ir
+								{tr("Ir")}
 							</button>
 						</div>
 					) : (
@@ -353,11 +360,15 @@ export function Navigator({
 									onClick={() => go(i)}
 								>
 									<code>{s.name}</code>
-									<small>Lín. {s.line}</small>
+									<small>
+										{tr("Lín.")} {s.line}
+									</small>
 								</button>
 							))}
 							{!filtered.length && (
-								<p className="meta">No encontré símbolos en este archivo.</p>
+								<p className="meta">
+									{tr("No encontré símbolos en este archivo.")}
+								</p>
 							)}
 						</div>
 					)}

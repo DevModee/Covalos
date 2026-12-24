@@ -1,4 +1,4 @@
-﻿import { ensureSyntaxTree, language } from "@codemirror/language";
+import { ensureSyntaxTree, language } from "@codemirror/language";
 import { type Extension, StateEffect, StateField } from "@codemirror/state";
 import {
 	Decoration,
@@ -7,6 +7,7 @@ import {
 	ViewPlugin,
 	type ViewUpdate,
 } from "@codemirror/view";
+import { tr } from "./i18n";
 
 export type Issue = {
 	from: number;
@@ -92,7 +93,7 @@ export function diagnostics(
 							JSON.parse(state.doc.toString());
 						} catch (error) {
 							const message =
-								error instanceof Error ? error.message : "JSON inválido";
+								error instanceof Error ? error.message : tr("JSON inválido");
 							const match = /position (\d+)/i.exec(message);
 							const coordinates = /line (\d+) column (\d+)/i.exec(message);
 							let at = match ? Number(match[1]) : state.doc.length;
@@ -118,7 +119,7 @@ export function diagnostics(
 							add(
 								at,
 								at + 1,
-								"JSON inválido. Revisá la sintaxis en esta posición.",
+								tr("JSON inválido. Revisá la sintaxis en esta posición."),
 							);
 						}
 					} else if (!state.readOnly && javascript && state.facet(language)) {
@@ -128,7 +129,7 @@ export function diagnostics(
 						tree.iterate({
 							enter(node) {
 								if (node.type.isError)
-									add(node.from, node.to, "Error de sintaxis");
+									add(node.from, node.to, tr("Error de sintaxis"));
 							},
 						});
 					}

@@ -1,5 +1,6 @@
 import { BookOpen, Check, Music2, Palette, Search, Upload } from "lucide-react";
 import { useRef, useState } from "react";
+import { tr, trx } from "../i18n";
 import { manageExtension, useStore } from "../store";
 import {
 	active,
@@ -17,27 +18,33 @@ import {
 import "./marketplace.css";
 
 const filters = [
-	["all", "Todo"],
+	["all", tr("Todo")],
 	["plugin", "Plugins"],
 	["skill", "Skills"],
-	["theme", "Temas"],
-	["installed", "Instalados"],
+	["theme", tr("Temas")],
+	["installed", tr("Instalados")],
 ] as const;
 const rights = {
-	"spotify.transport":
+	"spotify.transport": tr(
 		"Permite consultar la canción y la portada, pausar y cambiar de pista en Spotify para Windows.",
-	"appearance.colors":
+	),
+	"appearance.colors": tr(
 		"Cambia la paleta del editor y reemplaza el tema activo.",
-	"agent.builtin":
+	),
+	"agent.builtin": tr(
 		"Luma puede elegir esta guía según la tarea si activaste las buenas prácticas.",
-	"agent.readonly":
+	),
+	"agent.readonly": tr(
 		"Envía la guía al agente en modo de solo lectura al usar su comando con las buenas prácticas activas.",
+	),
 };
 function Details({ item }: { item: Item }) {
 	return (
 		<>
 			<small>
-				{local(item) ? `${item.author} · Archivo local` : "Covalos · Incluido"}{" "}
+				{local(item)
+					? trx`${item.author} · Archivo local`
+					: tr("Covalos · Incluido")}{" "}
 				· v{item.version}
 			</small>
 			<small>{rights[permission(item)]}</small>
@@ -45,7 +52,7 @@ function Details({ item }: { item: Item }) {
 				<>
 					<code>/{item.id}</code>
 					<details open={local(item)}>
-						<summary>Instrucciones</summary>
+						<summary>{tr("Instrucciones")}</summary>
 						<p>{item.instructions}</p>
 					</details>
 				</>
@@ -108,7 +115,7 @@ export function Marketplace() {
 					<span className="market-title">
 						<Icon />
 						{item.name}
-						{enabled && <Check aria-label="Activo" />}
+						{enabled && <Check aria-label={tr("Activo")} />}
 					</span>
 					<small>{item.summary}</small>
 					<Details item={item} />
@@ -125,7 +132,7 @@ export function Marketplace() {
 								fail("");
 							}}
 						>
-							Cancelar
+							{tr("Cancelar")}
 						</button>
 					)}
 					{hash || !entry || update ? (
@@ -135,7 +142,7 @@ export function Marketplace() {
 							disabled={!!reason}
 							onClick={() => apply(item, "install")}
 						>
-							{entry ? "Actualizar" : "Instalar"}
+							{entry ? tr("Actualizar") : tr("Instalar")}
 						</button>
 					) : (
 						<button
@@ -146,7 +153,7 @@ export function Marketplace() {
 							}
 							onClick={() => apply(item, enabled ? "disable" : "enable")}
 						>
-							{enabled ? "Desactivar" : "Activar"}
+							{enabled ? tr("Desactivar") : tr("Activar")}
 						</button>
 					)}
 					{entry && !hash && (
@@ -155,7 +162,7 @@ export function Marketplace() {
 							className="button"
 							onClick={() => apply(item, "remove")}
 						>
-							Desinstalar
+							{tr("Desinstalar")}
 						</button>
 					)}
 				</div>
@@ -166,8 +173,8 @@ export function Marketplace() {
 		<section className="market settings-section">
 			{preview ? (
 				<>
-					<h3>Revisá el archivo antes de instalar</h3>
-					<p>El autor declarado en este archivo no está verificado.</p>
+					<h3>{tr("Revisá el archivo antes de instalar")}</h3>
+					<p>{tr("El autor declarado en este archivo no está verificado.")}</p>
 				</>
 			) : (
 				<>
@@ -176,8 +183,8 @@ export function Marketplace() {
 							<Search />
 							<input
 								type="search"
-								aria-label="Buscar extensiones"
-								placeholder="Buscar extensiones"
+								aria-label={tr("Buscar extensiones")}
+								placeholder={tr("Buscar extensiones")}
 								value={query}
 								onChange={(e) => search(e.target.value)}
 							/>
@@ -205,7 +212,7 @@ export function Marketplace() {
 							onClick={() => input.current?.click()}
 						>
 							<Upload />
-							Importar archivo
+							{tr("Importar archivo")}
 						</button>
 					</div>
 					<div className="market-filters">
@@ -232,7 +239,9 @@ export function Marketplace() {
 					: items.map((item) => row(item))}
 			</div>
 			{!preview && !items.length && (
-				<p className="settings-empty">No hay extensiones que coincidan.</p>
+				<p className="settings-empty">
+					{tr("No hay extensiones que coincidan.")}
+				</p>
 			)}
 		</section>
 	);

@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useMemo } from "react";
 import { type Guide, pressure, skillNames } from "./assist/plan";
 import { left, short } from "./format";
+import { locale, tr, trx } from "./i18n";
 import { Bar } from "./QuotaBar";
 import { answered, refreshQuota, tight, useQuotas } from "./quota";
 import { openSettings, openThread, useStore } from "./store";
@@ -8,7 +9,7 @@ import { openSettings, openThread, useStore } from "./store";
 import "./styles/gauge.css";
 
 const money = (micros: number) =>
-	`US$\u00a0${(micros / 1e6).toLocaleString("es", { maximumFractionDigits: 2 })}`;
+	`US$\u00a0${(micros / 1e6).toLocaleString(locale, { maximumFractionDigits: 2 })}`;
 
 /** What the conversation holds and what is left to spend, before sending anything. */
 export function Gauge({
@@ -55,10 +56,10 @@ export function Gauge({
 				data-state={state}
 				aria-label={
 					size
-						? `Contexto ocupado: ${percent} %. Ver cuota`
-						: "Contexto y cuota"
+						? trx`Contexto ocupado: ${percent} %. Ver cuota`
+						: tr("Contexto y cuota")
 				}
-				title="Contexto y cuota"
+				title={tr("Contexto y cuota")}
 				style={{ "--value": full } as CSSProperties}
 			>
 				<svg viewBox="0 0 20 20" aria-hidden="true">
@@ -71,14 +72,14 @@ export function Gauge({
 				className="menu glass gauge"
 				id="gauge"
 				role="dialog"
-				aria-label="Contexto y cuota"
+				aria-label={tr("Contexto y cuota")}
 				popover="auto"
 				onToggle={(e) => {
 					if (e.newState === "open") void refreshQuota(provider);
 				}}
 			>
 				<section>
-					<h4>Contexto de la conversación</h4>
+					<h4>{tr("Contexto de la conversación")}</h4>
 					{size > 0 ? (
 						<>
 							<div
@@ -93,13 +94,14 @@ export function Gauge({
 									{task.estimated && "≈ "}
 									{short(held)}
 								</strong>{" "}
-								de {short(size)} tokens
+								{tr("de")} {short(size)} tokens
 								<span>{percent} %</span>
 							</p>
 							{state && (
 								<p className="gauge-hint">
-									Queda poco espacio. Si cambiaste de tema, podés empezar otra
-									tarea.
+									{tr(
+										"Queda poco espacio. Si cambiaste de tema, podés empezar otra tarea.",
+									)}
 									<button
 										type="button"
 										className="link"
@@ -107,14 +109,16 @@ export function Gauge({
 										popoverTargetAction="hide"
 										onClick={() => void openThread(null)}
 									>
-										Empezar otra
+										{tr("Empezar otra")}
 									</button>
 								</p>
 							)}
 						</>
 					) : held > 0 ? (
 						<p>
-							{task.estimated ? "Contexto estimado" : "Contexto informado"}{" "}
+							{task.estimated
+								? tr("Contexto estimado")
+								: tr("Contexto informado")}{" "}
 							<span>
 								{task.estimated && "≈ "}
 								{short(held)} tokens
@@ -123,54 +127,63 @@ export function Gauge({
 					) : (
 						<p>
 							{task.turns
-								? `${label} no informó cuánto ocupa.`
+								? trx`${label} no informó cuánto ocupa.`
 								: fresh
-									? "El próximo pedido abre otro chat sin este historial."
-									: "Se conoce después de la primera respuesta."}
+									? tr("El próximo pedido abre otro chat sin este historial.")
+									: tr("Se conoce después de la primera respuesta.")}
 						</p>
 					)}
 					{task.sent > 0 && (
 						<p>
-							Último envío de texto <span>≈ {short(task.sent)} tokens</span>
+							{tr("Último envío de texto")}{" "}
+							<span>≈ {short(task.sent)} tokens</span>
 						</p>
 					)}
 					{task.cached > 0 && (
 						<p>
-							Entrada desde caché <span>{short(task.cached)} tokens</span>
+							{tr("Entrada desde caché")}{" "}
+							<span>{short(task.cached)} tokens</span>
 						</p>
 					)}
 					{draft > 0 && (
 						<p>
-							Tu mensaje <span>≈ {short(Math.ceil(draft / 3))} tokens</span>
+							{tr("Tu mensaje")}{" "}
+							<span>≈ {short(Math.ceil(draft / 3))} tokens</span>
 						</p>
 					)}
 					{draft > 0 && guide.skills.length > 0 && (
 						<p>
-							Guías para este pedido{" "}
+							{tr("Guías para este pedido")}{" "}
 							<span>{guide.skills.map((k) => skillNames[k]).join(" · ")}</span>
 						</p>
 					)}
 					{guide.inputLimit > 0 && (
 						<p>
-							Tope de texto <span>≈ {short(guide.inputLimit)} tokens</span>
+							{tr("Tope de texto")}{" "}
+							<span>≈ {short(guide.inputLimit)} tokens</span>
 						</p>
 					)}
 					{guide.turnMinutes > 0 && (
 						<p>
-							Tiempo máximo <span>{guide.turnMinutes} min</span>
+							{tr("Tiempo máximo")} <span>{guide.turnMinutes} min</span>
 						</p>
 					)}
 					{task.cost > 0 && (
 						<p>
-							Esta tarea, {task.turns} {task.turns === 1 ? "turno" : "turnos"}
-							<span title="Lo que costaría por API. Tu plan no se cobra así.">
-								equivale a {money(task.cost)}
+							{tr("Esta tarea,")} {task.turns}{" "}
+							{task.turns === 1 ? "turno" : "turnos"}
+							<span
+								title={tr("Lo que costaría por API. Tu plan no se cobra así.")}
+							>
+								{tr("equivale a")} {money(task.cost)}
 							</span>
 						</p>
 					)}
 				</section>
 				<section>
-					<h4>Cuota de {label}</h4>
+					<h4>
+						{tr("Cuota de")} {label}
+					</h4>
 					{quota ? (
 						quota.limits.map((l) => (
 							<Bar key={l.name} limit={l} spent={false} />
@@ -178,9 +191,9 @@ export function Gauge({
 					) : (
 						<p>
 							{!answer
-								? "Consultando…"
+								? tr("Consultando…")
 								: answer === "silent"
-									? "Este programa no informa su cuota."
+									? tr("Este programa no informa su cuota.")
 									: "error" in answer && answer.error}
 						</p>
 					)}
@@ -192,7 +205,7 @@ export function Gauge({
 					popoverTargetAction="hide"
 					onClick={() => openSettings("usage")}
 				>
-					Ver uso y límites
+					{tr("Ver uso y límites")}
 				</button>
 			</div>
 		</>
@@ -215,10 +228,10 @@ export function LowQuota({
 	const rest = Math.max(0, Math.round(100 - limit.used));
 	return (
 		<p className="low-quota" role="status">
-			{rest ? `Queda ${rest} % de tu cuota` : "Se agotó tu cuota"} ·{" "}
+			{rest ? trx`Queda ${rest} % de tu cuota` : tr("Se agotó tu cuota")} ·{" "}
 			{limit.name.toLowerCase()}
 			{limit.resetsAt &&
-				` · renueva en ${left(limit.resetsAt * 1000 - Date.now())}`}
+				trx` · renueva en ${left(limit.resetsAt * 1000 - Date.now())}`}
 		</p>
 	);
 }

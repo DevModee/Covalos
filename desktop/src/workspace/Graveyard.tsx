@@ -1,5 +1,6 @@
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { tr, trx } from "../i18n";
 import type { Decision, Graveyard as Document, WorkspaceApi } from "./api";
 
 export function Graveyard({ api }: { api: WorkspaceApi }) {
@@ -36,7 +37,9 @@ export function Graveyard({ api }: { api: WorkspaceApi }) {
 			if (api.current())
 				setError(
 					String(e) === "conflict"
-						? "El archivo cambió en disco. Recargalo para conservar ambas ediciones."
+						? tr(
+								"El archivo cambió en disco. Recargalo para conservar ambas ediciones.",
+							)
 						: String(e),
 				);
 		} finally {
@@ -47,7 +50,7 @@ export function Graveyard({ api }: { api: WorkspaceApi }) {
 		<>
 			<div className="ws-line">
 				<div>
-					<h2>Decisiones descartadas</h2>
+					<h2>{tr("Decisiones descartadas")}</h2>
 					<p>
 						Graveyard · <code>.covalos/graveyard.json</code>
 					</p>
@@ -55,7 +58,7 @@ export function Graveyard({ api }: { api: WorkspaceApi }) {
 				<button
 					type="button"
 					className="icon"
-					aria-label="Recargar decisiones"
+					aria-label={tr("Recargar decisiones")}
 					disabled={busy}
 					onClick={refresh}
 				>
@@ -63,13 +66,15 @@ export function Graveyard({ api }: { api: WorkspaceApi }) {
 				</button>
 			</div>
 			<p>
-				Quedan en el proyecto y se consultan antes de cada turno. Evitá incluir
-				datos privados.
+				{tr(
+					"Quedan en el proyecto y se consultan antes de cada turno. Evitá incluir datos privados.",
+				)}
 			</p>
 			{doc?.inherited && (
 				<p role="status">
-					Esta tarea heredó las decisiones del proyecto al crearse. Al guardar,
-					se crea un archivo propio en esta rama.
+					{tr(
+						"Esta tarea heredó las decisiones del proyecto al crearse. Al guardar, se crea un archivo propio en esta rama.",
+					)}
 				</p>
 			)}
 			{doc && (
@@ -88,7 +93,7 @@ export function Graveyard({ api }: { api: WorkspaceApi }) {
 					}}
 				>
 					<label>
-						Qué descartaste
+						{tr("Qué descartaste")}
 						<input
 							required
 							maxLength={512}
@@ -97,7 +102,7 @@ export function Graveyard({ api }: { api: WorkspaceApi }) {
 						/>
 					</label>
 					<label>
-						Por qué
+						{tr("Por qué")}
 						<textarea
 							required
 							maxLength={1024}
@@ -112,7 +117,7 @@ export function Graveyard({ api }: { api: WorkspaceApi }) {
 						disabled={busy || !avoid.trim() || !reason.trim()}
 					>
 						<Plus />
-						Guardar decisión
+						{tr("Guardar decisión")}
 					</button>
 				</form>
 			)}
@@ -121,7 +126,9 @@ export function Graveyard({ api }: { api: WorkspaceApi }) {
 					{error}
 				</p>
 			)}
-			{doc?.decisions.length === 0 && <p>No hay decisiones guardadas.</p>}
+			{doc?.decisions.length === 0 && (
+				<p>{tr("No hay decisiones guardadas.")}</p>
+			)}
 			{doc?.decisions.map((d, i) => (
 				<article className="ws-line ws-decision" key={`${i}-${d.avoid}`}>
 					<div>
@@ -131,10 +138,12 @@ export function Graveyard({ api }: { api: WorkspaceApi }) {
 					<button
 						className="icon"
 						type="button"
-						aria-label={`Quitar ${d.avoid}`}
+						aria-label={trx`Quitar ${d.avoid}`}
 						disabled={busy}
 						onClick={() => {
-							if (confirm("¿Quitar esta decisión del archivo del proyecto?"))
+							if (
+								confirm(tr("¿Quitar esta decisión del archivo del proyecto?"))
+							)
 								void save(doc.decisions.filter((_, n) => n !== i));
 						}}
 					>

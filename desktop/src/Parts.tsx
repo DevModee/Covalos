@@ -10,6 +10,7 @@ import {
 	Settings2,
 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { tr, trx } from "./i18n";
 import type { Graph } from "./ipc";
 import {
 	columns,
@@ -144,11 +145,11 @@ export function Parts({
 								const changed = mine.filter(([, wrote]) => wrote).length;
 								const doing =
 									busy === p.key && writing
-										? `Luma escribe ${base(writing)}`
+										? trx`Luma escribe ${base(writing)}`
 										: changed
-											? `${changed} ${changed === 1 ? "cambio" : "cambios"}`
+											? `${changed} ${changed === 1 ? tr("cambio") : tr("cambios")}`
 											: recent && partOf(recent) === p.key
-												? `Luma miró ${base(recent)}`
+												? trx`Luma miró ${base(recent)}`
 												: "";
 								return (
 									<button
@@ -170,7 +171,9 @@ export function Parts({
 											<small>{about}</small>
 											{doing && <em className="clip">{doing}</em>}
 										</span>
-										<b title={`${p.files.length} archivos`}>{p.files.length}</b>
+										<b title={trx`${p.files.length} archivos`}>
+											{p.files.length}
+										</b>
 									</button>
 								);
 							})}
@@ -184,19 +187,20 @@ export function Parts({
 						<p>
 							<strong>{parts[part.key][0]}</strong>
 							{part.uses.size
-								? ` usa ${listed([...part.uses.keys()])}. `
-								: " no depende de otras partes. "}
+								? trx` usa ${listed([...part.uses.keys()])}. `
+								: tr(" no depende de otras partes. ")}
 							{users.length
-								? `Si la cambiás, revisá ${listed(users.map((p) => p.key))}.`
-								: "Podés cambiarla sin afectar al resto."}
+								? trx`Si la cambiás, revisá ${listed(users.map((p) => p.key))}.`
+								: tr("Podés cambiarla sin afectar al resto.")}
 						</p>
 						<Files list={part.files} touched={touched} />
 					</>
 				) : (
 					<>
 						<p>
-							Las líneas unen las partes que trabajan juntas. Tocá una para ver
-							qué revisar si la cambiás. Los archivos más importantes:
+							{tr(
+								"Las líneas unen las partes que trabajan juntas. Tocá una para ver qué revisar si la cambiás. Los archivos más importantes:",
+							)}
 						</p>
 						<Files list={top} touched={touched} />
 					</>
@@ -221,7 +225,7 @@ function Files({
 						type="button"
 						title={
 							f.used
-								? `${f.path} · ${f.used === 1 ? "lo usa 1 archivo" : `lo usan ${f.used} archivos`}`
+								? `${f.path} · ${f.used === 1 ? tr("lo usa 1 archivo") : trx`lo usan ${f.used} archivos`}`
 								: f.path
 						}
 						data-changed={touched.get(f.path)}
@@ -233,7 +237,9 @@ function Files({
 			))}
 			{list.length > 8 && (
 				<li>
-					<small>y {list.length - 8} más</small>
+					<small>
+						{tr("y")} {list.length - 8} {tr("más")}
+					</small>
 				</li>
 			)}
 		</ul>

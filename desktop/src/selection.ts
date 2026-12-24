@@ -5,6 +5,7 @@ import {
 	showTooltip,
 	type Tooltip,
 } from "@codemirror/view";
+import { tr, trx } from "./i18n";
 import { languageOf } from "./language";
 import { current } from "./prefs";
 import { ask, point } from "./store";
@@ -23,7 +24,7 @@ function take(view: EditorView, path: string) {
 	const end = to > first.to && state.doc.lineAt(to).from === to ? to - 1 : to;
 	const last = empty ? first : state.doc.lineAt(end);
 	ask({
-		label: `${path}, ${first.number === last.number ? `línea ${first.number}` : `líneas ${first.number} a ${last.number}`}`,
+		label: `${path}, ${first.number === last.number ? trx`línea ${first.number}` : trx`líneas ${first.number} a ${last.number}`}`,
 		lang: languageOf(path).toLowerCase().replace(/\s+/g, ""),
 		text,
 	});
@@ -43,7 +44,7 @@ export const selection = (path: string) => {
 			dom.className = "ask-luma";
 			const button = document.createElement("button");
 			button.type = "button";
-			button.textContent = "Pedir a Luma";
+			button.textContent = tr("Pedir a Luma");
 			const key = document.createElement("kbd");
 			key.textContent = "Ctrl L";
 			button.append(key);

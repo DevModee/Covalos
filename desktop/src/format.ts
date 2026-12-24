@@ -1,4 +1,6 @@
-const whole = new Intl.NumberFormat("es");
+import { locale } from "./i18n";
+
+const whole = new Intl.NumberFormat(locale);
 /** «3,24 mil M», «114 M», «452,6 k»: one style for every size, unlike the built-in one. */
 export function short(n: number) {
 	const [size, unit] =
@@ -6,7 +8,7 @@ export function short(n: number) {
 	if (n < 1000) return whole.format(n);
 	const v = n / size;
 	return (
-		v.toLocaleString("es", {
+		v.toLocaleString(locale, {
 			maximumFractionDigits: v < 10 ? 2 : v < 1000 ? 1 : 0,
 		}) + unit
 	);

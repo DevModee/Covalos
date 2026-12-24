@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { titles, useBoard } from "./checks";
+import { tr, trx } from "./i18n";
 import { ipc } from "./ipc";
 import { parse } from "./message";
 import { get, navigate, openFile, showProblems, useStore } from "./store";
@@ -58,8 +59,8 @@ export function useFindings(): Finding[] {
 				found.push({
 					kind: "conflict",
 					id: `conflict:${t.path}`,
-					text: `${file(t.path)} cambió en el disco mientras lo editabas`,
-					action: "Resolver",
+					text: trx`${file(t.path)} cambió en el disco mientras lo editabas`,
+					action: tr("Resolver"),
 					run: () => void openFile(t.path),
 					at: '.tab[data-active="true"]',
 				});
@@ -71,8 +72,8 @@ export function useFindings(): Finding[] {
 			found.push({
 				kind: "check",
 				id: `check:${c.id}:${report.millis}:${n}`,
-				text: `${titles[c.kind]}: ${n ? `${n}${report.truncated ? "+" : ""} ${n === 1 ? "problema" : "problemas"}` : "falló"}${c.folder ? ` en ${c.folder}` : ""}`,
-				action: "Ver",
+				text: `${titles[c.kind]}: ${n ? `${n}${report.truncated ? "+" : ""} ${n === 1 ? "problema" : "problemas"}` : tr("falló")}${c.folder ? trx` en ${c.folder}` : ""}`,
+				action: tr("Ver"),
 				run: showProblems,
 				at: '[role="tab"][aria-label^="Problemas"]',
 			});
@@ -84,8 +85,8 @@ export function useFindings(): Finding[] {
 			const issue: Finding = {
 				kind: "issue",
 				id: `issue:${t.path}:${n}`,
-				text: `${file(t.path)}:${first.line} tiene ${n === 1 ? "un error" : `${n} errores`} de sintaxis`,
-				action: "Ir",
+				text: trx`${file(t.path)}:${first.line} tiene ${n === 1 ? tr("un error") : `${n} errores`} de sintaxis`,
+				action: tr("Ir"),
 				run: () =>
 					void navigate({
 						path: t.path,
@@ -136,8 +137,8 @@ export function useNudge(): Finding | null {
 		? {
 				kind: "habit",
 				id: `habit:${habit}`,
-				text: `Lo pediste más de una vez: «${habit}»`,
-				action: "Recordar",
+				text: trx`Lo pediste más de una vez: «${habit}»`,
+				action: tr("Recordar"),
 				run: () => {
 					habits.delete(workspace);
 					saveRules(workspace, [...rulesOf(workspace), habit]);

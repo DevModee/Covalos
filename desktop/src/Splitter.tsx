@@ -1,11 +1,12 @@
 import { useRef } from "react";
+import { tr, trx } from "./i18n";
 import { limits, type Panel } from "./session";
 import { get, setWidths, useStore } from "./store";
 
 const labels = {
-	nav: "Ancho de tareas",
-	tree: "Ancho de archivos",
-	chat: "Ancho de conversación",
+	nav: tr("Ancho de tareas"),
+	tree: tr("Ancho de archivos"),
+	chat: tr("Ancho de conversación"),
 };
 export function Splitter({ panel }: { panel: Panel }) {
 	const width = useStore((s) => s.widths[panel]);
@@ -28,7 +29,7 @@ export function Splitter({ panel }: { panel: Panel }) {
 			aria-valuenow={width ?? { nav: 238, tree: 190, chat: 360 }[panel]}
 			aria-valuemin={min}
 			aria-valuemax={max}
-			title={`${labels[panel]} · Doble clic para restablecer`}
+			title={trx`${labels[panel]} · Doble clic para restablecer`}
 			onDoubleClick={() => change(undefined)}
 			onPointerDown={(e) => {
 				if (e.button !== 0) return;

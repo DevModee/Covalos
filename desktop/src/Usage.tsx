@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { short } from "./format";
+import { locale, tr, trx } from "./i18n";
 import { ipc, type UsageRow } from "./ipc";
 import { Brand } from "./Models";
 import { Bar } from "./QuotaBar";
@@ -16,21 +17,21 @@ const names: Record<string, string> = {
 	devin: "Devin",
 };
 const ranges = [
-	[7, "7 días"],
-	[30, "30 días"],
-	[90, "90 días"],
-	[0, "Todo"],
+	[7, tr("7 días")],
+	[30, tr("30 días")],
+	[90, tr("90 días")],
+	[0, tr("Todo")],
 ] as const;
 const kinds = [
-	["read", "Caché leída"],
-	["write", "Caché escrita"],
-	["input", "Entrada"],
-	["output", "Salida"],
+	["read", tr("Caché leída")],
+	["write", tr("Caché escrita")],
+	["input", tr("Entrada")],
+	["output", tr("Salida")],
 ] as const;
 const DAY = 86_400_000;
 
-const whole = new Intl.NumberFormat("es");
-const percent = new Intl.NumberFormat("es", {
+const whole = new Intl.NumberFormat(locale);
+const percent = new Intl.NumberFormat(locale, {
 	style: "percent",
 	maximumFractionDigits: 1,
 });
@@ -39,9 +40,9 @@ const share = (part: number) =>
 	part > 0 && part < 0.001
 		? `< ${percent.format(0.001)}`
 		: percent.format(part);
-const day = new Intl.DateTimeFormat("es", { day: "numeric", month: "short" });
-const month = new Intl.DateTimeFormat("es", { month: "short" });
-const clock = new Intl.DateTimeFormat("es", {
+const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
+const month = new Intl.DateTimeFormat(locale, { month: "short" });
+const clock = new Intl.DateTimeFormat(locale, {
 	hour: "2-digit",
 	minute: "2-digit",
 });
@@ -120,35 +121,38 @@ export function Usage() {
 		<div className="usage-page">
 			<section>
 				<div className="usage-head">
-					<h3>Cuota</h3>
+					<h3>{tr("Cuota")}</h3>
 					<small role="status">
 						{working
-							? "Actualizando…"
+							? tr("Actualizando…")
 							: data.at
-								? `Actualizado a las ${clock.format(data.at)}`
+								? trx`Actualizado a las ${clock.format(data.at)}`
 								: ""}
 					</small>
-					<fieldset className="segmented" aria-label="Qué mostrar de la cuota">
+					<fieldset
+						className="segmented"
+						aria-label={tr("Qué mostrar de la cuota")}
+					>
 						<button
 							type="button"
 							aria-pressed={!spent}
 							onClick={() => setSpent(false)}
 						>
-							Disponible
+							{tr("Disponible")}
 						</button>
 						<button
 							type="button"
 							aria-pressed={spent}
 							onClick={() => setSpent(true)}
 						>
-							Usado
+							{tr("Usado")}
 						</button>
 					</fieldset>
 					<button
 						type="button"
 						className="icon"
-						aria-label="Actualizar el uso"
-						title="Actualizar"
+						aria-label={tr("Actualizar el uso")}
+						title={tr("Actualizar")}
 						aria-busy={working}
 						disabled={working}
 						onClick={() => again((n) => n + 1)}
@@ -171,7 +175,7 @@ export function Usage() {
 			</section>
 			{error && (
 				<p className="usage-error" role="alert">
-					No pude leer los registros: {error}
+					{tr("No pude leer los registros:")} {error}
 				</p>
 			)}
 			{data.rows ? (
@@ -181,17 +185,18 @@ export function Usage() {
 					<section className="usage-first">
 						<h3>Tokens</h3>
 						<p>
-							Leyendo los registros de esta computadora. La primera vez recorre
-							todo tu historial; después solo lo nuevo.
+							{tr(
+								"Leyendo los registros de esta computadora. La primera vez recorre todo tu historial; después solo lo nuevo.",
+							)}
 						</p>
 					</section>
 				)
 			)}
 			<Spending range={range} turn={turn} />
 			<p className="settings-note">
-				Los tokens salen de los contadores que cada programa guarda en esta
-				computadora, lo hayas usado desde Covalos o no. La cuota la informa el
-				propio programa. Covalos no lee tus credenciales ni envía estos datos.
+				{tr(
+					"Los tokens salen de los contadores que cada programa guarda en esta computadora, lo hayas usado desde Covalos o no. La cuota la informa el propio programa. Covalos no lee tus credenciales ni envía estos datos.",
+				)}
 			</p>
 		</div>
 	);
@@ -228,8 +233,8 @@ function Provider({
 				{!!quota?.resets && (
 					<small>
 						{quota.resets === 1
-							? "1 reinicio de regalo"
-							: `${quota.resets} reinicios de regalo`}
+							? tr("1 reinicio de regalo")
+							: trx`${quota.resets} reinicios de regalo`}
 					</small>
 				)}
 			</div>
@@ -239,11 +244,11 @@ function Provider({
 				) : (
 					<small className="usage-silent">
 						{!answer
-							? "Consultando…"
+							? tr("Consultando…")
 							: answer === "silent"
 								? asked.includes(provider)
-									? "No está instalado en esta computadora."
-									: "Este programa no informa su cuota."
+									? tr("No está instalado en esta computadora.")
+									: tr("Este programa no informa su cuota.")
 								: "error" in answer && answer.error}
 					</small>
 				)}
@@ -274,7 +279,9 @@ function Tokens({
 		return (
 			<section className="usage-first">
 				<h3>Tokens</h3>
-				<p>Todavía no hay registros de ningún agente en esta computadora.</p>
+				<p>
+					{tr("Todavía no hay registros de ningún agente en esta computadora.")}
+				</p>
 			</section>
 		);
 	const first = midnight(rows[0].at * 1000);
@@ -318,7 +325,7 @@ function Tokens({
 			<section>
 				<div className="usage-head">
 					<h3>Tokens</h3>
-					<fieldset className="segmented" aria-label="Período">
+					<fieldset className="segmented" aria-label={tr("Período")}>
 						{ranges.map(([n, label]) => (
 							<button
 								type="button"
@@ -336,25 +343,27 @@ function Tokens({
 						<strong title={whole.format(count)}>{short(count)}</strong>
 						<small>
 							{range
-								? `tokens en los últimos ${range} días`
-								: `tokens desde el ${day.format(first)} de ${new Date(first).getFullYear()}`}
+								? trx`tokens en los últimos ${range} días`
+								: trx`tokens desde el ${day.format(first)} de ${new Date(first).getFullYear()}`}
 						</small>
 					</div>
 					<Columns days={days} />
 					<dl className="usage-stats">
-						<Stat name="Promedio por día activo">
+						<Stat name={tr("Promedio por día activo")}>
 							{short(count / Math.max(1, active.length))}
 						</Stat>
-						<Stat name="Día de mayor uso">
+						<Stat name={tr("Día de mayor uso")}>
 							{short(top.tokens)}
 							{top.tokens > 0 && <small>{day.format(top.at)}</small>}
 						</Stat>
-						<Stat name="Días activos">
+						<Stat name={tr("Días activos")}>
 							{active.length}
-							<small>de {length}</small>
+							<small>
+								{tr("de")} {length}
+							</small>
 						</Stat>
-						<Stat name="Racha más larga">
-							{streak} <small>{streak === 1 ? "día" : "días"}</small>
+						<Stat name={tr("Racha más larga")}>
+							{streak} <small>{streak === 1 ? tr("día") : tr("días")}</small>
 						</Stat>
 					</dl>
 					<div className="usage-parts" aria-hidden="true">
@@ -381,7 +390,7 @@ function Tokens({
 				</div>
 			</section>
 			<section>
-				<h3>Por proveedor</h3>
+				<h3>{tr("Por proveedor")}</h3>
 				<ul className="usage-card usage-ranking">
 					{providers.map((p) => (
 						<li key={p.provider}>
@@ -401,15 +410,15 @@ function Tokens({
 				</ul>
 			</section>
 			<section>
-				<h3>Por modelo</h3>
+				<h3>{tr("Por modelo")}</h3>
 				<div className="usage-card usage-table">
 					<table>
 						<thead>
 							<tr>
-								<th scope="col">Modelo</th>
-								<th scope="col">Respuestas</th>
+								<th scope="col">{tr("Modelo")}</th>
+								<th scope="col">{tr("Respuestas")}</th>
 								<th scope="col">Tokens</th>
-								<th scope="col">Parte</th>
+								<th scope="col">{tr("Parte")}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -428,7 +437,7 @@ function Tokens({
 					</table>
 					{models.length > 8 && (
 						<button type="button" onClick={() => showAll(!all)}>
-							{all ? "Ver menos" : `Ver los ${models.length} modelos`}
+							{all ? tr("Ver menos") : trx`Ver los ${models.length} modelos`}
 						</button>
 					)}
 				</div>
@@ -478,7 +487,8 @@ function Columns({ days }: { days: Day[] }) {
 	return (
 		<figure className="usage-chart">
 			<figcaption>
-				Tokens por {step === "day" ? "día" : step === "week" ? "semana" : "mes"}
+				{tr("Tokens por")}{" "}
+				{step === "day" ? tr("día") : step === "week" ? "semana" : "mes"}
 			</figcaption>
 			<div className="usage-plot">
 				<span style={{ top: 0 }}>{short(roof)}</span>
@@ -487,7 +497,7 @@ function Columns({ days }: { days: Day[] }) {
 				<div
 					className="usage-columns"
 					role="img"
-					aria-label={`Máximo ${short(peak)}: ${bins
+					aria-label={trx`Máximo ${short(peak)}: ${bins
 						.filter((b) => b.tokens === peak)
 						.map(name)
 						.join(", ")}`}
@@ -556,11 +566,11 @@ function Year({ byDay, today }: { byDay: Map<number, number>; today: number }) {
 	return (
 		<section>
 			<div className="usage-head">
-				<h3>Últimos 12 meses</h3>
+				<h3>{tr("Últimos 12 meses")}</h3>
 				<small>
 					{tip
-						? `${day.format(tip.at)} · ${tip.tokens ? short(tip.tokens) : "sin uso"}`
-						: `${sorted.length} días con uso`}
+						? `${day.format(tip.at)} · ${tip.tokens ? short(tip.tokens) : tr("sin uso")}`
+						: trx`${sorted.length} días con uso`}
 				</small>
 			</div>
 			<div className="usage-card usage-year">
@@ -578,7 +588,7 @@ function Year({ byDay, today }: { byDay: Map<number, number>; today: number }) {
 				<div
 					className="usage-days"
 					role="img"
-					aria-label={`${sorted.length} días con uso en los últimos 12 meses`}
+					aria-label={trx`${sorted.length} días con uso en los últimos 12 meses`}
 					style={{ "--weeks": weeks } as CSSProperties}
 					onPointerLeave={() => point(null)}
 					onPointerOver={(e) => {
@@ -591,11 +601,11 @@ function Year({ byDay, today }: { byDay: Map<number, number>; today: number }) {
 					))}
 				</div>
 				<div className="usage-scale" aria-hidden="true">
-					Menos
+					{tr("Menos")}
 					{[0, 1, 2, 3, 4].map((n) => (
 						<i key={n} data-level={n} />
 					))}
-					Más
+					{tr("Más")}
 				</div>
 			</div>
 		</section>

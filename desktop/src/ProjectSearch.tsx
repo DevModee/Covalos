@@ -1,6 +1,7 @@
 import { CaseSensitive, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { FileIcon } from "./FileIcon";
+import { tr, trx } from "./i18n";
 import { type Hit, ipc, type Results } from "./ipc";
 import { get, navigate, useStore } from "./store";
 import "./styles/search.css";
@@ -69,13 +70,16 @@ export default function ProjectSearch() {
 	}
 	const busy = !!query && !results && !error && !cancelled;
 	return (
-		<section className="project-search" aria-label="Resultados del proyecto">
+		<section
+			className="project-search"
+			aria-label={tr("Resultados del proyecto")}
+		>
 			<div className="search-row">
 				<Search />
 				<input
-					aria-label="Buscar en archivos"
+					aria-label={tr("Buscar en archivos")}
 					ref={input}
-					placeholder="Buscar texto"
+					placeholder={tr("Buscar texto")}
 					value={query}
 					maxLength={512}
 					onChange={(e) => {
@@ -100,8 +104,8 @@ export default function ProjectSearch() {
 				<button
 					type="button"
 					className="icon"
-					aria-label="Distinguir mayúsculas"
-					title="Distinguir mayúsculas"
+					aria-label={tr("Distinguir mayúsculas")}
+					title={tr("Distinguir mayúsculas")}
 					disabled={definition}
 					aria-pressed={definition || exact}
 					onClick={() => setExact(!exact)}
@@ -112,7 +116,7 @@ export default function ProjectSearch() {
 					<button
 						type="button"
 						className="icon"
-						aria-label={busy ? "Cancelar búsqueda" : "Limpiar búsqueda"}
+						aria-label={busy ? tr("Cancelar búsqueda") : tr("Limpiar búsqueda")}
 						onClick={() => {
 							if (busy) cancel(true);
 							else {
@@ -126,18 +130,18 @@ export default function ProjectSearch() {
 					</button>
 				)}
 			</div>
-			{definition && <small>Declaraciones por nombre · sin LSP</small>}
+			{definition && <small>{tr("Declaraciones por nombre · sin LSP")}</small>}
 			<small role="status">
 				{error ||
 					(!query.trim()
-						? "Buscá en los archivos del proyecto."
+						? tr("Buscá en los archivos del proyecto.")
 						: cancelled
-							? "Cancelada · Enter para repetir"
+							? tr("Cancelada · Enter para repetir")
 							: !results
-								? "Buscando…"
+								? tr("Buscando…")
 								: !results.hits.length
-									? "Sin coincidencias"
-									: `${results.hits.length}${results.truncated ? "+" : ""} en ${groups.size} ${groups.size === 1 ? "archivo" : "archivos"}`)}
+									? tr("Sin coincidencias")
+									: trx`${results.hits.length}${results.truncated ? "+" : ""} en ${groups.size} ${groups.size === 1 ? tr("archivo") : tr("archivos")}`)}
 			</small>
 			<div className="search-results">
 				{[...groups].map(([path, hits]) => (

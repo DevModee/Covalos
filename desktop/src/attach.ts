@@ -1,3 +1,4 @@
+import { trx } from "./i18n";
 import { languageOf } from "./language";
 
 export type Attachment = { id: number; name: string } & (
@@ -53,7 +54,7 @@ export async function attach(files: File[], held: Attachment[]) {
 		try {
 			if (/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
 				if (pictures >= IMAGES) {
-					problem = `Se pueden adjuntar hasta ${IMAGES} imágenes.`;
+					problem = trx`Se pueden adjuntar hasta ${IMAGES} imágenes.`;
 					continue;
 				}
 				added.push({ id, name, kind: "image", ...(await picture(file)) });
@@ -61,7 +62,7 @@ export async function attach(files: File[], held: Attachment[]) {
 				continue;
 			}
 			if (file.size > TEXT * 4) {
-				problem = `${name} es muy grande para el mensaje. Si está en el proyecto, nombralo con @.`;
+				problem = trx`${name} es muy grande para el mensaje. Si está en el proyecto, nombralo con @.`;
 				continue;
 			}
 			const text = new TextDecoder("utf-8", { fatal: true })
@@ -69,7 +70,7 @@ export async function attach(files: File[], held: Attachment[]) {
 				.replace(/\r\n/g, "\n");
 			if (text.includes("\0")) throw new Error("binary");
 			if (text.length > room) {
-				problem = `${name} es muy grande para el mensaje. Si está en el proyecto, nombralo con @.`;
+				problem = trx`${name} es muy grande para el mensaje. Si está en el proyecto, nombralo con @.`;
 				continue;
 			}
 			room -= text.length;
@@ -81,7 +82,7 @@ export async function attach(files: File[], held: Attachment[]) {
 				lang: languageOf(name).toLowerCase().replace(/\s+/g, ""),
 			});
 		} catch {
-			problem = `No se pudo leer ${name}. Se adjuntan imágenes y archivos de texto.`;
+			problem = trx`No se pudo leer ${name}. Se adjuntan imágenes y archivos de texto.`;
 		}
 	}
 	return { added, problem };

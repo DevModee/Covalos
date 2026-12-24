@@ -1,4 +1,5 @@
 import type { Skill } from "../assist/plan";
+import { tr, trx } from "../i18n.ts";
 
 /** The catalogue ships with Desktop. A local file can never register executable code. */
 type Base = {
@@ -51,24 +52,27 @@ export const catalog: readonly Included[] = [
 		kind: "plugin",
 		id: mediaId,
 		plugin: "spotify",
-		name: "Control de Spotify",
-		summary: "Controlá la música de Spotify para Windows sin salir del editor.",
+		name: tr("Control de Spotify"),
+		summary: tr(
+			"Controlá la música de Spotify para Windows sin salir del editor.",
+		),
 	},
 	{
 		...release,
 		kind: "skill",
 		id: "covalos.revision",
-		name: "Revisión de cambios",
-		summary: "Revisá riesgos y pruebas pendientes antes de entregar.",
-		instructions:
+		name: tr("Revisión de cambios"),
+		summary: tr("Revisá riesgos y pruebas pendientes antes de entregar."),
+		instructions: tr(
 			"Revisá los cambios del pedido. Priorizá errores reproducibles y regresiones. Para cada hallazgo indicá archivo, línea y una prueba que lo detecte. Si no encontrás problemas, nombrá solo lo que falta comprobar.",
+		),
 	},
 	{
 		...release,
 		kind: "theme",
 		id: "covalos.noche",
-		name: "Noche azul",
-		summary: "Fondo azul profundo y acentos celestes.",
+		name: tr("Noche azul"),
+		summary: tr("Fondo azul profundo y acentos celestes."),
 		colors: {
 			base: "dark",
 			canvas: "#0a1120",
@@ -77,33 +81,37 @@ export const catalog: readonly Included[] = [
 			accent: "#9ed6ff",
 		},
 	},
-	guide("debug", "Diagnóstico", "Buscá la causa antes de corregir un error."),
+	guide(
+		"debug",
+		tr("Diagnóstico"),
+		tr("Buscá la causa antes de corregir un error."),
+	),
 	guide(
 		"test",
-		"Pruebas de comportamiento",
-		"Comprobá primero el caso que debe funcionar.",
+		tr("Pruebas de comportamiento"),
+		tr("Comprobá primero el caso que debe funcionar."),
 	),
 	guide(
 		"verify",
-		"Verificación",
-		"Pedí resultados concretos al terminar un cambio.",
+		tr("Verificación"),
+		tr("Pedí resultados concretos al terminar un cambio."),
 	),
 	guide(
 		"handoff",
-		"Continuidad",
-		"Al resumir, conservá decisiones y pendientes.",
+		tr("Continuidad"),
+		tr("Al resumir, conservá decisiones y pendientes."),
 	),
 	guide(
 		"clarify",
-		"Aclarar el pedido",
-		"Resolvé dudas importantes antes de programar.",
+		tr("Aclarar el pedido"),
+		tr("Resolvé dudas importantes antes de programar."),
 	),
 	{
 		...release,
 		kind: "theme",
 		id: "covalos.arcilla",
-		name: "Arcilla",
-		summary: "Papel cálido con detalles terracota.",
+		name: tr("Arcilla"),
+		summary: tr("Papel cálido con detalles terracota."),
 		colors: {
 			base: "light",
 			canvas: "#faf5ed",
@@ -116,8 +124,8 @@ export const catalog: readonly Included[] = [
 		...release,
 		kind: "theme",
 		id: "covalos.bosque",
-		name: "Bosque",
-		summary: "Verdes apagados con un acento menta.",
+		name: tr("Bosque"),
+		summary: tr("Verdes apagados con un acento menta."),
 		colors: {
 			base: "dim",
 			canvas: "#121c1a",
@@ -142,9 +150,9 @@ export function compare(left: string, right: string) {
 
 export function incompatible(item: Item, desktop: string, windows: boolean) {
 	if (!version.test(desktop) || compare(item.requires, desktop) > 0)
-		return `Necesitás Covalos ${item.requires} o posterior.`;
+		return trx`Necesitás Covalos ${item.requires} o posterior.`;
 	if (item.kind === "plugin" && !windows)
-		return "Disponible en Windows con controles multimedia.";
+		return tr("Disponible en Windows con controles multimedia.");
 	return "";
 }
 
@@ -156,7 +164,7 @@ function exact(value: Record<string, unknown>, keys: string[]) {
 		Object.keys(value).length !== keys.length ||
 		keys.some((k) => !Object.hasOwn(value, k))
 	)
-		throw new Error("Hay campos desconocidos o faltan datos del paquete.");
+		throw new Error(tr("Hay campos desconocidos o faltan datos del paquete."));
 }
 function words(
 	value: unknown,
@@ -188,14 +196,14 @@ function contrast(a: string, b: string) {
 }
 /** Palette only. Styles, URLs, HTML and background scripts have no representation. */
 export function palette(value: unknown): Colors {
-	if (!object(value)) throw new Error("Falta la paleta del tema.");
+	if (!object(value)) throw new Error(tr("Falta la paleta del tema."));
 	exact(value, ["base", "canvas", "surface", "panel", "accent"]);
 	const { base } = value;
 	if (base !== "dark" && base !== "dim" && base !== "light")
-		throw new Error("Tema base desconocido.");
+		throw new Error(tr("Tema base desconocido."));
 	const color = (v: unknown) => {
 		if (typeof v !== "string" || !/^#[0-9a-f]{6}$/i.test(v))
-			throw new Error("Usá colores de seis dígitos (#RRGGBB).");
+			throw new Error(tr("Usá colores de seis dígitos (#RRGGBB)."));
 		return v;
 	};
 	const canvas = color(value.canvas),
@@ -214,7 +222,9 @@ export function palette(value: unknown): Colors {
 		) ||
 		contrast(accent, bright ? "#ffffff" : "#0b0d0b") < 4.5
 	)
-		throw new Error("El texto o el foco tienen poco contraste con el fondo.");
+		throw new Error(
+			tr("El texto o el foco tienen poco contraste con el fondo."),
+		);
 	return { base, canvas, surface, panel, accent };
 }
 
@@ -225,7 +235,9 @@ export function parseLocal(value: unknown): Local {
 		(value.kind !== "theme" && value.kind !== "skill")
 	)
 		throw new Error(
-			"Solo se pueden importar temas y skills de formato 1, sin código ejecutable.",
+			tr(
+				"Solo se pueden importar temas y skills de formato 1, sin código ejecutable.",
+			),
 		);
 	exact(value, [
 		"format",
@@ -244,16 +256,16 @@ export function parseLocal(value: unknown): Local {
 		!/^[a-z][a-z0-9-]{1,30}\.[a-z][a-z0-9-]{1,30}$/.test(id) ||
 		id.startsWith("covalos.")
 	)
-		throw new Error("Usá un identificador propio como equipo.nombre.");
+		throw new Error(tr("Usá un identificador propio como equipo.nombre."));
 	if (!words(name, 56) || !words(summary, 190) || !words(author, 46))
-		throw new Error("Revisá el nombre, la descripción y el autor.");
+		throw new Error(tr("Revisá el nombre, la descripción y el autor."));
 	if (
 		typeof revision !== "string" ||
 		!version.test(revision) ||
 		typeof requires !== "string" ||
 		!version.test(requires)
 	)
-		throw new Error("Usá versiones de tres números, como 1.0.0.");
+		throw new Error(tr("Usá versiones de tres números, como 1.0.0."));
 	const data = {
 		format: 1 as const,
 		id,
@@ -266,17 +278,19 @@ export function parseLocal(value: unknown): Local {
 	if (value.kind === "theme")
 		return { ...data, kind: "theme", colors: palette(value.colors) };
 	if (!words(value.instructions, 1600, true))
-		throw new Error("La guía necesita entre 1 y 1.600 caracteres legibles.");
+		throw new Error(
+			tr("La guía necesita entre 1 y 1.600 caracteres legibles."),
+		);
 	return { ...data, kind: "skill", instructions: value.instructions };
 }
 export function fromFile(text: string) {
 	if (new TextEncoder().encode(text).length > limit)
-		throw new Error("El archivo supera los 16 KB.");
+		throw new Error(tr("El archivo supera los 16 KB."));
 	let value: unknown;
 	try {
 		value = JSON.parse(text);
 	} catch {
-		throw new Error("El archivo no contiene un paquete JSON válido.");
+		throw new Error(tr("El archivo no contiene un paquete JSON válido."));
 	}
 	return parseLocal(value);
 }
@@ -378,22 +392,22 @@ export function change(
 		);
 	if (local(item)) item = parseLocal(item);
 	else if (!catalog.includes(item))
-		throw new Error("Ese paquete no está en el catálogo de Covalos.");
+		throw new Error(tr("Ese paquete no está en el catálogo de Covalos."));
 	const reason = incompatible(item, desktop, windows);
 	if (reason) throw new Error(reason);
 	if (action === "enable" && (!previous || previous.version !== item.version))
-		throw new Error("Instalá la versión actual antes de activarla.");
+		throw new Error(tr("Instalá la versión actual antes de activarla."));
 	if (action === "enable" && previous?.file) item = previous.file;
 	if (previous && action === "install") {
 		if (compare(item.version, previous.version) <= 0)
-			throw new Error("Ya tenés esta versión u otra más nueva.");
+			throw new Error(tr("Ya tenés esta versión u otra más nueva."));
 		if (
 			previous.file &&
 			(previous.file.kind !== item.kind ||
 				!local(item) ||
 				previous.file.author !== item.author)
 		)
-			throw new Error("El autor o el tipo difieren del paquete instalado.");
+			throw new Error(tr("El autor o el tipo difieren del paquete instalado."));
 	}
 	if (
 		!previous &&
@@ -401,7 +415,7 @@ export function change(
 		library.filter((e) => e.file).length >= maxLocal
 	)
 		throw new Error(
-			"Ya instalaste 48 archivos locales. Quitá uno antes de continuar.",
+			tr("Ya instalaste 48 archivos locales. Quitá uno antes de continuar."),
 		);
 	const enabled = action === "enable" || !previous || previous.enabled;
 	const next: Entry = {
@@ -477,13 +491,15 @@ export function persist(library: Library) {
 		localStorage.setItem(storageKey, JSON.stringify(library));
 	} catch {
 		throw new Error(
-			"No se pudo guardar el cambio en esta computadora. Revisá el espacio disponible.",
+			tr(
+				"No se pudo guardar el cambio en esta computadora. Revisá el espacio disponible.",
+			),
 		);
 	}
 }
 
 export async function inspect(file: File) {
-	if (file.size > limit) throw new Error("El archivo supera los 16 KB.");
+	if (file.size > limit) throw new Error(tr("El archivo supera los 16 KB."));
 	const data = await file.arrayBuffer();
 	const item = fromFile(new TextDecoder("utf-8", { fatal: true }).decode(data));
 	const digest = await crypto.subtle.digest("SHA-256", data);

@@ -20,29 +20,30 @@ import {
 	Workflow,
 	Zap,
 } from "lucide-react";
+import { tr } from "../i18n";
 import type { Face } from "./store";
 
 export const icons: Record<string, [typeof Folder, string]> = {
-	folder: [Folder, "Carpeta"],
-	code: [CodeXml, "Código"],
+	folder: [Folder, tr("Carpeta")],
+	code: [CodeXml, tr("Código")],
 	terminal: [Terminal, "Terminal"],
-	book: [BookOpen, "Libro"],
-	palette: [Palette, "Diseño"],
+	book: [BookOpen, tr("Libro")],
+	palette: [Palette, tr("Diseño")],
 	bot: [Bot, "Bot"],
 	globe: [Globe, "Web"],
-	star: [Star, "Estrella"],
-	zap: [Zap, "Rayo"],
-	gift: [Gift, "Regalo"],
-	target: [Target, "Objetivo"],
-	flow: [Workflow, "Flujo"],
-	bug: [Bug, "Errores"],
-	file: [FileText, "Documento"],
+	star: [Star, tr("Estrella")],
+	zap: [Zap, tr("Rayo")],
+	gift: [Gift, tr("Regalo")],
+	target: [Target, tr("Objetivo")],
+	flow: [Workflow, tr("Flujo")],
+	bug: [Bug, tr("Errores")],
+	file: [FileText, tr("Documento")],
 	mic: [Mic, "Audio"],
-	layers: [Layers, "Capas"],
-	puzzle: [Puzzle, "Módulo"],
-	git: [FolderGit2, "Repositorio"],
-	chat: [MessageSquare, "Conversación"],
-	laptop: [Laptop, "Equipo"],
+	layers: [Layers, tr("Capas")],
+	puzzle: [Puzzle, tr("Módulo")],
+	git: [FolderGit2, tr("Repositorio")],
+	chat: [MessageSquare, tr("Conversación")],
+	laptop: [Laptop, tr("Equipo")],
 };
 
 export const emojis = [

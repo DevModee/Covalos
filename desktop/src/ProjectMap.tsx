@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { weave } from "./cluster";
 import { GraphView } from "./GraphView";
+import { tr, trx } from "./i18n";
 import { type Graph, ipc } from "./ipc";
 import { Parts } from "./Parts";
 import { say, toggleMap, useStore } from "./store";
@@ -79,32 +80,32 @@ export default function ProjectMap({ epoch }: { epoch: number }) {
 	};
 	const empty = web ? scene?.nodes.length === 0 : graph?.files.length === 0;
 	return (
-		<section className="map" aria-label="Mapa del proyecto">
+		<section className="map" aria-label={tr("Mapa del proyecto")}>
 			<div className="map-top">
-				<strong>Mapa</strong>
+				<strong>{tr("Mapa")}</strong>
 				{graph && (
 					<small>
 						{graph.files.length}
-						{graph.files.length === 1 ? " archivo" : " archivos"}
+						{graph.files.length === 1 ? tr(" archivo") : tr(" archivos")}
 						{scene &&
-							` · ${scene.links.length} ${scene.links.length === 1 ? "conexión" : "conexiones"}`}
-						{scene && scene.left > 0 && ` · ${scene.left} sin mostrar`}
+							` · ${scene.links.length} ${scene.links.length === 1 ? tr("conexión") : tr("conexiones")}`}
+						{scene && scene.left > 0 && trx` · ${scene.left} sin mostrar`}
 						{graph.partial && " · lectura parcial"}
 					</small>
 				)}
-				<fieldset className="segmented" aria-label="Cómo verlo">
+				<fieldset className="segmented" aria-label={tr("Cómo verlo")}>
 					<button type="button" aria-pressed={!web} onClick={() => pick(false)}>
-						Simple
+						{tr("Simple")}
 					</button>
 					<button type="button" aria-pressed={web} onClick={() => pick(true)}>
-						Grafo
+						{tr("Grafo")}
 					</button>
 				</fieldset>
 				<button
 					type="button"
 					className="icon"
-					aria-label="Cerrar el mapa"
-					title="Cerrar"
+					aria-label={tr("Cerrar el mapa")}
+					title={tr("Cerrar")}
 					onClick={toggleMap}
 				>
 					<X />
@@ -112,12 +113,12 @@ export default function ProjectMap({ epoch }: { epoch: number }) {
 			</div>
 			{!graph && (
 				<p className="map-wait" role={error ? "alert" : "status"}>
-					{error || "Leyendo el proyecto…"}
+					{error || tr("Leyendo el proyecto…")}
 				</p>
 			)}
 			{empty && (
 				<p className="map-wait">
-					Todavía no encontré archivos que se usen entre sí.
+					{tr("Todavía no encontré archivos que se usen entre sí.")}
 				</p>
 			)}
 			{!empty && !web && graph && (

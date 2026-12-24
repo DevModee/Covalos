@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import type { Task } from "../ipc";
 
 export const textOnly = (provider: string) =>
@@ -7,7 +8,9 @@ export const textOnly = (provider: string) =>
 export function forTransport(task: Task): Task {
 	if (textOnly(task.provider) && task.images?.length) {
 		throw new Error(
-			"Este CLI solo admite texto. Quitá las imágenes o elegí Claude Code o Codex.",
+			tr(
+				"Este CLI solo admite texto. Quitá las imágenes o elegí Claude Code o Codex.",
+			),
 		);
 	}
 	return textOnly(task.provider)

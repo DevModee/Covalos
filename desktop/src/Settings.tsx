@@ -29,6 +29,7 @@ import {
 	useState,
 } from "react";
 import { chime } from "./alerts";
+import { tr, trx } from "./i18n";
 import {
 	type Action,
 	actions,
@@ -141,8 +142,8 @@ export function Settings({
 					<Search />
 					<input
 						ref={search}
-						aria-label="Buscar un ajuste"
-						placeholder="Buscar"
+						aria-label={tr("Buscar un ajuste")}
+						placeholder={tr("Buscar")}
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
 						onKeyDown={(e) => {
@@ -179,9 +180,9 @@ export function Settings({
 			</div>
 			<div className="settings-main">
 				<div className="settings-bar">
-					<h2 id="settings-title">Ajustes</h2>
+					<h2 id="settings-title">{tr("Ajustes")}</h2>
 					<i>/</i>
-					<strong className="clip">{found ? "Resultados" : name}</strong>
+					<strong className="clip">{found ? tr("Resultados") : name}</strong>
 					{!found && resettable && (
 						<button
 							type="button"
@@ -202,13 +203,13 @@ export function Settings({
 							}}
 						>
 							<RotateCcw />
-							<span>Restaurar esta página</span>
+							<span>{tr("Restaurar esta página")}</span>
 						</button>
 					)}
 					<button
 						type="button"
 						className="icon"
-						aria-label="Cerrar"
+						aria-label={tr("Cerrar")}
 						onClick={() => ref.current?.close()}
 					>
 						<X />
@@ -219,14 +220,18 @@ export function Settings({
 					<Groups list={shown} prefs={prefs} />
 					{found && !found.length && (
 						<p className="settings-empty">
-							Ningún ajuste coincide con «{query}».
+							{tr("Ningún ajuste coincide con «")}
+							{query}».
 						</p>
 					)}
 					{!found && at === "alerts" && (
-						<Section title="Probar">
-							<Row title="Sonido" detail="Así suena cuando Luma termina.">
+						<Section title={tr("Probar")}>
+							<Row
+								title={tr("Sonido")}
+								detail={tr("Así suena cuando Luma termina.")}
+							>
 								<button type="button" className="button" onClick={chime}>
-									Escuchar
+									{tr("Escuchar")}
 								</button>
 							</Row>
 						</Section>
@@ -295,8 +300,8 @@ function Row({
 					<button
 						type="button"
 						className="setting-reset"
-						aria-label={`Restaurar ${title}`}
-						title="Volver al valor original"
+						aria-label={trx`Restaurar ${title}`}
+						title={tr("Volver al valor original")}
 						onClick={(e) => {
 							// This button is about to go away: the focus stays in the row.
 							e.currentTarget
@@ -342,7 +347,7 @@ function Setting({ option: o, value }: { option: Option; value: unknown }) {
 				<div className="stepper">
 					<button
 						type="button"
-						aria-label={`Bajar ${o.title}`}
+						aria-label={trx`Bajar ${o.title}`}
 						disabled={(value as number) <= o.min}
 						onClick={() => set(Math.max(o.min, (value as number) - o.step))}
 					>
@@ -354,7 +359,7 @@ function Setting({ option: o, value }: { option: Option; value: unknown }) {
 					</output>
 					<button
 						type="button"
-						aria-label={`Subir ${o.title}`}
+						aria-label={trx`Subir ${o.title}`}
 						disabled={(value as number) >= o.max}
 						onClick={() => set(Math.min(o.max, (value as number) + o.step))}
 					>
@@ -396,8 +401,9 @@ function Portrait() {
 		<div className="settings-luma">
 			<Luma mood="idle" size={84} watch />
 			<p>
-				Así se mueve con estos ajustes. Cuando escribe, deja la conversación y
-				va junto al cursor.
+				{tr(
+					"Así se mueve con estos ajustes. Cuando escribe, deja la conversación y va junto al cursor.",
+				)}
 			</p>
 		</div>
 	);
@@ -416,13 +422,13 @@ function ProjectRules() {
 	};
 	return (
 		<>
-			<Section title={`Memoria de ${project.name}`}>
+			<Section title={trx`Memoria de ${project.name}`}>
 				{rules.map((rule) => (
 					<div className="rule" key={rule}>
 						<input
 							defaultValue={rule}
 							maxLength={RULE}
-							aria-label={`Editar la preferencia ${rule}`}
+							aria-label={trx`Editar la preferencia ${rule}`}
 							onKeyDown={(e) => {
 								if (e.key === "Enter") e.currentTarget.blur();
 							}}
@@ -436,8 +442,8 @@ function ProjectRules() {
 						<button
 							type="button"
 							className="icon"
-							aria-label={`Quitar la preferencia ${rule}`}
-							title="Quitar"
+							aria-label={trx`Quitar la preferencia ${rule}`}
+							title={tr("Quitar")}
 							onClick={() =>
 								saveRules(
 									project.id,
@@ -454,8 +460,8 @@ function ProjectRules() {
 						<input
 							value={text}
 							maxLength={RULE}
-							aria-label="Preferencia nueva"
-							placeholder="Por ejemplo: respondé siempre en español"
+							aria-label={tr("Preferencia nueva")}
+							placeholder={tr("Por ejemplo: respondé siempre en español")}
 							onChange={(e) => setText(e.target.value)}
 							onKeyDown={(e) => e.key === "Enter" && add()}
 						/>
@@ -465,14 +471,15 @@ function ProjectRules() {
 							disabled={!text.trim()}
 							onClick={add}
 						>
-							Agregar
+							{tr("Agregar")}
 						</button>
 					</div>
 				)}
 			</Section>
 			<p className="settings-note">
-				Van a la vista con el primer mensaje de cada tarea nueva, y ahí mismo se
-				pueden quitar. Quedan en esta computadora.
+				{tr(
+					"Van a la vista con el primer mensaje de cada tarea nueva, y ahí mismo se pueden quitar. Quedan en esta computadora.",
+				)}
 			</p>
 		</>
 	);
@@ -490,19 +497,21 @@ function Verification() {
 		setPrefs({ verifyProjects: saved });
 	};
 	return (
-		<Section title={`Verificación en ${project.name}`}>
+		<Section title={trx`Verificación en ${project.name}`}>
 			<Row
 				id={id}
-				title="Después de editar"
+				title={tr("Después de editar")}
 				reset={current !== "off" && reset}
-				detail="Solo diagnóstico revisa conflictos, dependencias y archivos abiertos. Las otras opciones ejecutan comandos del proyecto. Usalas únicamente si confiás en esta carpeta."
+				detail={tr(
+					"Solo diagnóstico revisa conflictos, dependencias y archivos abiertos. Las otras opciones ejecutan comandos del proyecto. Usalas únicamente si confiás en esta carpeta.",
+				)}
 			>
 				<fieldset className="segmented" aria-labelledby={id}>
 					{(
 						[
-							["off", "Solo diagnóstico"],
-							["fast", "Tipos y estilo"],
-							["full", "Con pruebas"],
+							["off", tr("Solo diagnóstico")],
+							["fast", tr("Tipos y estilo")],
+							["full", tr("Con pruebas")],
 						] as const
 					).map(([key, label]) => (
 						<button
@@ -542,21 +551,23 @@ function Starter() {
 	};
 	return (
 		<>
-			<Section title="Mensaje inicial">
+			<Section title={tr("Mensaje inicial")}>
 				<div className="starter">
 					<textarea
 						value={starter}
 						maxLength={STARTER}
 						rows={3}
-						aria-label="Mensaje inicial de todos los proyectos"
-						placeholder="Por ejemplo: leé AGENTS.md y las skills del proyecto antes de empezar."
+						aria-label={tr("Mensaje inicial de todos los proyectos")}
+						placeholder={tr(
+							"Por ejemplo: leé AGENTS.md y las skills del proyecto antes de empezar.",
+						)}
 						onChange={(e) => setPrefs({ starter: e.target.value })}
 					/>
 				</div>
 				{project && (
 					<Row
-						title={`En ${project.name}`}
-						detail="Puede tener el suyo."
+						title={trx`En ${project.name}`}
+						detail={tr("Puede tener el suyo.")}
 						reset={
 							own !== undefined &&
 							(() => {
@@ -567,13 +578,13 @@ function Starter() {
 					>
 						<fieldset
 							className="segmented"
-							aria-label={`Mensaje inicial en ${project.name}`}
+							aria-label={trx`Mensaje inicial en ${project.name}`}
 						>
 							{(
 								[
-									["same", "El mismo"],
-									["own", "Otro"],
-									["none", "Ninguno"],
+									["same", tr("El mismo")],
+									["own", tr("Otro")],
+									["none", tr("Ninguno")],
 								] as const
 							).map(([key, label]) => (
 								<button
@@ -598,16 +609,17 @@ function Starter() {
 							value={own ?? ""}
 							maxLength={STARTER}
 							rows={3}
-							aria-label={`Mensaje inicial de ${project.name}`}
-							placeholder="Solo para este proyecto"
+							aria-label={trx`Mensaje inicial de ${project.name}`}
+							placeholder={tr("Solo para este proyecto")}
 							onChange={(e) => save(e.target.value)}
 						/>
 					</div>
 				)}
 			</Section>
 			<p className="settings-note">
-				Aparece escrito en cada chat nuevo, listo para enviar, completar o
-				borrar.
+				{tr(
+					"Aparece escrito en cada chat nuevo, listo para enviar, completar o borrar.",
+				)}
 			</p>
 		</>
 	);
@@ -618,7 +630,7 @@ function Agents() {
 	const chosen = useStore((s) => s.prefs.provider);
 	return (
 		<>
-			<Section title="Agente para tareas nuevas">
+			<Section title={tr("Agente para tareas nuevas")}>
 				{providers.map((p) => (
 					<Row
 						key={p.key}
@@ -626,10 +638,16 @@ function Agents() {
 						title={p.label}
 						detail={
 							!p.ready
-								? "No lo encontré. Instalalo, iniciá sesión en su terminal y volvé a abrir Covalos."
+								? tr(
+										"No lo encontré. Instalalo, iniciá sesión en su terminal y volvé a abrir Covalos.",
+									)
 								: p.key === "codex" || p.key === "claude-code"
-									? "Listo. En «Aprobar» podés revisar sus solicitudes sin salir de donde estás."
-									: "Listo. En «Aprobar» podés aplicar sus propuestas de texto desde Covalos."
+									? tr(
+											"Listo. En «Aprobar» podés revisar sus solicitudes sin salir de donde estás.",
+										)
+									: tr(
+											"Listo. En «Aprobar» podés aplicar sus propuestas de texto desde Covalos.",
+										)
 						}
 					>
 						<button
@@ -638,14 +656,15 @@ function Agents() {
 							disabled={!p.ready || p.key === chosen}
 							onClick={() => setPrefs({ provider: p.key })}
 						>
-							{p.key === chosen ? "En uso" : "Usar"}
+							{p.key === chosen ? tr("En uso") : tr("Usar")}
 						</button>
 					</Row>
 				))}
 			</Section>
 			<p className="settings-note">
-				Elegí «Aprobar» junto al mensaje para revisar los cambios. Cada permiso
-				vale una sola vez y solo en el proyecto abierto.
+				{tr(
+					"Elegí «Aprobar» junto al mensaje para revisar los cambios. Cada permiso vale una sola vez y solo en el proyecto abierto.",
+				)}
 			</p>
 		</>
 	);
@@ -668,14 +687,14 @@ function Keys() {
 	};
 	return (
 		<>
-			<Section title="De la ventana">
+			<Section title={tr("De la ventana")}>
 				{actions.map(([id, label, original]) => (
 					<Row
 						key={id}
 						title={label}
 						detail={
 							editing === id
-								? error || "Apretá la combinación nueva. Esc cancela."
+								? error || tr("Apretá la combinación nueva. Esc cancela.")
 								: undefined
 						}
 						reset={
@@ -693,8 +712,8 @@ function Keys() {
 							type="button"
 							ref={editing === id ? field : undefined}
 							className={editing === id ? "combo recording" : "combo"}
-							aria-label={`Cambiar el atajo de ${label}`}
-							title="Cambiar"
+							aria-label={trx`Cambiar el atajo de ${label}`}
+							title={tr("Cambiar")}
 							onClick={() => {
 								setError("");
 								edit(id);
@@ -714,12 +733,16 @@ function Keys() {
 								edit(null);
 							}}
 						>
-							{editing === id ? "Escuchando…" : <Combo keys={comboOf(id)} />}
+							{editing === id ? (
+								tr("Escuchando…")
+							) : (
+								<Combo keys={comboOf(id)} />
+							)}
 						</button>
 					</Row>
 				))}
 			</Section>
-			<Section title="Del editor">
+			<Section title={tr("Del editor")}>
 				{fixed.map(([label, combo]) => (
 					<Row key={label} title={label}>
 						<span className="combo">
@@ -740,30 +763,40 @@ function Data() {
 	const [done, setDone] = useState("");
 	return (
 		<>
-			<Section title="Qué guarda Covalos">
+			<Section title={tr("Qué guarda Covalos")}>
 				<Row
-					title="Conversaciones"
-					detail="Quedan en una base local de esta computadora, separadas por cuenta y proyecto."
+					title={tr("Conversaciones")}
+					detail={tr(
+						"Quedan en una base local de esta computadora, separadas por cuenta y proyecto.",
+					)}
 				/>
 				<Row
-					title="Credenciales"
-					detail="Covalos no las ve ni las guarda. Cada agente usa la sesión de su propio programa."
+					title={tr("Credenciales")}
+					detail={tr(
+						"Covalos no las ve ni las guarda. Cada agente usa la sesión de su propio programa.",
+					)}
 				/>
 				<Row
-					title="Uso y límites"
-					detail="Guarda solo cantidades de tokens, con su modelo y su hora. De los registros de cada programa no copia ningún texto."
+					title={tr("Uso y límites")}
+					detail={tr(
+						"Guarda solo cantidades de tokens, con su modelo y su hora. De los registros de cada programa no copia ningún texto.",
+					)}
 				/>
 				<Row
-					title="Lo que se envía"
-					detail="El pedido y sus adjuntos. Según tus ajustes se agregan preferencias, guías, un resumen, ubicaciones del mapa y diagnósticos breves. El mapa y el resumen se calculan acá."
+					title={tr("Lo que se envía")}
+					detail={tr(
+						"El pedido y sus adjuntos. Según tus ajustes se agregan preferencias, guías, un resumen, ubicaciones del mapa y diagnósticos breves. El mapa y el resumen se calculan acá.",
+					)}
 				/>
 			</Section>
-			<Section title="Restablecer">
+			<Section title={tr("Restablecer")}>
 				<Row
-					title="Distribución de los proyectos"
+					title={tr("Distribución de los proyectos")}
 					detail={
 						done ||
-						"Olvida pestañas, anchos y modos guardados. No toca archivos ni conversaciones."
+						tr(
+							"Olvida pestañas, anchos y modos guardados. No toca archivos ni conversaciones.",
+						)
 					}
 				>
 					<button
@@ -772,23 +805,29 @@ function Data() {
 						onClick={() => {
 							const n = forgetSessions();
 							setDone(
-								n === 1 ? "Olvidé 1 proyecto." : `Olvidé ${n} proyectos.`,
+								n === 1
+									? tr("Olvidé 1 proyecto.")
+									: trx`Olvidé ${n} proyectos.`,
 							);
 						}}
 					>
-						Olvidar
+						{tr("Olvidar")}
 					</button>
 				</Row>
 				<Row
-					title="Todos los ajustes"
-					detail="Vuelven a sus valores originales, también los atajos. El modelo elegido se conserva."
+					title={tr("Todos los ajustes")}
+					detail={tr(
+						"Vuelven a sus valores originales, también los atajos. El modelo elegido se conserva.",
+					)}
 				>
 					<button
 						type="button"
 						className="button"
 						onClick={() => {
 							if (
-								!confirm("¿Volver todos los ajustes a sus valores originales?")
+								!confirm(
+									tr("¿Volver todos los ajustes a sus valores originales?"),
+								)
 							)
 								return;
 							resetPrefs([
@@ -800,7 +839,7 @@ function Data() {
 							]);
 						}}
 					>
-						Restaurar todo
+						{tr("Restaurar todo")}
 					</button>
 				</Row>
 			</Section>
@@ -813,12 +852,16 @@ function About({ onKeys }: { onKeys: () => void }) {
 		<div className="settings-about">
 			<Mark />
 			<strong>Covalos</strong>
-			<span>Versión {version}</span>
+			<span>
+				{tr("Versión")} {version}
+			</span>
 			<p>
-				Un editor para trabajar con tu código, y con Luma cuando la necesitás.
+				{tr(
+					"Un editor para trabajar con tu código, y con Luma cuando la necesitás.",
+				)}
 			</p>
 			<button type="button" className="button" onClick={onKeys}>
-				Ver los atajos
+				{tr("Ver los atajos")}
 				<ChevronRight />
 			</button>
 		</div>

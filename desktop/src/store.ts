@@ -10,6 +10,7 @@ import {
 	needsRepair,
 } from "./checks";
 import type { Issue } from "./diagnostics";
+import { locale, tr, trx } from "./i18n";
 import {
 	type Changes,
 	type Elsewhere,
@@ -396,7 +397,7 @@ function enter(view: View, greeting = false) {
 				set({ permissions: p });
 				for (const item of p)
 					if (item.request.questions)
-						announce(item.thread, "Esperando respuesta");
+						announce(item.thread, tr("Esperando respuesta"));
 			}
 		})
 		.catch(say);
@@ -450,7 +451,7 @@ async function resume(view: View, session: ReturnType<typeof readSession>) {
 const leave = () =>
 	!state.tabs.some((t) => t.dirty) ||
 	confirm(
-		"Hay archivos sin guardar. ¿Cambiar de proyecto y perder esos cambios?",
+		tr("Hay archivos sin guardar. ¿Cambiar de proyecto y perder esos cambios?"),
 	);
 
 export async function pickWorkspace() {
@@ -630,7 +631,7 @@ const QUOTE = 12000;
 export function ask(quote: Quote) {
 	if (quote.text.length > QUOTE)
 		return say(
-			`El fragmento supera los ${QUOTE.toLocaleString("es-AR")} caracteres. Elegí una parte más chica.`,
+			trx`El fragmento supera los ${QUOTE.toLocaleString(locale)} caracteres. Elegí una parte más chica.`,
 		);
 	set({ quote });
 	converse();
@@ -680,7 +681,7 @@ export function toggleTerminal(close = false) {
 	if (close) {
 		if (
 			state.prefs.confirmTerminal &&
-			!confirm("¿Cerrar la terminal? Termina lo que esté corriendo.")
+			!confirm(tr("¿Cerrar la terminal? Termina lo que esté corriendo."))
 		)
 			return;
 		set({ terminal: "closed" });
@@ -954,7 +955,7 @@ export async function removeThread(id: string) {
 	if (
 		state.prefs.confirmRemove &&
 		!confirm(
-			`¿Borrar «${title}»? Se elimina la conversación. Los archivos del proyecto no cambian.`,
+			trx`¿Borrar «${title}»? Se elimina la conversación. Los archivos del proyecto no cambian.`,
 		)
 	)
 		return;
@@ -1044,7 +1045,7 @@ function receive(e: Event) {
 					{ thread: e.thread, request: e.request },
 				],
 			});
-			if (e.request.questions) announce(e.thread, "Esperando respuesta");
+			if (e.request.questions) announce(e.thread, tr("Esperando respuesta"));
 			else alertUser();
 			break;
 		case "permissionEnd": {
@@ -1141,10 +1142,10 @@ function receive(e: Event) {
 				announce(
 					e.thread,
 					e.status === "failed"
-						? "Tuvo un error"
+						? tr("Tuvo un error")
 						: state.questions.includes(e.thread)
-							? "Esperando respuesta"
-							: "Terminó",
+							? tr("Esperando respuesta")
+							: tr("Terminó"),
 				);
 			void loadChanges();
 		}
@@ -1268,7 +1269,7 @@ export async function openFile(
 		if (state.live?.path === path || state.pending.includes(path))
 			add(blank, "");
 		else if (base !== undefined)
-			add({ ...blank, gone: true, readOnly: "Este archivo se borró." }, "");
+			add({ ...blank, gone: true, readOnly: tr("Este archivo se borró.") }, "");
 		else if (!quiet) say(e);
 	}
 }
@@ -1283,13 +1284,13 @@ export async function changeTree(action: TreeAction) {
 			(state.live && affected(state.live.path)))
 	)
 		throw Error(
-			"Guardá o resolvé las ediciones pendientes antes de continuar.",
+			tr("Guardá o resolvé las ediciones pendientes antes de continuar."),
 		);
 	if (
 		to &&
 		state.tabs.some((t) => t.path === to || t.path.startsWith(`${to}/`))
 	)
-		throw Error("El destino ya está abierto.");
+		throw Error(tr("El destino ya está abierto."));
 	if (!(await perform((e) => ipc.apply(e, action)))) return;
 	if (moving) {
 		const rename = (p: string) => (to ? to + p.slice(path.length) : null);
@@ -1343,7 +1344,7 @@ function announce(id: string, text: string) {
 	if (state.prefs.toast && !visible && (mine || other)) {
 		// Keep unanswered questions ahead of transient completion messages.
 		const waiting = state.toasts.filter(
-			(t) => t.thread !== id && t.text === "Esperando respuesta",
+			(t) => t.thread !== id && t.text === tr("Esperando respuesta"),
 		);
 		const toast = {
 			thread: id,
@@ -1359,7 +1360,8 @@ export function closeFile(path: string) {
 	const tab = state.tabs[i];
 	if (
 		!tab ||
-		(tab.dirty && !confirm(`¿Cerrar ${path} y perder los cambios sin guardar?`))
+		(tab.dirty &&
+			!confirm(trx`¿Cerrar ${path} y perder los cambios sin guardar?`))
 	)
 		return;
 	const tabs = state.tabs.filter((t) => t.path !== path);

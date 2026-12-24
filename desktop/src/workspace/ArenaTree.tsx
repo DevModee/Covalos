@@ -8,6 +8,7 @@ import {
 	Square,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { tr, trx } from "../i18n";
 import {
 	type ArenaProgress,
 	type Cli,
@@ -26,12 +27,12 @@ export type ArenaRun = {
 	stopping?: boolean;
 };
 const labels = {
-	generating: "Generando propuesta",
-	validating: "Validando archivo",
-	changed: "Propuesta lista",
-	unchanged: "Sin cambios",
-	failed: "Falló",
-	waiting: "En espera",
+	generating: tr("Generando propuesta"),
+	validating: tr("Validando archivo"),
+	changed: tr("Propuesta lista"),
+	unchanged: tr("Sin cambios"),
+	failed: tr("Falló"),
+	waiting: tr("En espera"),
 };
 const seconds = (ms: number) =>
 	`${(Math.max(0, ms) / 1000).toFixed(1).replace(".", ",")} s`;
@@ -73,21 +74,21 @@ export function ArenaTree({
 	const failed = rows.filter((r) => r.stage === "failed").length;
 	const status = result
 		? failed
-			? `${failed} con error`
-			: "Finalizada"
+			? trx`${failed} con error`
+			: tr("Finalizada")
 		: run.stopping
-			? "Deteniendo…"
+			? tr("Deteniendo…")
 			: !started
-				? "Preparando…"
+				? tr("Preparando…")
 				: count
-					? `${count} en curso`
-					: "Finalizando…";
+					? trx`${count} en curso`
+					: tr("Finalizando…");
 	return (
-		<section className="arena-tree" aria-label="Progreso de Arena">
+		<section className="arena-tree" aria-label={tr("Progreso de Arena")}>
 			<div className="ws-line">
 				<strong>
 					<GitFork />
-					Comparación
+					{tr("Comparación")}
 				</strong>
 				<span role="status" className={failed ? "ws-error" : ""}>
 					{status}
@@ -126,7 +127,7 @@ export function ArenaTree({
 										</small>
 									))}
 								{!steps.length && !result && (
-									<small>Esperando el inicio del proveedor.</small>
+									<small>{tr("Esperando el inicio del proveedor.")}</small>
 								)}
 								{!running && stage !== "waiting" && (
 									<small>
@@ -140,12 +141,13 @@ export function ArenaTree({
 			</div>
 			<div className="ws-line">
 				<small>
-					Tiempo total · <b>{started || result ? seconds(total) : "—"}</b>
+					{tr("Tiempo total ·")}{" "}
+					<b>{started || result ? seconds(total) : "—"}</b>
 				</small>
 				{result ? (
 					<button type="button" className="button" onClick={onReset}>
 						<RotateCcw />
-						Nueva comparación
+						{tr("Nueva comparación")}
 					</button>
 				) : (
 					<button
@@ -155,7 +157,7 @@ export function ArenaTree({
 						disabled={run.stopping}
 					>
 						<Square />
-						Detener comparación
+						{tr("Detener comparación")}
 					</button>
 				)}
 			</div>

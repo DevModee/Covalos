@@ -7,6 +7,7 @@ import {
 	type ViewUpdate,
 	WidgetType,
 } from "@codemirror/view";
+import { tr } from "./i18n";
 import { ipc } from "./ipc";
 import { current } from "./prefs";
 import { get, here, say } from "./store";
@@ -158,7 +159,7 @@ export async function requestCompletion(view: EditorView, path: string) {
 		get().active !== path
 	)
 		return;
-	if (!text) return say("No llegó una sugerencia para esta posición.");
+	if (!text) return say(tr("No llegó una sugerencia para esta posición."));
 	view.dispatch({ effects: offer.of(text) });
 	view.focus();
 }

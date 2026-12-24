@@ -13,15 +13,16 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { tr, trx } from "./i18n";
 import type { Entry, TreeAction } from "./ipc";
 import { changeTree } from "./store";
 
 type Kind = TreeAction["kind"];
 const labels = {
-	file: "Nuevo archivo",
-	folder: "Nueva carpeta",
-	move: "Renombrar o mover",
-	trash: "Mover a la papelera",
+	file: tr("Nuevo archivo"),
+	folder: tr("Nueva carpeta"),
+	move: tr("Renombrar o mover"),
+	trash: tr("Mover a la papelera"),
 };
 const Show = createContext<(btn: HTMLElement, entry?: Entry) => void>(() => {});
 export function TreeActions({ entry }: { entry?: Entry }) {
@@ -31,9 +32,9 @@ export function TreeActions({ entry }: { entry?: Entry }) {
 			type="button"
 			className="tree-more icon"
 			aria-label={
-				entry ? `Acciones de ${entry.name}` : "Nuevo archivo o carpeta"
+				entry ? trx`Acciones de ${entry.name}` : tr("Nuevo archivo o carpeta")
 			}
-			title={entry ? "Más acciones" : "Nuevo archivo o carpeta"}
+			title={entry ? tr("Más acciones") : tr("Nuevo archivo o carpeta")}
 			onClick={(e) => show(e.currentTarget, entry)}
 		>
 			{entry ? <Ellipsis /> : <FilePlus2 />}
@@ -145,7 +146,7 @@ export function TreeProvider({ children }: { children: ReactNode }) {
 						<button
 							type="button"
 							className="icon"
-							aria-label="Cancelar"
+							aria-label={tr("Cancelar")}
 							disabled={busy}
 							onClick={() => dialog.current?.close()}
 						>
@@ -154,17 +155,18 @@ export function TreeProvider({ children }: { children: ReactNode }) {
 					</div>
 					{kind === "trash" ? (
 						<p>
-							¿Enviar <strong>{path}</strong>
-							{entry?.dir ? " y todo su contenido" : ""} a la papelera?
+							{tr("¿Enviar")} <strong>{path}</strong>
+							{entry?.dir ? tr(" y todo su contenido") : ""}{" "}
+							{tr("a la papelera?")}
 						</p>
 					) : (
 						<label>
-							Ruta dentro del proyecto
+							{tr("Ruta dentro del proyecto")}
 							<input
 								value={value}
 								onChange={(e) => write(e.target.value)}
 								required
-								placeholder="src/archivo.ts"
+								placeholder={tr("src/archivo.ts")}
 								spellCheck={false}
 							/>
 						</label>
@@ -181,7 +183,7 @@ export function TreeProvider({ children }: { children: ReactNode }) {
 							disabled={busy}
 							onClick={() => dialog.current?.close()}
 						>
-							Volver
+							{tr("Volver")}
 						</button>
 						<button
 							type="submit"
@@ -189,10 +191,10 @@ export function TreeProvider({ children }: { children: ReactNode }) {
 							disabled={busy}
 						>
 							{kind === "trash"
-								? "Enviar a la papelera"
+								? tr("Enviar a la papelera")
 								: kind === "move"
-									? "Aplicar"
-									: "Crear"}
+									? tr("Aplicar")
+									: tr("Crear")}
 						</button>
 					</div>
 				</form>

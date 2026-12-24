@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { halt, hand, listen, run, survey, titles, useBoard } from "./checks";
 import { FileIcon } from "./FileIcon";
+import { locale, tr, trx } from "./i18n";
 import type { Check, Problem } from "./ipc";
 import { navigate, type Tab, useStore } from "./store";
 import "./styles/problems.css";
@@ -31,7 +32,7 @@ export const fromTabs = (tabs: Tab[]): Problem[] =>
 						line: 1,
 						column: 1,
 						warning: false,
-						message: "Cambió en el disco mientras lo editabas.",
+						message: tr("Cambió en el disco mientras lo editabas."),
 					},
 				]
 			: []),
@@ -49,7 +50,7 @@ const time = (ms: number) =>
 	ms < 1000
 		? `${Math.max(1, Math.round(ms))} ms`
 		: ms < 60_000
-			? `${(ms / 1000).toLocaleString("es-AR", { maximumFractionDigits: 1 })} s`
+			? `${(ms / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })} s`
 			: `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`;
 
 export default function Problems() {
@@ -85,12 +86,12 @@ export default function Problems() {
 	const checked = checks.some((c) => board.results[c.id]);
 	const busy = !!board.running;
 	return (
-		<section className="problems" aria-label="Problemas del proyecto">
+		<section className="problems" aria-label={tr("Problemas del proyecto")}>
 			<header>
 				<p role="status">
 					{board.error ||
 						(!board.overview
-							? "Revisando el proyecto…"
+							? tr("Revisando el proyecto…")
 							: found.length
 								? [
 										errors && count(errors, "error", "errores"),
@@ -101,19 +102,19 @@ export default function Problems() {
 								: broken
 									? count(
 											broken,
-											"comprobación falló",
+											tr("comprobación falló"),
 											"comprobaciones fallaron",
 										)
 									: checked
-										? "Sin problemas en lo comprobado"
-										: "Nada a la vista")}
+										? tr("Sin problemas en lo comprobado")
+										: tr("Nada a la vista"))}
 				</p>
 				{board.error ? (
 					<button
 						type="button"
 						className="icon"
-						aria-label="Reintentar"
-						title="Reintentar"
+						aria-label={tr("Reintentar")}
+						title={tr("Reintentar")}
 						onClick={() => void survey()}
 					>
 						<RefreshCw />
@@ -123,12 +124,12 @@ export default function Problems() {
 						<button
 							type="button"
 							className="button"
-							aria-label={busy ? "Detener" : "Comprobar todo"}
-							title={busy ? "Detener" : "Comprobar todo"}
+							aria-label={busy ? tr("Detener") : tr("Comprobar todo")}
+							title={busy ? tr("Detener") : tr("Comprobar todo")}
 							onClick={() => (busy ? halt() : run(checks.map((c) => c.id)))}
 						>
 							{busy ? <Square /> : <Play />}
-							<span>{busy ? "Detener" : "Comprobar todo"}</span>
+							<span>{busy ? tr("Detener") : tr("Comprobar todo")}</span>
 						</button>
 					)
 				)}
@@ -147,14 +148,15 @@ export default function Problems() {
 						)
 					);
 				})}
-				{!!checks.length && <h3>Comprobaciones</h3>}
+				{!!checks.length && <h3>{tr("Comprobaciones")}</h3>}
 				{checks.map((c) => (
 					<Row key={c.id} check={c} />
 				))}
 				{board.overview && !checks.length && (
 					<p className="meta empty">
-						No encontré tipos, pruebas ni compilación para correr. Salen de
-						package.json, Cargo.toml, go.mod o pyproject.toml.
+						{tr(
+							"No encontré tipos, pruebas ni compilación para correr. Salen de package.json, Cargo.toml, go.mod o pyproject.toml.",
+						)}
 					</p>
 				)}
 			</div>
@@ -177,7 +179,7 @@ function Group({
 				<ChevronRight />
 				<b>{title}</b>
 				<small className="tally">{list.length}</small>
-				<Hand label={`Pedir a Luma: ${title}`} onClick={onHand} />
+				<Hand label={trx`Pedir a Luma: ${title}`} onClick={onHand} />
 			</summary>
 			<Places list={list} />
 		</details>
@@ -190,7 +192,7 @@ function Hand({ label, onClick }: { label: string; onClick: () => void }) {
 			type="button"
 			className="icon hand"
 			aria-label={label}
-			title="Llevar a Luma"
+			title={tr("Llevar a Luma")}
 			onClick={(e) => {
 				e.preventDefault();
 				e.stopPropagation();
@@ -246,20 +248,20 @@ function Row({ check }: { check: Check }) {
 						{running ? (
 							<Clock from={board.began} />
 						) : waiting ? (
-							"En espera"
+							tr("En espera")
 						) : !result ? (
 							""
 						) : result.stale ? (
 							<span
 								className="old"
-								title="El proyecto cambió después de esta comprobación."
+								title={tr("El proyecto cambió después de esta comprobación.")}
 							>
-								Anterior
+								{tr("Anterior")}
 							</span>
 						) : list.length ? (
 							`${list.length}${report?.truncated ? "+" : ""}`
 						) : bad ? (
-							<span className="sr">Falló</span>
+							<span className="sr">{tr("Falló")}</span>
 						) : (
 							time(report?.millis ?? 0)
 						)}
@@ -267,15 +269,17 @@ function Row({ check }: { check: Check }) {
 				</button>
 				{bad && !running && (
 					<Hand
-						label={`Pedir a Luma: ${title}`}
+						label={trx`Pedir a Luma: ${title}`}
 						onClick={() => hand(check.kind, list, check)}
 					/>
 				)}
 				<button
 					type="button"
 					className="icon"
-					aria-label={`${running ? "Detener" : "Comprobar"}: ${title}${check.folder ? ` en ${check.folder}` : ""}`}
-					title={running ? "Detener" : result ? "Repetir" : "Comprobar"}
+					aria-label={`${running ? tr("Detener") : tr("Comprobar")}: ${title}${check.folder ? trx` en ${check.folder}` : ""}`}
+					title={
+						running ? tr("Detener") : result ? tr("Repetir") : tr("Comprobar")
+					}
 					disabled={waiting}
 					onClick={() => (running ? halt() : run([check.id]))}
 				>
@@ -325,7 +329,7 @@ function Places({ list, check }: { list: Problem[]; check?: Check }) {
 						<span>{p.message}</span>
 					</button>
 					<Hand
-						label={`Pedir a Luma: línea ${p.line} de ${name(path)}`}
+						label={trx`Pedir a Luma: línea ${p.line} de ${name(path)}`}
 						onClick={() => hand(p.kind, [p], check)}
 					/>
 				</div>

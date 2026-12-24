@@ -17,6 +17,7 @@ import { lazy, memo, Suspense, useEffect, useRef, useState } from "react";
 import { buffers } from "./buffers";
 import { age, useBoard } from "./checks";
 import { FileIcon } from "./FileIcon";
+import { tr, trx } from "./i18n";
 import { type Entry, ipc } from "./ipc";
 import { comboOf } from "./keys";
 import {
@@ -97,44 +98,48 @@ export function Workbench() {
 		<section
 			ref={bench}
 			className="bench"
-			aria-label="Código"
+			aria-label={tr("Código")}
 			data-tree={tree}
 			data-stage="bench"
 		>
 			<aside>
-				<div className="tabs" role="tablist" aria-label="Panel del proyecto">
+				<div
+					className="tabs"
+					role="tablist"
+					aria-label={tr("Panel del proyecto")}
+				>
 					<button
 						type="button"
 						role="tab"
 						aria-selected={side === "files"}
-						aria-label="Archivos"
-						title="Archivos del proyecto"
+						aria-label={tr("Archivos")}
+						title={tr("Archivos del proyecto")}
 						onClick={() => setSide("files")}
 					>
 						<Files2 />
-						<span>Archivos</span>
+						<span>{tr("Archivos")}</span>
 					</button>
 					<button
 						type="button"
 						role="tab"
 						aria-selected={side === "search"}
-						aria-label="Buscar en el proyecto"
-						title="Buscar en el proyecto (Ctrl+Mayús+F)"
+						aria-label={tr("Buscar en el proyecto")}
+						title={tr("Buscar en el proyecto (Ctrl+Mayús+F)")}
 						onClick={() => projectSearch()}
 					>
 						<Search />
-						<span>Buscar</span>
+						<span>{tr("Buscar")}</span>
 					</button>
 					<button
 						type="button"
 						role="tab"
 						aria-selected={side === "changes"}
-						aria-label={`Cambios${count ? ` ${count}` : ""}`}
-						title="Cambios desde el último commit"
+						aria-label={trx`Cambios${count ? ` ${count}` : ""}`}
+						title={tr("Cambios desde el último commit")}
 						onClick={() => setSide("changes")}
 					>
 						<GitCompare />
-						<span>Cambios</span>
+						<span>{tr("Cambios")}</span>
 						{count > 0 && <b>{count > 99 ? "99+" : count}</b>}
 					</button>
 					<ProblemsTab selected={side === "problems"} />
@@ -150,11 +155,15 @@ export function Workbench() {
 						</div>
 					</TreeProvider>
 				) : side === "search" ? (
-					<Suspense fallback={<p className="meta">Preparando búsqueda…</p>}>
+					<Suspense
+						fallback={<p className="meta">{tr("Preparando búsqueda…")}</p>}
+					>
 						<ProjectSearch key={epoch} />
 					</Suspense>
 				) : side === "problems" ? (
-					<Suspense fallback={<p className="meta empty">Preparando…</p>}>
+					<Suspense
+						fallback={<p className="meta empty">{tr("Preparando…")}</p>}
+					>
 						<Problems key={epoch} />
 					</Suspense>
 				) : (
@@ -186,13 +195,13 @@ function ProblemsTab({ selected }: { selected: boolean }) {
 			type="button"
 			role="tab"
 			aria-selected={selected}
-			aria-label={`Problemas del proyecto${errors ? `, ${errors}` : ""}`}
-			title={`Problemas del proyecto (${comboOf("problems")})`}
+			aria-label={trx`Problemas del proyecto${errors ? `, ${errors}` : ""}`}
+			title={trx`Problemas del proyecto (${comboOf("problems")})`}
 			data-alert={errors > 0}
 			onClick={showProblems}
 		>
 			<CircleAlert />
-			<span>Problemas</span>
+			<span>{tr("Problemas")}</span>
 			{errors > 0 && <b>{errors > 99 ? "99+" : errors}</b>}
 		</button>
 	);
@@ -235,7 +244,7 @@ const Folder = memo(function Folder({
 	if (entries?.length === 0)
 		return (
 			<p className="meta empty" style={{ paddingLeft: 14 + depth * 14 }}>
-				Carpeta vacía
+				{tr("Carpeta vacía")}
 			</p>
 		);
 	// The folders that lead to the active file start open.
@@ -282,10 +291,10 @@ const Folder = memo(function Folder({
 });
 
 const kinds = {
-	new: "Nuevo",
-	edited: "Editado",
-	deleted: "Borrado",
-	conflict: "En conflicto",
+	new: tr("Nuevo"),
+	edited: tr("Editado"),
+	deleted: tr("Borrado"),
+	conflict: tr("En conflicto"),
 };
 function ChangeList() {
 	const changes = useStore((s) => s.changes);
@@ -301,20 +310,25 @@ function ChangeList() {
 					onClick={() => void loadChanges()}
 				>
 					<RefreshCw />
-					Reintentar
+					{tr("Reintentar")}
 				</button>
 			</div>
 		);
-	if (!changes) return <p className="meta empty">Consultando Git.</p>;
+	if (!changes) return <p className="meta empty">{tr("Consultando Git.")}</p>;
 	if (!changes.branch)
 		return (
 			<p className="meta empty">
-				Esta carpeta no usa Git. Inicializá un repositorio para comparar
-				cambios.
+				{tr(
+					"Esta carpeta no usa Git. Inicializá un repositorio para comparar cambios.",
+				)}
 			</p>
 		);
 	if (!changes.items.length)
-		return <p className="meta empty">No hay cambios desde el último commit.</p>;
+		return (
+			<p className="meta empty">
+				{tr("No hay cambios desde el último commit.")}
+			</p>
+		);
 	return (
 		<ul className="tree">
 			{changes.items.map((c) => (
@@ -379,9 +393,9 @@ function Files({ tree }: { tree: boolean }) {
 					<button
 						type="button"
 						className="icon"
-						aria-label="Panel de archivos"
+						aria-label={tr("Panel de archivos")}
 						aria-pressed={tree}
-						title={tree ? "Ocultar archivos" : "Mostrar archivos"}
+						title={tree ? tr("Ocultar archivos") : tr("Mostrar archivos")}
 						onClick={() => setPrefs({ tree: !tree })}
 					>
 						<FolderTree />
@@ -389,15 +403,19 @@ function Files({ tree }: { tree: boolean }) {
 					{!tree && (
 						<button
 							type="button"
-							aria-label="Mostrar cambios"
-							title="Mostrar cambios"
+							aria-label={tr("Mostrar cambios")}
+							title={tr("Mostrar cambios")}
 							className="icon"
 							onClick={showChanges}
 						>
 							<GitPullRequest />
 						</button>
 					)}
-					<div className="strip" role="tablist" aria-label="Archivos abiertos">
+					<div
+						className="strip"
+						role="tablist"
+						aria-label={tr("Archivos abiertos")}
+					>
 						{tabs.map((t) => (
 							<div key={t.path} className="tab" data-active={t.path === active}>
 								<button
@@ -420,12 +438,12 @@ function Files({ tree }: { tree: boolean }) {
 											{t.issues.length}
 										</span>
 									)}
-									{t.dirty && <span className="sr">sin guardar</span>}
+									{t.dirty && <span className="sr">{tr("sin guardar")}</span>}
 								</button>
 								<button
 									type="button"
 									className="icon"
-									aria-label={`Cerrar ${nameOf(t.path)}`}
+									aria-label={trx`Cerrar ${nameOf(t.path)}`}
 									onClick={() => closeFile(t.path)}
 								>
 									<X />
@@ -440,7 +458,9 @@ function Files({ tree }: { tree: boolean }) {
 				<Editor key={tab.path} tab={tab} />
 			) : terminal !== "open" ? (
 				<div className="blank">
-					<p>Elegí un archivo o dejá que Luma abra el que está editando.</p>
+					<p>
+						{tr("Elegí un archivo o dejá que Luma abra el que está editando.")}
+					</p>
 				</div>
 			) : null}
 			{epoch && terminal !== "closed" && (
@@ -465,8 +485,8 @@ function Tools({ tab }: { tab: Tab }) {
 				<button
 					type="button"
 					className="icon"
-					aria-label="Comparar con el último commit"
-					title="Comparar con el último commit"
+					aria-label={tr("Comparar con el último commit")}
+					title={tr("Comparar con el último commit")}
 					onClick={() => void showChange(path)}
 				>
 					<GitCompare />
@@ -476,8 +496,8 @@ function Tools({ tab }: { tab: Tab }) {
 					type="button"
 					className="icon"
 					aria-pressed="true"
-					aria-label="Dejar de comparar"
-					title="Dejar de comparar"
+					aria-label={tr("Dejar de comparar")}
+					title={tr("Dejar de comparar")}
 					onClick={() => hideChange(path)}
 				>
 					<GitCompare />
@@ -486,8 +506,8 @@ function Tools({ tab }: { tab: Tab }) {
 			<button
 				type="button"
 				className="icon"
-				aria-label="Guardar"
-				title="Guardar (Ctrl+S)"
+				aria-label={tr("Guardar")}
+				title={tr("Guardar (Ctrl+S)")}
 				disabled={!tab.dirty || tab.conflict}
 				onClick={() => void saveFile(path)}
 			>
@@ -654,32 +674,35 @@ function Editor({ tab }: { tab: Tab }) {
 		<>
 			{live && tab.dirty && (
 				<p className="strip-note" role="status">
-					Luma propone cambios en este archivo. Tus ediciones sin guardar siguen
-					intactas.
+					{tr(
+						"Luma propone cambios en este archivo. Tus ediciones sin guardar siguen intactas.",
+					)}
 				</p>
 			)}
 			{tab.conflict && (
 				<div className="strip-note warn" role="alert">
 					<TriangleAlert />
-					<span>El archivo cambió en el disco mientras lo editabas.</span>
+					<span>
+						{tr("El archivo cambió en el disco mientras lo editabas.")}
+					</span>
 					<div>
 						<button
 							type="button"
 							onClick={() => void resolveConflict(path, "mine")}
 						>
-							Conservar lo mío
+							{tr("Conservar lo mío")}
 						</button>
 						<button
 							type="button"
 							onClick={() => void resolveConflict(path, "disk")}
 						>
-							Usar la del disco
+							{tr("Usar la del disco")}
 						</button>
 					</div>
 				</div>
 			)}
 			{!live && (readOnly || tab.gone) && (
-				<p className="strip-note">{readOnly ?? "Este archivo se borró."}</p>
+				<p className="strip-note">{readOnly ?? tr("Este archivo se borró.")}</p>
 			)}
 			{prefs.crumbs && (
 				<Breadcrumb
@@ -704,7 +727,7 @@ function Editor({ tab }: { tab: Tab }) {
 				{busy ? (
 					<span className="writing" role="status">
 						<i className="dot" data-status="running" />
-						Luma está escribiendo
+						{tr("Luma está escribiendo")}
 					</span>
 				) : (
 					<span className="clip" title={path}>
@@ -731,10 +754,10 @@ function Editor({ tab }: { tab: Tab }) {
 				)}
 				<button
 					type="button"
-					title="Ir a la línea (Ctrl+G)"
+					title={tr("Ir a la línea (Ctrl+G)")}
 					onClick={() => open("line")}
 				>
-					Lín. {at.line}, col. {at.column}
+					{tr("Lín.")} {at.line}, col. {at.column}
 				</button>
 				<span>{languageOf(path)}</span>
 			</footer>

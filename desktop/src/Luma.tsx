@@ -1,4 +1,5 @@
 import { type CSSProperties, memo, useEffect, useId, useRef } from "react";
+import { tr } from "./i18n";
 
 import { current } from "./prefs";
 
@@ -6,12 +7,12 @@ export type Mood =
 	"idle" | "thinking" | "working" | "waiting" | "done" | "offline";
 
 const labels: Record<Mood, string> = {
-	idle: "Luma está lista",
-	thinking: "Luma está pensando",
-	working: "Luma está trabajando",
-	waiting: "Luma necesita tu atención",
-	done: "Luma terminó",
-	offline: "Luma no tiene un proveedor conectado",
+	idle: tr("Luma está lista"),
+	thinking: tr("Luma está pensando"),
+	working: tr("Luma está trabajando"),
+	waiting: tr("Luma necesita tu atención"),
+	done: tr("Luma terminó"),
+	offline: tr("Luma no tiene un proveedor conectado"),
 };
 // Same cubic outline as the mobile app, cropped to its 5:4 box.
 export const BODY =

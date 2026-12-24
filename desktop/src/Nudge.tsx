@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { tr } from "./i18n";
 import { type Finding, putAside, useSettled } from "./presence";
 
 /** What Luma noticed, beside her. One thing at a time, and it can be put aside. */
@@ -14,8 +15,8 @@ export function Nudge({ finding }: { finding: Finding | null }) {
 			<button
 				type="button"
 				className="icon"
-				aria-label="Dejarlo de lado"
-				title="Dejarlo de lado"
+				aria-label={tr("Dejarlo de lado")}
+				title={tr("Dejarlo de lado")}
 				onClick={() => putAside(finding)}
 			>
 				<X />

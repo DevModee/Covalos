@@ -1,11 +1,12 @@
 import { CircleDot, GitPullRequest, SquareArrowOutUpRight } from "lucide-react";
 import { useRef, useState } from "react";
+import { tr, trx } from "../i18n";
 import { ask, here, say, useStore } from "../store";
 import { type Item, type Kind, refs } from "./ipc";
 
 const names = {
-	pr: ["Pull requests", "No hay pull requests abiertos.", GitPullRequest],
-	issue: ["Issues", "No hay issues abiertos.", CircleDot],
+	pr: ["Pull requests", tr("No hay pull requests abiertos."), GitPullRequest],
+	issue: ["Issues", tr("No hay issues abiertos."), CircleDot],
 } as const;
 
 /** The open pull requests or issues of the project. One goes to Luma or to the browser. */
@@ -56,7 +57,7 @@ export function GitHub({ kind }: { kind: Kind }) {
 				{error ? (
 					<p role="alert">{error}</p>
 				) : !list ? (
-					<p role="status">Consultando GitHub…</p>
+					<p role="status">{tr("Consultando GitHub…")}</p>
 				) : !list.length ? (
 					<p>{empty}</p>
 				) : (
@@ -65,7 +66,7 @@ export function GitHub({ kind }: { kind: Kind }) {
 							<li key={i.number}>
 								<button
 									type="button"
-									title="Pasárselo a Luma"
+									title={tr("Pasárselo a Luma")}
 									onClick={() => {
 										panel.current?.hidePopover();
 										ask({
@@ -85,8 +86,8 @@ export function GitHub({ kind }: { kind: Kind }) {
 								<button
 									type="button"
 									className="icon"
-									aria-label={`Abrir #${i.number} en el navegador`}
-									title="Abrir en el navegador"
+									aria-label={trx`Abrir #${i.number} en el navegador`}
+									title={tr("Abrir en el navegador")}
 									onClick={() =>
 										void here((e) => refs.openItem(e, kind, i.number)).catch(
 											say,

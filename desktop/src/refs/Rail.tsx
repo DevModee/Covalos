@@ -1,5 +1,6 @@
 import { Bookmark, Sparkle } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { tr, trx } from "../i18n";
 import type { Message } from "../ipc";
 import { useStore } from "../store";
 import { bookmarks, toggleBookmark } from "./store";
@@ -7,14 +8,14 @@ import { bookmarks, toggleBookmark } from "./store";
 type Rows = (Message | Message[])[];
 
 function summary(row: Message | Message[]) {
-	if (Array.isArray(row)) return `${row.length} pasos de Luma`;
-	if (row.role === "usage") return "Consumo del turno";
+	if (Array.isArray(row)) return trx`${row.length} pasos de Luma`;
+	if (row.role === "usage") return tr("Consumo del turno");
 	return (
 		row.body
 			.slice(0, 200)
 			.replace(/[*_`#>]+/g, "")
 			.replace(/\s+/g, " ")
-			.trim() || "Mensaje sin texto"
+			.trim() || tr("Mensaje sin texto")
 	);
 }
 
@@ -111,7 +112,9 @@ export function Rail({
 					<button
 						type="button"
 						className="icon"
-						aria-label={kept.has(seq) ? "Quitar marcador" : "Marcar mensaje"}
+						aria-label={
+							kept.has(seq) ? tr("Quitar marcador") : tr("Marcar mensaje")
+						}
 						aria-pressed={kept.has(seq)}
 						onClick={() => toggleBookmark(thread, seq)}
 					>

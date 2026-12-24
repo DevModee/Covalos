@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { FileIcon } from "./FileIcon";
+import { tr } from "./i18n";
 import type { Matches } from "./search.worker";
 import { searchFiles, useStore } from "./store";
 
@@ -131,7 +132,7 @@ export function useMention(
 				className="mention"
 				id="mention"
 				role="listbox"
-				aria-label="Archivos del proyecto"
+				aria-label={tr("Archivos del proyecto")}
 			>
 				{found.map((path, i) => {
 					const cut = path.lastIndexOf("/") + 1;

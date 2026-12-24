@@ -1,3 +1,4 @@
+import { tr } from "../i18n.ts";
 import type { Message, Model, Thread } from "../ipc";
 import type { Prefs } from "../prefs";
 
@@ -5,11 +6,11 @@ import type { Prefs } from "../prefs";
 export type Profile = "save" | "balanced" | "quality";
 export type Skill = "debug" | "test" | "verify" | "handoff" | "clarify";
 export const skillNames: Record<Skill, string> = {
-	debug: "Diagnóstico",
-	test: "Pruebas de comportamiento",
-	verify: "Verificación",
-	handoff: "Continuidad",
-	clarify: "Aclarar el pedido",
+	debug: tr("Diagnóstico"),
+	test: tr("Pruebas de comportamiento"),
+	verify: tr("Verificación"),
+	handoff: tr("Continuidad"),
+	clarify: tr("Aclarar el pedido"),
 };
 export type Guide = {
 	profile: Profile;

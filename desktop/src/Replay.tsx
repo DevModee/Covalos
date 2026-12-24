@@ -21,6 +21,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { differ } from "./buffers";
 import { FileIcon } from "./FileIcon";
+import { tr, trx } from "./i18n";
 import { type Frame, ipc, type Replay as Kept, type Message } from "./ipc";
 import {
 	chosenLook,
@@ -47,11 +48,11 @@ type Moment = {
 	step: number | null;
 };
 const kinds: [RegExp, string, typeof Eye][] = [
-	[/^write$/i, "Escribió", FilePlus2],
-	[/^(edit|multiedit|notebookedit)$/i, "Editó", PenLine],
-	[/^read$/i, "Leyó", Eye],
-	[/^(bash|shell|powershell)$/i, "Ejecutó", SquareTerminal],
-	[/^(grep|glob|websearch|toolsearch)$/i, "Buscó", Search],
+	[/^write$/i, tr("Escribió"), FilePlus2],
+	[/^(edit|multiedit|notebookedit)$/i, tr("Editó"), PenLine],
+	[/^read$/i, tr("Leyó"), Eye],
+	[/^(bash|shell|powershell)$/i, tr("Ejecutó"), SquareTerminal],
+	[/^(grep|glob|websearch|toolsearch)$/i, tr("Buscó"), Search],
 ];
 const name = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 function describe(message: Message, step: number | null): Moment {
@@ -62,7 +63,7 @@ function describe(message: Message, step: number | null): Moment {
 			message,
 			step,
 			icon: UserRound,
-			label: "Tu pedido",
+			label: tr("Tu pedido"),
 			detail: first,
 		};
 	if (role === "agent")
@@ -74,7 +75,13 @@ function describe(message: Message, step: number | null): Moment {
 			detail: first.replace(/[*`#]/g, ""),
 		};
 	if (role === "error")
-		return { message, step, icon: CircleAlert, label: "Falló", detail: first };
+		return {
+			message,
+			step,
+			icon: CircleAlert,
+			label: tr("Falló"),
+			detail: first,
+		};
 	const [, label, icon] = kinds.find(([r]) => r.test(first)) ?? [
 		0,
 		first,
@@ -206,8 +213,8 @@ export default function Replay({
 			tell({
 				bad: false,
 				text: paths.length
-					? `Listo: ${paths.length === 1 ? name(paths[0]) : `${paths.length} archivos`} como en este paso. Podés moverte a otro y volver a aplicarlo.`
-					: "Los archivos ya están como en este paso.",
+					? trx`Listo: ${paths.length === 1 ? name(paths[0]) : trx`${paths.length} archivos`} como en este paso. Podés moverte a otro y volver a aplicarlo.`
+					: tr("Los archivos ya están como en este paso."),
 			});
 		} catch (e) {
 			tell({ text: String(e), bad: true });
@@ -220,7 +227,7 @@ export default function Replay({
 		<dialog
 			ref={box}
 			className="replay"
-			aria-label="Repetir el turno"
+			aria-label={tr("Repetir el turno")}
 			onClose={closeReplay}
 			onKeyDown={(e) => {
 				if (e.key !== " " || (e.target as Element).closest("button, input"))
@@ -231,21 +238,21 @@ export default function Replay({
 		>
 			<header>
 				<History />
-				<h2>Repetir el turno</h2>
+				<h2>{tr("Repetir el turno")}</h2>
 				<small>
-					{now ? `Paso ${at.pos + 1} de ${all.length}` : "Abriendo…"}
+					{now ? trx`Paso ${at.pos + 1} de ${all.length}` : tr("Abriendo…")}
 				</small>
 				<button
 					type="button"
 					className="icon"
-					aria-label="Cerrar"
+					aria-label={tr("Cerrar")}
 					onClick={() => box.current?.close()}
 				>
 					<X />
 				</button>
 			</header>
 			<div className="replay-body">
-				<ol ref={list} aria-label="Pasos del turno">
+				<ol ref={list} aria-label={tr("Pasos del turno")}>
 					{all.map((m, i) => (
 						<li key={m.message.seq}>
 							<button
@@ -272,9 +279,9 @@ export default function Replay({
 								<span className="clip">{now.message.path}</span>
 								<small>
 									{shown?.data.before === null
-										? "Archivo nuevo"
+										? tr("Archivo nuevo")
 										: shown?.data.after === null
-											? "Eliminado"
+											? tr("Eliminado")
 											: ""}
 								</small>
 							</p>
@@ -306,8 +313,12 @@ export default function Replay({
 										</pre>
 										<small>
 											{/^(Escribió|Editó)$/.test(now.label)
-												? "Este cambio no se aplicó o no quedó una copia para mostrarlo."
-												: "La conversación guarda la acción, no lo que devolvió."}
+												? tr(
+														"Este cambio no se aplicó o no quedó una copia para mostrarlo.",
+													)
+												: tr(
+														"La conversación guarda la acción, no lo que devolvió.",
+													)}
 										</small>
 									</>
 								) : (
@@ -325,15 +336,17 @@ export default function Replay({
 					role={note?.bad ? "alert" : "status"}
 				>
 					{note?.text ??
-						"El turno escribió más de lo que se guarda: faltan los últimos pasos."}
+						tr(
+							"El turno escribió más de lo que se guarda: faltan los últimos pasos.",
+						)}
 				</p>
 			)}
 			<footer>
 				<button
 					type="button"
 					className="icon"
-					aria-label="Paso anterior"
-					title="Paso anterior"
+					aria-label={tr("Paso anterior")}
+					title={tr("Paso anterior")}
 					disabled={at.pos <= 0}
 					onClick={() => pick(at.pos - 1)}
 				>
@@ -342,8 +355,8 @@ export default function Replay({
 				<button
 					type="button"
 					className="button primary replay-play"
-					aria-label={playing ? "Pausar" : "Reproducir"}
-					title={`${playing ? "Pausar" : "Reproducir"} (Espacio)`}
+					aria-label={playing ? tr("Pausar") : tr("Reproducir")}
+					title={trx`${playing ? tr("Pausar") : tr("Reproducir")} (Espacio)`}
 					disabled={!all.length}
 					onClick={toggle}
 				>
@@ -352,8 +365,8 @@ export default function Replay({
 				<button
 					type="button"
 					className="icon"
-					aria-label="Paso siguiente"
-					title="Paso siguiente"
+					aria-label={tr("Paso siguiente")}
+					title={tr("Paso siguiente")}
 					disabled={at.pos >= last}
 					onClick={() => {
 						play(false);
@@ -364,14 +377,14 @@ export default function Replay({
 				</button>
 				<input
 					type="range"
-					aria-label="Momento del turno"
+					aria-label={tr("Momento del turno")}
 					min={0}
 					max={Math.max(0, last)}
 					value={at.pos}
 					style={{ "--at": last > 0 ? at.pos / last : 0 } as never}
 					onChange={(e) => pick(Number(e.target.value))}
 				/>
-				<fieldset className="segmented" aria-label="Velocidad">
+				<fieldset className="segmented" aria-label={tr("Velocidad")}>
 					{[1, 2, 4].map((n) => (
 						<button
 							type="button"
@@ -389,13 +402,15 @@ export default function Replay({
 					disabled={busy || !kept?.steps.length || !!dirty}
 					title={
 						dirty
-							? `Guardá o descartá primero lo que escribiste en ${name(dirty.path)}.`
-							: "Deja los archivos de este turno como estaban en este paso. No toca los demás ni lo que cambiaste después."
+							? trx`Guardá o descartá primero lo que escribiste en ${name(dirty.path)}.`
+							: tr(
+									"Deja los archivos de este turno como estaban en este paso. No toca los demás ni lo que cambiaste después.",
+								)
 					}
 					onClick={() => void rewind()}
 				>
 					<RotateCcw />
-					{count === 0 ? "Volver al inicio" : "Volver a este paso"}
+					{count === 0 ? tr("Volver al inicio") : tr("Volver a este paso")}
 				</button>
 			</footer>
 		</dialog>

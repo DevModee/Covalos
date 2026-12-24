@@ -21,6 +21,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Chat } from "./Chat";
+import { tr, trx } from "./i18n";
 import { type Action, actionOf, comboOf, readable } from "./keys";
 import { Luma, type Mood } from "./Luma";
 import { Mark } from "./Mark";
@@ -184,15 +185,17 @@ export function App() {
 					/>
 					<h1>
 						{phase === "failed"
-							? "Covalos no pudo iniciar"
-							: "Abrí un proyecto"}
+							? tr("Covalos no pudo iniciar")
+							: tr("Abrí un proyecto")}
 					</h1>
 					<p role={phase === "failed" ? "alert" : undefined}>
 						{phase === "loading"
-							? "Preparando tu espacio."
+							? tr("Preparando tu espacio.")
 							: phase === "failed"
 								? notice
-								: "Elegí una carpeta para editar tus archivos. Podés empezar por tu cuenta o pedirle ayuda a Luma."}
+								: tr(
+										"Elegí una carpeta para editar tus archivos. Podés empezar por tu cuenta o pedirle ayuda a Luma.",
+									)}
 					</p>
 					{phase === "failed" && (
 						<button
@@ -200,7 +203,7 @@ export function App() {
 							className="button primary"
 							onClick={() => void start()}
 						>
-							Reintentar
+							{tr("Reintentar")}
 						</button>
 					)}
 					{phase === "ready" && (
@@ -210,7 +213,7 @@ export function App() {
 							onClick={pickWorkspace}
 						>
 							<FolderOpen />
-							Elegir carpeta
+							{tr("Elegir carpeta")}
 						</button>
 					)}
 					{phase === "ready" && notice && (
@@ -261,7 +264,7 @@ export function App() {
 					<button
 						type="button"
 						className="icon"
-						aria-label="Cerrar aviso"
+						aria-label={tr("Cerrar aviso")}
 						onClick={dismiss}
 					>
 						<X />
@@ -303,7 +306,7 @@ function NoticeLayer({ approval }: { approval: boolean }) {
 function Announcement() {
 	const toast = useStore((s) => s.toasts[0]);
 	useEffect(() => {
-		if (!toast || toast.text === "Esperando respuesta") return;
+		if (!toast || toast.text === tr("Esperando respuesta")) return;
 		const t = setTimeout(closeToast, 9000);
 		return () => clearTimeout(t);
 	}, [toast]);
@@ -328,13 +331,13 @@ function Announcement() {
 				<strong className="clip">{toast.title}</strong>
 				<small>
 					{toast.text}
-					{toast.text === "Esperando respuesta" && " · Responder"}
+					{toast.text === tr("Esperando respuesta") && " · Responder"}
 				</small>
 			</button>
 			<button
 				type="button"
 				className="icon"
-				aria-label="Cerrar aviso"
+				aria-label={tr("Cerrar aviso")}
 				onClick={closeToast}
 			>
 				<X />
@@ -344,8 +347,8 @@ function Announcement() {
 }
 const hint = (action: Action) => readable(comboOf(action));
 const modes: [Mode, string, string][] = [
-	["ade", "Chat", "La conversación al centro"],
-	["ide", "Code", "El código al centro"],
+	["ade", "Chat", tr("La conversación al centro")],
+	["ide", "Code", tr("El código al centro")],
 ];
 
 function Main({ onSettings }: { onSettings: () => void }) {
@@ -359,7 +362,7 @@ function Main({ onSettings }: { onSettings: () => void }) {
 	const open = useStore((s) => s.tabs.length > 0) || terminal || web || map;
 	const thread = useStore((s) => s.thread);
 	const title = useStore(
-		(s) => s.threads.find((t) => t.id === s.thread)?.title ?? "Nueva tarea",
+		(s) => s.threads.find((t) => t.id === s.thread)?.title ?? tr("Nueva tarea"),
 	);
 	const gitBranch = useStore((s) => s.changes?.branch);
 	const ide = mode === "ide";
@@ -384,8 +387,8 @@ function Main({ onSettings }: { onSettings: () => void }) {
 							<button
 								type="button"
 								className="icon"
-								aria-label="Mostrar barra lateral"
-								title={`Mostrar tareas (${hint("panel")})`}
+								aria-label={tr("Mostrar barra lateral")}
+								title={trx`Mostrar tareas (${hint("panel")})`}
 								onClick={toggleNav}
 							>
 								<PanelLeft />
@@ -413,8 +416,8 @@ function Main({ onSettings }: { onSettings: () => void }) {
 						<button
 							type="button"
 							className="icon"
-							aria-label="Ajustes"
-							title={`Ajustes (${hint("settings")})`}
+							aria-label={tr("Ajustes")}
+							title={trx`Ajustes (${hint("settings")})`}
 							onClick={onSettings}
 						>
 							<Settings2 />
@@ -433,8 +436,8 @@ function Main({ onSettings }: { onSettings: () => void }) {
 					<button
 						type="button"
 						className="icon"
-						title={`Página del proyecto (${hint("web")})`}
-						aria-label="Página del proyecto"
+						title={trx`Página del proyecto (${hint("web")})`}
+						aria-label={tr("Página del proyecto")}
 						aria-pressed={web && (ide || sheet)}
 						onClick={toggleWeb}
 					>
@@ -443,8 +446,8 @@ function Main({ onSettings }: { onSettings: () => void }) {
 					<button
 						type="button"
 						className="icon"
-						title={`Mapa del proyecto en vivo (${hint("map")})`}
-						aria-label="Mapa del proyecto"
+						title={trx`Mapa del proyecto en vivo (${hint("map")})`}
+						aria-label={tr("Mapa del proyecto")}
 						aria-pressed={map && (ide || sheet)}
 						onClick={toggleMap}
 					>
@@ -454,8 +457,8 @@ function Main({ onSettings }: { onSettings: () => void }) {
 						<button
 							type="button"
 							className="icon"
-							title={sheet ? "Cerrar el editor" : "Abrir el editor"}
-							aria-label="Editor junto a la conversación"
+							title={sheet ? tr("Cerrar el editor") : tr("Abrir el editor")}
+							aria-label={tr("Editor junto a la conversación")}
 							aria-pressed={sheet}
 							onClick={() => setSheet(!sheet)}
 						>
@@ -466,15 +469,18 @@ function Main({ onSettings }: { onSettings: () => void }) {
 						<button
 							type="button"
 							className="icon"
-							title={`${zen ? "Salir de la concentración" : "Concentrarte en el código"} (${hint("zen")})`}
-							aria-label="Concentrarte en el código"
+							title={`${zen ? tr("Salir de la concentración") : tr("Concentrarte en el código")} (${hint("zen")})`}
+							aria-label={tr("Concentrarte en el código")}
 							aria-pressed={zen}
 							onClick={() => setZen(!zen)}
 						>
 							<Focus />
 						</button>
 					)}
-					<fieldset className="segmented modes" aria-label="Modo de trabajo">
+					<fieldset
+						className="segmented modes"
+						aria-label={tr("Modo de trabajo")}
+					>
 						{modes.map(([key, label, about]) => (
 							<button
 								type="button"
@@ -518,7 +524,7 @@ function ChatTabs() {
 			<div
 				className="strip chats"
 				role="tablist"
-				aria-label="Conversaciones abiertas"
+				aria-label={tr("Conversaciones abiertas")}
 				ref={strip}
 			>
 				{chats.map((id) => {
@@ -543,7 +549,7 @@ function ChatTabs() {
 							<button
 								type="button"
 								className="icon"
-								aria-label={`Cerrar pestaña ${t.title}`}
+								aria-label={trx`Cerrar pestaña ${t.title}`}
 								onClick={() => closeChat(id)}
 							>
 								<X />
@@ -554,7 +560,7 @@ function ChatTabs() {
 				{current === null && (
 					<div className="tab" data-active="true">
 						<button type="button" role="tab" aria-selected="true">
-							<span className="clip">Nueva tarea</span>
+							<span className="clip">{tr("Nueva tarea")}</span>
 						</button>
 					</div>
 				)}
@@ -562,8 +568,8 @@ function ChatTabs() {
 			<button
 				type="button"
 				className="icon"
-				aria-label="Nueva tarea"
-				title="Nueva tarea"
+				aria-label={tr("Nueva tarea")}
+				title={tr("Nueva tarea")}
 				onClick={() => void openThread(null)}
 			>
 				<Plus />

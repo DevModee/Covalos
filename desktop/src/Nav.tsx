@@ -21,6 +21,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { locale, tr, trx } from "./i18n";
 import type { Status } from "./ipc";
 import { comboOf, readable } from "./keys";
 import { Mark } from "./Mark";
@@ -45,18 +46,18 @@ import {
 } from "./store";
 
 const words: Record<Status, string> = {
-	running: "Trabajando",
-	done: "Terminada",
-	failed: "Con error",
-	stopped: "Detenida",
+	running: tr("Trabajando"),
+	done: tr("Terminada"),
+	failed: tr("Con error"),
+	stopped: tr("Detenida"),
 };
 function ago(at: number) {
 	const m = Math.max(0, Math.round((Date.now() - at) / 60000));
-	if (m < 1) return "recién";
+	if (m < 1) return tr("recién");
 	if (m < 60) return `${m} min`;
 	if (m < 1440) return `${Math.round(m / 60)} h`;
 	if (m < 10080) return `${Math.round(m / 1440)} d`;
-	return new Date(at).toLocaleDateString("es-AR", {
+	return new Date(at).toLocaleDateString(locale, {
 		day: "numeric",
 		month: "short",
 	});
@@ -138,7 +139,7 @@ export function Project() {
 					}}
 				>
 					<FolderPlus />
-					Abrir otra carpeta
+					{tr("Abrir otra carpeta")}
 				</button>
 				<button
 					type="button"
@@ -148,7 +149,7 @@ export function Project() {
 					}}
 				>
 					<SquarePlus />
-					Crear un proyecto
+					{tr("Crear un proyecto")}
 				</button>
 			</div>
 		</>
@@ -200,12 +201,12 @@ export function Nav({
 		].sort((a, b) => b.updatedAt - a.updatedAt);
 		for (const t of all) {
 			if (permissions.some((p) => p.thread === t.id && !p.request.questions))
-				t.waiting = "Esperando aprobación";
+				t.waiting = tr("Esperando aprobación");
 			else if (
 				permissions.some((p) => p.thread === t.id && p.request.questions) ||
 				(t.status === "done" && !t.settled && questions.includes(t.id))
 			)
-				t.waiting = "Esperando respuesta";
+				t.waiting = tr("Esperando respuesta");
 		}
 		const idle = all.filter((t) => t.status !== "running" && !t.waiting);
 		return [
@@ -233,13 +234,13 @@ export function Nav({
 	}, [open]);
 	const grouped = byProject && projects.length > 1;
 	return (
-		<nav aria-label="Principal">
+		<nav aria-label={tr("Principal")}>
 			<div className="brand">
 				<button
 					type="button"
 					className="icon"
-					aria-label="Ocultar barra lateral"
-					title={`Ocultar tareas (${readable(comboOf("panel"))})`}
+					aria-label={tr("Ocultar barra lateral")}
+					title={trx`Ocultar tareas (${readable(comboOf("panel"))})`}
 					onClick={toggleNav}
 				>
 					<PanelLeft />
@@ -251,28 +252,28 @@ export function Nav({
 				<button
 					type="button"
 					className="link"
-					title={`Buscar archivo (${readable(comboOf("file"))})`}
+					title={trx`Buscar archivo (${readable(comboOf("file"))})`}
 					onClick={onFind}
 				>
 					<Search />
-					<span>Buscar</span>
+					<span>{tr("Buscar")}</span>
 					<kbd>{readable(comboOf("file")).replaceAll("+", " ")}</kbd>
 				</button>
 				<button
 					type="button"
 					className="icon"
-					aria-label="Nueva tarea"
-					title="Nueva tarea"
+					aria-label={tr("Nueva tarea")}
+					title={tr("Nueva tarea")}
 					onClick={() => void openThread(null)}
 				>
 					<SquarePen />
 				</button>
 			</div>
-			<section className="tasks" aria-label="Tareas">
+			<section className="tasks" aria-label={tr("Tareas")}>
 				{open.length + running.length + settled.length === 0 && (
-					<p className="meta">Lo que le pidas a Luma queda acá.</p>
+					<p className="meta">{tr("Lo que le pidas a Luma queda acá.")}</p>
 				)}
-				<Group title="En curso" tasks={running} />
+				<Group title={tr("En curso")} tasks={running} />
 				{grouped ? (
 					projects.map(([key, tasks]) => {
 						const id = key || here || "";
@@ -288,17 +289,17 @@ export function Nav({
 						);
 					})
 				) : (
-					<Group title="Recientes" tasks={open} />
+					<Group title={tr("Recientes")} tasks={open} />
 				)}
-				<Group title="Resueltos" tasks={settled} brief />
+				<Group title={tr("Resueltos")} tasks={settled} brief />
 			</section>
 			<Spotify />
 			<div className="foot">
 				<button
 					type="button"
 					className="icon"
-					aria-label="Ajustes"
-					title={`Ajustes (${readable(comboOf("settings"))})`}
+					aria-label={tr("Ajustes")}
+					title={trx`Ajustes (${readable(comboOf("settings"))})`}
 					onClick={onSettings}
 				>
 					<Settings2 />
@@ -306,8 +307,8 @@ export function Nav({
 				<button
 					type="button"
 					className="icon"
-					aria-label="Uso y límites"
-					title="Uso y límites"
+					aria-label={tr("Uso y límites")}
+					title={tr("Uso y límites")}
 					onClick={onUsage}
 				>
 					<ChartColumn />
@@ -315,8 +316,8 @@ export function Nav({
 				<button
 					type="button"
 					className="icon"
-					aria-label={count ? `Cambios: ${count}` : "Cambios"}
-					title="Cambios"
+					aria-label={count ? trx`Cambios: ${count}` : tr("Cambios")}
+					title={tr("Cambios")}
 					onClick={showChanges}
 				>
 					<FileDiff />
@@ -327,8 +328,8 @@ export function Nav({
 				<button
 					type="button"
 					className="icon"
-					aria-label="Crear un proyecto"
-					title="Crear un proyecto"
+					aria-label={tr("Crear un proyecto")}
+					title={tr("Crear un proyecto")}
 					onClick={() => showNewProject()}
 				>
 					<FolderPlus />
@@ -449,7 +450,7 @@ function Group({
 									</small>
 								)}
 								<strong className="clip">
-									{t.parent && <Split aria-label="Rama" />}
+									{t.parent && <Split aria-label={tr("Rama")} />}
 									{t.title}
 								</strong>
 								{(mark || brief) && <State task={t} />}
@@ -475,8 +476,10 @@ function Group({
 									<button
 										type="button"
 										className="icon"
-										aria-label={`${t.settled ? "Reabrir" : "Resolver"} ${t.title}`}
-										title={t.settled ? "Reabrir" : "Marcar como resuelta"}
+										aria-label={`${t.settled ? tr("Reabrir") : tr("Resolver")} ${t.title}`}
+										title={
+											t.settled ? tr("Reabrir") : tr("Marcar como resuelta")
+										}
 										onClick={() => void settleThread(t.id, !t.settled)}
 									>
 										{t.settled ? <Undo2 /> : <Check />}
@@ -484,8 +487,8 @@ function Group({
 									<button
 										type="button"
 										className="icon"
-										aria-label={`Borrar ${t.title}`}
-										title="Borrar"
+										aria-label={trx`Borrar ${t.title}`}
+										title={tr("Borrar")}
 										onClick={() => void removeThread(t.id)}
 									>
 										<Trash2 />

@@ -24,13 +24,13 @@ When you want help, select a line and press `Ctrl+L` to quote it. Switch between
 
 ## Follow one change
 
-In the sample project below, a refund ignores the quantity on each order line. The screenshots show the Spanish interface with a simulated agent and sample data.
+In the sample project below, a refund ignores the quantity on each order line. The screenshots use a simulated agent and sample data. Desktop follows your system language: English or Spanish.
 
 1. **Ask about the calculation.** Keep the file next to the conversation. The sidebar separates running tasks from requests that need an answer.
 
    ![Chat shows the refund question, the proposed calculation and the corresponding TypeScript file](assets/screenshots/desktop/chat.png)
 
-2. **Review an action.** Choose `Aprobar` in the permissions menu. Check the project, task and command before you allow it once. You can reject it without switching away from your draft.
+2. **Review an action.** Choose `Approve` in the permissions menu. Check the project, task and command before you allow it once. You can reject it without switching away from your draft.
 
    ![A command for another task waits for one-time approval over an open draft](assets/screenshots/desktop/approval.png)
 

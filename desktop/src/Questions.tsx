@@ -1,5 +1,6 @@
 import { ArrowUp, MessageCircleQuestionMark } from "lucide-react";
 import { useEffect, useState } from "react";
+import { tr, trx } from "./i18n";
 import { ipc, type Permission } from "./ipc";
 import type { Question } from "./message";
 import { get, here, say, send, useStore } from "./store";
@@ -64,7 +65,7 @@ export function Questions({ list, seq, live }: Props) {
 			} else {
 				await send(
 					[
-						"Hacelo completo con esto:",
+						tr("Hacelo completo con esto:"),
 						...list.map((q, i) => `- ${q.text} ${answers[i][0]}`),
 					].join("\n"),
 				);
@@ -87,10 +88,10 @@ export function Questions({ list, seq, live }: Props) {
 			<h4 role={live ? "status" : undefined}>
 				<MessageCircleQuestionMark aria-hidden="true" />
 				{live
-					? "Esperando respuesta"
+					? tr("Esperando respuesta")
 					: list.length === 1
-						? "Una pregunta antes"
-						: "Unas preguntas antes"}
+						? tr("Una pregunta antes")
+						: tr("Unas preguntas antes")}
 			</h4>
 			{list.map((q, i) => (
 				<fieldset key={q.text} disabled={!open || busy}>
@@ -127,8 +128,10 @@ export function Questions({ list, seq, live }: Props) {
 							<input
 								value={own[i] ?? ""}
 								maxLength={300}
-								aria-label={`Otra respuesta: ${q.text}`}
-								placeholder={q.options.length ? "Otra…" : "Tu respuesta"}
+								aria-label={trx`Otra respuesta: ${q.text}`}
+								placeholder={
+									q.options.length ? tr("Otra…") : tr("Tu respuesta")
+								}
 								onChange={(e) => setOwn({ ...own, [i]: e.target.value })}
 							/>
 						)}
@@ -144,13 +147,13 @@ export function Questions({ list, seq, live }: Props) {
 							disabled={busy}
 							onClick={() => void go(true)}
 						>
-							Omitir
+							{tr("Omitir")}
 						</button>
 					) : (
 						<small>
 							{list.every((q) => q.options.length)
-								? "Ya está marcado lo que recomienda."
-								: "Escribí tu respuesta."}
+								? tr("Ya está marcado lo que recomienda.")
+								: tr("Escribí tu respuesta.")}
 						</small>
 					)}
 					<button
@@ -158,7 +161,7 @@ export function Questions({ list, seq, live }: Props) {
 						className="button primary"
 						disabled={!ready || busy}
 					>
-						{live ? "Responder" : "Hacerlo"}
+						{live ? tr("Responder") : tr("Hacerlo")}
 						<ArrowUp />
 					</button>
 				</footer>

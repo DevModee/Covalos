@@ -43,6 +43,7 @@ import {
 	WidgetType,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
+import { tr } from "./i18n";
 import { BODY } from "./Luma";
 import { current as prefs } from "./prefs";
 
@@ -199,7 +200,7 @@ const names: Record<string, string> = {
 	md: "Markdown",
 };
 export const languageOf = (path: string) =>
-	names[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "Texto";
+	names[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? tr("Texto");
 
 export const syntax = new Compartment();
 export async function language(path: string): Promise<Extension> {
@@ -258,18 +259,18 @@ export function chosenLook(state: EditorState): Extension {
 	];
 }
 const phrases = {
-	Find: "Buscar",
-	Replace: "Reemplazar",
-	next: "Siguiente",
-	previous: "Anterior",
-	all: "Todas",
-	"match case": "Mayúsculas",
-	"by word": "Palabra completa",
+	Find: tr("Buscar"),
+	Replace: tr("Reemplazar"),
+	next: tr("Siguiente"),
+	previous: tr("Anterior"),
+	all: tr("Todas"),
+	"match case": tr("Mayúsculas"),
+	"by word": tr("Palabra completa"),
 	regexp: "Regex",
-	replace: "Reemplazar",
-	"replace all": "Reemplazar todas",
-	close: "Cerrar",
-	"$ unchanged lines": "$ líneas sin cambios",
+	replace: tr("Reemplazar"),
+	"replace all": tr("Reemplazar todas"),
+	close: tr("Cerrar"),
+	"$ unchanged lines": tr("$ líneas sin cambios"),
 };
 
 export const extensions = (path: string): Extension => [

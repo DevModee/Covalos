@@ -8,6 +8,7 @@ import {
 	SkipForward,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { tr } from "../i18n";
 import { ipc, type Track, type Transport } from "../ipc";
 import { comboOf, readable } from "../keys";
 import { get, say, useStore } from "../store";
@@ -25,7 +26,8 @@ export function transport(action: keyof typeof commands) {
 	void ipc
 		.spotify(commands[action])
 		.then((result) => {
-			if (!result) say("Abrí Spotify para Windows para usar los controles.");
+			if (!result)
+				say(tr("Abrí Spotify para Windows para usar los controles."));
 			window.dispatchEvent(new Event("spotify-refresh"));
 		})
 		.catch(say);
@@ -37,7 +39,7 @@ export function Spotify() {
 }
 function Player() {
 	const [track, setTrack] = useState<Track | null>(null);
-	const [message, show] = useState("Buscando Spotify…");
+	const [message, show] = useState(tr("Buscando Spotify…"));
 	const [folded, fold] = useState(false);
 	const [busy, wait] = useState(false);
 	const latest = useRef<Track | null>(null);
@@ -58,7 +60,7 @@ function Player() {
 			if (song && last && key(song) === key(last)) song.cover ??= last.cover;
 			latest.current = song;
 			setTrack(song);
-			show(song ? "" : "Abrí Spotify para Windows");
+			show(song ? "" : tr("Abrí Spotify para Windows"));
 		} catch (e) {
 			if (id !== sequence.current) return;
 			show(String(e));
@@ -87,13 +89,13 @@ function Player() {
 		};
 	}, [folded]);
 	const buttons = [
-		["musicBack", "Anterior", SkipBack],
+		["musicBack", tr("Anterior"), SkipBack],
 		[
 			"musicToggle",
-			track?.playing ? "Pausar" : "Reanudar",
+			track?.playing ? tr("Pausar") : tr("Reanudar"),
 			track?.playing ? Pause : Play,
 		],
-		["musicNext", "Siguiente", SkipForward],
+		["musicNext", tr("Siguiente"), SkipForward],
 	] as const;
 	return (
 		<section className="spotify" aria-label="Spotify">
@@ -118,7 +120,7 @@ function Player() {
 				<>
 					{track.duration > 0 && (
 						<progress
-							aria-label="Progreso de la canción"
+							aria-label={tr("Progreso de la canción")}
 							value={Math.max(0, Math.min(track.position, track.duration))}
 							max={track.duration}
 						/>
